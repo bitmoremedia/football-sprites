@@ -27,6 +27,10 @@ key_trigger {
   action: "key_r"
 }
 key_trigger {
+  input: KEY_K
+  action: "key_k"
+}
+key_trigger {
   input: KEY_1
   action: "key_1"
 }

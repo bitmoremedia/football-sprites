@@ -94,13 +94,14 @@ case "$cmd" in
 		build
 		engine
 		log="$PROJECT/build/smoke.log"
-		(cd "$PROJECT" && "$ENGINE" build/default/game.projectc --config=playground.smoke_frames=240 "$@" >"$log" 2>&1) ||
+		(cd "$PROJECT" && "$ENGINE" build/default/game.projectc "$@" --config=playground.smoke_frames=240 >"$log" 2>&1) ||
 			{ tail -n 20 "$log" >&2; fail "the engine exited with an error (log: $log)"; }
 		# (a second engine open at once cannot have the profiler's port: not this build's fault)
 		if grep -E "ERROR:|FATAL:|stack traceback:" "$log" | grep -v "Failed to initialize Remotery" >&2; then
 			fail "errors in the engine's log ($log)"
 		fi
-		grep "SMOKE OK" "$log" || { tail -n 20 "$log" >&2; fail "the engine never said SMOKE OK (log: $log)"; }
+		grep -q "SMOKE OK" "$log" || { tail -n 20 "$log" >&2; fail "the engine never said SMOKE OK (log: $log)"; }
+		grep -E "SMOKE OK|CROWD" "$log"
 		;;
 	web)
 		port=8100

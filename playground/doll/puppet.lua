@@ -40,6 +40,43 @@ function M.colours(c, colours)
 	end
 end
 
+--- The ball (doll/ball.glb on the same shaders): its model and shadow components
+function M.ball(model, shadow)
+	local c = { model = model, urls = { model, shadow }, q = V4(), t = V4(), shown = true }
+	local L, len = data.look.light, 0
+	for i = 1, 3 do
+		len = len + L[i] * L[i]
+	end
+	len = math.sqrt(len)
+	go.set(model, "light", V4(L[1] / len, L[2] / len, L[3] / len, data.look.band))
+	local sh = data.look.shade
+	for i, k in ipairs(data.ball.colours) do
+		go.set(model, "colours", V4(k[1], k[2], k[3], 1), { index = 2 * i - 1 })
+		go.set(model, "colours", V4(k[1] * sh[1], k[2] * sh[2], k[3] * sh[3], 1), { index = 2 * i })
+	end
+	return c
+end
+
+--- Put the ball at x, y, z turned by the quaternion q (x, y, z, w), or hide it (x = nil)
+function M.ball_at(c, x, y, z, q)
+	local shown = x ~= nil
+	if shown ~= c.shown then
+		c.shown = shown
+		for j = 1, #c.urls do
+			msg.post(c.urls[j], shown and "enable" or "disable")
+		end
+	end
+	if not shown then
+		return
+	end
+	c.q.x, c.q.y, c.q.z, c.q.w = q[1], q[2], q[3], q[4]
+	c.t.x, c.t.y, c.t.z = x, y, z
+	for j = 1, #c.urls do
+		go.set(c.urls[j], "bone_q", c.q, { index = 1 })
+		go.set(c.urls[j], "bone_t", c.t, { index = 1 })
+	end
+end
+
 --- Put the figure in a pose (doll/rig.lua). ground = false leaves it where the pose's root
 -- says instead of resting its lowest point on the ground. Returns the bones' moves.
 function M.pose(c, p, ground)

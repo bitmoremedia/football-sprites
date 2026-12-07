@@ -113,6 +113,61 @@ function M.bones(p)
 	return out
 end
 
+-- v turned about the unit axis h by an angle (Rodrigues)
+local function about(hx, hy, hz, ang, x, y, z)
+	local c, s = cos(ang), sin(ang)
+	local d = (hx * x + hy * y + hz * z) * (1 - c)
+	return x * c + (hy * z - hz * y) * s + hx * d, y * c + (hz * x - hx * z) * s + hy * d, z * c + (hx * y - hy * x) * s + hz * d
+end
+
+--- Bend a leg of pose p ("leg_l" or "leg_r") so that its ankle is at x, y, z (the world's),
+-- the knee pointing to his front: sets that leg's flex, abd, twist and bend, and its ankle
+-- so that the boot is level with the ground, with toe degrees added (+ toes down).
+-- The root of p must already be where it will be. A point out of reach is reached
+-- towards; returns false then.
+function M.reach(p, part, x, y, z, toe)
+	local s = part == "leg_l" and 1 or -1
+	local r = p.root
+	local R0 = mul(mul(rz(r.yaw), ry(r.roll)), rx(r.pitch))
+	local O, H = data.ROOT, data.HIP
+	local hx, hy, hz = mulv(R0, H[1] * s - O[1], H[2] - O[2], H[3] - O[3])
+	-- the ankle from the hip, in the trunk's own axes
+	local dx, dy, dz = mulv(transpose(R0), x - hx - O[1] - (r.x or 0), y - hy - O[2] - (r.y or 0), z - hz - O[3] - r.lift)
+	local a, c = data.THIGH, data.SHIN
+	local L = sqrt(dx * dx + dy * dy + dz * dz)
+	local far, near, ok = (a + c) * 0.999, 0.04, true
+	if L > far or L < near then
+		local to = L > far and far or near
+		L = L > 1e-9 and L or 1e-9
+		dx, dy, dz, L, ok = dx * to / L, dy * to / L, dz * to / L, to, false
+	end
+	local cb = (L * L - a * a - c * c) / (2 * a * c)
+	local bend = math.acos(cb < -1 and -1 or (cb > 1 and 1 or cb))
+	local ca = (a * a + L * L - c * c) / (2 * a * L)
+	local alpha = math.acos(ca < -1 and -1 or (ca > 1 and 1 or ca))
+	-- the knee's hinge: square to the leg and to his front (front x leg), so the knee folds forward
+	local ax, ay, az = -dz, 0, dx -- (0, -1, 0) x d
+	local n = sqrt(ax * ax + az * az)
+	if n < 1e-6 then
+		ax, ay, az, n = 1, 0, 0, 1
+	end
+	ax, ay, az = ax / n, ay / n, az / n
+	local tx, ty, tz = about(ax, ay, az, -alpha, dx / L, dy / L, dz / L) -- the thigh's direction
+	-- the thigh's axes as columns: x the hinge, z up the thigh, y the third
+	local zx, zy, zz = -tx, -ty, -tz
+	local yx, yy, yz = zy * az - zz * ay, zz * ax - zx * az, zx * ay - zy * ax
+	local beta = math.asin(zx < -1 and -1 or (zx > 1 and 1 or zx))
+	local g = p[part]
+	g.flex = -math.deg(math.atan2(-zy, zz))
+	g.abd = -math.deg(beta) * s
+	g.twist = math.deg(math.atan2(-yx, ax)) * s
+	g.bend = math.deg(bend)
+	-- the ankle that puts the toe level: the shin's axes are the thigh's turned by the knee
+	local Rs = mul(mul(R0, { ax, yx, zx, ay, yy, zy, az, yz, zz }), rx(g.bend))
+	g.ankle = math.deg(math.atan2(-Rs[8], Rs[9])) + (toe or 0)
+	return ok
+end
+
 -- the standing figure: the mesh is in this pose, so every bone moves from here
 local REST = M.bones(M.pose())
 for _, b in ipairs(REST) do

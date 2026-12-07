@@ -1,0 +1,9 @@
+mesh: "/doll/ball.glb"
+materials {
+  name: "doll"
+  material: "/doll/doll.material"
+}
+skeleton: ""
+animations: ""
+default_animation: ""
+name: "ball"

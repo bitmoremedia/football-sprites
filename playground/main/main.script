@@ -3,10 +3,11 @@
 -- Its buttons are main/hud.gui_script's (they post "cmd" here): the pose before and after,
 -- and under MENU: PLAY (through every pose by itself), RUN (the run cycle, round and
 -- round), STEPPED (cut from pose to pose as sprite frames would, instead of gliding),
--- ZOOM and CAMERA (the pose sheet's, the match's at 14 degrees down, straight on).
+-- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), ZOOM and CAMERA (the
+-- pose sheet's, the match's at 14 degrees down, straight on).
 -- A drag anywhere else turns the camera; a pinch or the wheel zooms; two fingers moved
 -- together slide the view (CAMERA puts it back).
--- Keys: left / right, space (play), R, S, up / down (zoom), 1 2 3 (cameras).
+-- Keys: left / right, space (play), R, S, K (keepie-uppies), up / down (zoom), 1 2 3 (cameras).
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -15,10 +16,18 @@
 --   phase  with run = 1: hold the run at this point of its stride (0 to 1)
 --   still = 1  no buttons: for pictures        smoke_frames = N   run N frames through
 --                                                           everything, print SMOKE OK, quit
+--   keepy = 1  open on keepie-uppies           seed         which session of them (1)
+--   t      with keepy = 1: hold them at this many seconds in (for pictures)
+--   dolls  this many footballers in all (1): the rest stand round him in two teams, every
+--          one posed every frame, running on the spot. The name bar then says what a frame
+--          costs: for finding out what a phone can carry (dolls=22 is a match's worth)
+--   ground = 0   with dolls: do not look for the ground under each (to see what that costs)
+--   menu = 1   open with the menu open (for pictures of it)
 local rig = require("doll.rig")
 local anim = require("doll.anim")
 local puppet = require("doll.puppet")
 local poses = require("doll.poses")
+local keepy = require("play.keepy")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -45,10 +54,10 @@ end
 
 -- the camera's view matrix: the rig's axes (x his left, -y his front, z up) to the screen's
 -- (x right, y up, z towards the viewer), as tools/sprite.py turns its camera
-local function view_matrix(yaw, pitch, pan_x, pan_y)
+local function view_matrix(yaw, pitch, pan_x, pan_y, cx, cy)
 	local to_y_up = { 1, 0, 0, 0, 0, 1, 0, -1, 0 }
 	local R = rig.mul(rig.mul(rig.rx(-pitch), rig.ry(-yaw)), to_y_up)
-	local x, y, z = rig.mulv(R, CENTRE[1], CENTRE[2], CENTRE[3])
+	local x, y, z = rig.mulv(R, CENTRE[1] + cx, CENTRE[2] + cy, CENTRE[3])
 	local m = vmath.matrix4()
 	m.c0 = vmath.vector4(R[1], R[4], R[7], 0)
 	m.c1 = vmath.vector4(R[2], R[5], R[8], 0)
@@ -57,7 +66,61 @@ local function view_matrix(yaw, pitch, pan_x, pan_y)
 	return m
 end
 
+-- the pose he is in now, as one that needs no resting on the ground (to glide on from)
+local function here(self)
+	local p = anim.copy(self.cur)
+	p.root.lift = p.root.lift - (self.drop or 0)
+	p.root.x, p.root.y = p.root.x or 0, p.root.y or 0
+	return p
+end
+
+-- keepie-uppies on or off
+local function juggle(self, on)
+	if on then
+		self.from = here(self)
+		self.seed = self.seed + 1
+		self.keepy = keepy.new(self.seed)
+		self.running, self.auto = false, false
+	elseif self.keepy then
+		self.cur = here(self)
+		self.cur.root.x, self.cur.root.y = nil, nil -- (back to the middle, by a cut)
+		self.keepy, self.drop = nil, 0
+		self.from = anim.copy(self.cur)
+	end
+	self.u, self.tween, self.held = 0, TWEEN_S, 0
+end
+
+-- more footballers round him, each posed every frame like him
+local function crowd(self, n)
+	self.crowd = {}
+	local away = { shirt = { 0.16, 0.36, 0.86 }, sock = { 0.16, 0.36, 0.86 }, shorts = { 0.1, 0.14, 0.3 }, collar = { 0.95, 0.95, 0.95 } }
+	for i = 1, n - 1 do
+		local id = factory.create("#dolls")
+		local c = puppet.new(msg.url(nil, id, "model"), msg.url(nil, id, "shadow"))
+		-- rows of four either side of him, the two teams facing each other
+		local row, col = math.floor((i - 1) / 4), (i - 1) % 4
+		local side = row % 2 == 0 and 1 or -1
+		c.x = (col - 1.5) * 0.85 + (math.floor(row / 2) % 2) * 0.3
+		c.y = side * (0.8 + math.floor(row / 2) * 0.8)
+		c.yaw = side == 1 and 0 or 180
+		c.phase = (i * 0.37) % 1
+		c.target = {}
+		if side == -1 then
+			puppet.colours(c, away)
+		end
+		self.crowd[i] = c
+	end
+end
+
+local function now()
+	return socket and socket.gettime and socket.gettime() or os.clock()
+end
+
 local function show(self, index)
+	if self.keepy then
+		juggle(self, false)
+		index = self.index
+	end
 	local n = #poses.ORDER
 	self.index = (index - 1) % n + 1
 	self.running = false
@@ -68,6 +131,9 @@ local function show(self, index)
 end
 
 local function run(self, on)
+	if self.keepy then
+		juggle(self, false)
+	end
 	self.running = on
 	self.from = anim.copy(self.cur)
 	self.u = self.snap and 1 or 0
@@ -90,11 +156,18 @@ local function hud(self)
 		return
 	end
 	local name = self.running and "run" or ("%s  %d/%d"):format(poses.ORDER[self.index], self.index, #poses.ORDER)
+	if self.keepy then
+		name = ("%d   best %d"):format(self.keepy.count, self.keepy.best)
+	end
+	if self.crowd then
+		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
+	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap)
 	if key ~= self.shown then
 		self.shown = key
-		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap })
+		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
+			keepy = self.keepy ~= nil })
 	end
 end
 
@@ -109,8 +182,13 @@ local function command(self, id, amount)
 	elseif id == "next" then
 		show(self, self.index + 1)
 	elseif id == "play" then
+		if self.keepy then
+			show(self, self.index)
+		end
 		self.auto = not self.auto
 		self.held = 0
+	elseif id == "keepy" then
+		juggle(self, not self.keepy)
 	elseif id == "run" then
 		run(self, not self.running)
 	elseif id == "snap" then
@@ -131,6 +209,8 @@ function init(self)
 	msg.post("/hud", "acquire_input_focus") -- (after this object: the buttons get a touch first)
 	local cfg = settings()
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
+	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
+	self.cx, self.cy, self.drop = 0, 0, 0
 	self.keys = {}
 	for i, n in ipairs(poses.RUN) do
 		self.keys[i] = poses.POSES[n]
@@ -155,8 +235,27 @@ function init(self)
 	self.smoke = cfg("smoke_frames", 0)
 	self.frame = 0
 	self.target = {}
+	if cfg("dolls", 1) > 1 then
+		crowd(self, math.min(60, cfg("dolls", 1)))
+		self.span = cfg("span", 6)
+		self.crowd_ground = cfg("ground", 1) == 1 -- (ground = 0: without finding the ground under each, to see what that costs)
+	end
+	self.spent, self.spent_frames, self.spent_from = 0, 0, now()
+	self.seed = cfg("seed", 1) - 1
+	self.fixed_t = cfg("t", nil)
+	if cfg("keepy", 0) == 1 then
+		juggle(self, true)
+		self.u = 1
+		for _ = 1, math.floor((self.fixed_t or 0) * 60) do
+			keepy.update(self.keepy, 1 / 60)
+		end
+		self.cx, self.cy = self.keepy.x, self.keepy.y
+	end
 	if self.still then
 		msg.post("/hud#hud", "hide")
+	end
+	if cfg("menu", 0) == 1 then
+		msg.post("/hud#hud", "open")
 	end
 end
 
@@ -166,9 +265,18 @@ function update(self, dt)
 		-- every pose, then the run, then stepped, in the frames there are
 		local part = self.frame / self.smoke
 		if part > 0.8 then
+			if not self.keepy then
+				juggle(self, true)
+			end
+			for _ = 1, 4 do -- (well on in it: seconds of it in these few frames)
+				keepy.update(self.keepy, 0.05)
+			end
+		elseif part > 0.7 then
 			self.snap = true
 		end
-		if part > 0.6 then
+		if part > 0.8 then
+			self.smoke_touches = self.keepy.touches
+		elseif part > 0.6 then
 			if not self.running then
 				run(self, true)
 			end
@@ -177,14 +285,25 @@ function update(self, dt)
 			self.seen = (self.seen or 1) + 1
 		end
 		if self.frame >= self.smoke then
-			print(("SMOKE OK frames=%d poses=%d"):format(self.frame, math.min(self.seen or 1, #poses.ORDER)))
+			print(("SMOKE OK frames=%d poses=%d keepy_touches=%d"):format(self.frame, math.min(self.seen or 1, #poses.ORDER),
+				self.smoke_touches or 0))
+			if self.crowd then
+				print(("CROWD dolls=%d posing_ms=%.2f frames_a_second=%.0f"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0))
+			end
 			sys.exit(0)
 		end
 	end
 
-	-- where he is going: a pose, or the run's pose at this moment
+	local began = now()
+	-- where he is going: the keepie-uppies' pose, a pose, or the run's pose at this moment
 	local target
-	if self.running then
+	local S = self.keepy
+	if S then
+		if not self.fixed_t then
+			keepy.update(S, dt)
+		end
+		target = keepy.pose(S)
+	elseif self.running then
 		self.phase = self.fixed_phase or (self.phase + dt / RUN_S) % 1
 		if self.snap then
 			target = self.keys[anim.step(self.keys, self.phase)]
@@ -210,11 +329,40 @@ function update(self, dt)
 	else
 		anim.mix(target, target, 0, self.cur)
 	end
-	puppet.pose(self.puppet, self.cur)
+	if S then
+		puppet.pose(self.puppet, self.cur, false) -- (his feet are put on the ground by the legs' reach)
+		puppet.ball_at(self.ball, S.ball.x, S.ball.y, S.ball.z, S.ball.q)
+		self.drop = 0
+	else
+		self.drop = puppet.pose(self.puppet, self.cur).drop
+		puppet.ball_at(self.ball)
+	end
+	if self.crowd then
+		for _, c in ipairs(self.crowd) do
+			c.phase = (c.phase + dt / RUN_S) % 1
+			local p = anim.cycle(self.keys, c.phase, c.target)
+			p.root.x, p.root.y, p.root.yaw = c.x, c.y, c.yaw
+			puppet.pose(c, p, self.crowd_ground)
+		end
+		-- what that cost, and how many frames a second there are, twice a second
+		self.spent, self.spent_frames = self.spent + now() - began, self.spent_frames + 1
+		if now() - self.spent_from >= 0.5 then
+			self.pose_ms = self.spent / self.spent_frames * 1000
+			self.fps = self.spent_frames / (now() - self.spent_from)
+			self.worst_ms = math.max(self.worst_ms or 0, self.frame > 30 and self.pose_ms or 0)
+			self.spent, self.spent_frames, self.spent_from = 0, 0, now()
+		end
+	end
+	-- the camera goes with him, a little behind
+	local k = math.min(1, 2.5 * dt)
+	self.cx = self.cx + ((S and S.x or 0) - self.cx) * k
+	self.cy = self.cy + ((S and S.y or 0) - self.cy) * k
 
-	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y), span = self.span })
+	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy),
+		span = self.span })
 	hud(self)
-	if html5 and self.frame == 12 then -- (tools/shot.mjs waits for this before it takes its picture)
+	-- (tools/shot.mjs waits for this before it takes its picture; with a crowd, until its cost is known)
+	if html5 and self.frame == (self.crowd and 120 or 12) then
 		html5.run("window.playground_ready = 1")
 	end
 end
@@ -226,7 +374,7 @@ function on_message(self, message_id, message)
 end
 
 local KEYS = {}
-for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", key_r = "run", key_s = "snap" }) do
+for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", key_r = "run", key_s = "snap", key_k = "keepy" }) do
 	KEYS[hash(k)] = v
 end
 

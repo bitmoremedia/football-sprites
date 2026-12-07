@@ -99,14 +99,32 @@ tools/playground.sh web                     # the same in a browser: open the ad
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
 `<` and `>` step through the poses, and `MENU` opens `PLAY` (through every
 pose by itself), `RUN` (the run cycle), `STEPPED` (cut between poses as sprite
-frames would, instead of gliding), `ZOOM -` / `ZOOM +` (hold to keep going)
-and `CAMERA` (the pose sheet's, the match's, straight on). Drag to turn the
-camera, pinch to zoom, move two fingers together to slide the view. With a
-keyboard: left / right, space, `R`, `S`, up / down or the wheel, `1` `2` `3`.
-Settings (`pose`, `yaw`, `pitch`, `span`, `run`, `phase`, `snap`, `auto`,
-`still`) go on the command line as `--config=playground.pose=kick_2` or in the
-page's address as `?pose=kick_2&still=1`; they are listed at the top of
+frames would, instead of gliding), `KEEPIE-UPPIES`, `ZOOM -` / `ZOOM +` (hold
+to keep going) and `CAMERA` (the pose sheet's, the match's, straight on). Drag
+to turn the camera, pinch to zoom, move two fingers together to slide the
+view. With a keyboard: left / right, space, `R`, `S`, `K`, up / down or the
+wheel, `1` `2` `3`. Settings (`pose`, `yaw`, `pitch`, `span`, `run`, `phase`,
+`snap`, `auto`, `still`, `keepy`, `seed`, `t`, `dolls`, `ground`, `menu`) go on
+the command line as `--config=playground.pose=kick_2` or in the page's address
+as `?pose=kick_2&still=1`; they are listed at the top of
 `playground/main/main.script`.
+
+**Keepie-uppies** (`playground/play/keepy.lua`): he keeps a ball up, foot to
+foot. The ball is a real one (gravity, bounce, roll, spin). He plans each
+touch when the one before is made, glides his hips under it, steps a foot that
+is left behind, and bends each leg to where its foot must be
+(`rig.reach`), so the boot meets the ball where and when it comes down. Most
+touches are good, some are loose or high, and now and then one gets away: the
+ball drops, he sags, walks to it and flicks it up again. The name bar counts
+the touches. It is plain Lua with its own random numbers, so a `seed` always
+gives the same session.
+
+**How many can a phone carry?** `?dolls=22` (or
+`--config=playground.dolls=22`) stands 21 more round him in two teams, every
+one posed every frame, and the name bar shows what the posing costs a frame
+and the frames a second. `tools/playground.sh smoke --config=playground.dolls=22
+--config=display.vsync=0 --config=display.update_frequency=0` prints the same
+for the desktop with the frame rate uncapped.
 
 How it works:
 
@@ -124,8 +142,9 @@ Checks:
 
 ```bash
 luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
+luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot on the ball, nothing under the ground
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
-tools/playground.sh smoke                          # the engine through every pose, no errors in its log
+tools/playground.sh smoke                          # the engine through every pose and some keepie-uppies, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
 tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser build (headless Chrome)
 ```
@@ -133,7 +152,8 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | path | what |
 | --- | --- |
 | `playground/doll/rig.lua`, `anim.lua`, `puppet.lua` | the skeleton, the in-betweens, and the hand-off to the shaders |
-| `playground/doll/doll.glb`, `rig_data.lua`, `poses.lua` | written by `tools/export_engine.py`; do not edit |
+| `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua` | written by `tools/export_engine.py`; do not edit |
+| `playground/play/keepy.lua` | keepie-uppies: the ball, the touches, his body |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
 | `playground/render/playground.render_script` | grass, shadows, figures, buttons |
 | `playground/web/page.css` | the browser page: canvas edge to edge, touches go to the viewer |

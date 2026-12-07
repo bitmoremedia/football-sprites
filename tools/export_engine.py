@@ -9,6 +9,7 @@ shoulder a ball, as elbows and knees already are) and writes:
 
   playground/doll/doll.glb       the standing figure, one mesh. COLOR_0 of a vertex is
                                  (its bone / 16, its colour slot / 16, 0, 1).
+  playground/doll/ball.glb       a football, made here: one bone, two colours
   playground/doll/rig_data.lua   the body plan, the standing pose, the bones' order, the
                                  colours, and a few points of each piece (probes) from which
                                  the engine finds the lowest point of a pose
@@ -122,6 +123,45 @@ def write_glb(path, P, N, F, B, S):
                            + struct.pack("<II", len(blob), 0x004E4942) + blob)
 
 
+# ------------------------------------------------------------------ the ball
+BALL_RADIUS = 0.10
+
+
+def ball_mesh(radius=BALL_RADIUS, cuts=2):
+    """A football: twelve dark five-sided panels on white, the seams true arcs. Positions,
+    normals, triangles, and each vertex's bone (0) and colour slot (0 white, 1 dark)."""
+    g = (1 + 5 ** 0.5) / 2
+    V = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g),
+                  (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float)
+    V /= np.linalg.norm(V[0])
+    near = lambda i: [j for j in range(12) if j != i and np.linalg.norm(V[i] - V[j]) < 1.1]  # noqa: E731
+    faces = [(i, j, k) for i in range(12) for j in near(i) for k in near(i) if i < j < k and k in near(j)]
+    polys = []                                              # (corner points, slot)
+    for i in range(12):                                     # a five-sided panel round every corner
+        u = np.cross(V[i], [0.3, 0.5, 0.8])
+        w = np.cross(V[i], u)
+        ring = sorted(near(i), key=lambda j: np.arctan2(V[j] @ w, V[j] @ u))
+        polys.append(([V[i] + (V[j] - V[i]) / 3 for j in ring], 1))
+    for i, j, k in faces:                                   # a six-sided one in every face
+        polys.append(([V[a] + (V[b] - V[a]) * f for a, b in ((i, j), (j, k), (k, i)) for f in (1 / 3, 2 / 3)], 0))
+    tris, slots = [], []
+    for pts, slot in polys:
+        c = np.mean(pts, axis=0)
+        for n in range(len(pts)):
+            t = [(c, pts[n], pts[(n + 1) % len(pts)])]
+            for _ in range(cuts):
+                t = [q for a, b, d in t for ab, bd, da in [((a + b) / 2, (b + d) / 2, (d + a) / 2)]
+                     for q in ((a, ab, da), (ab, b, bd), (da, bd, d), (ab, bd, da))]
+            tris += t
+            slots += [slot] * len(t)
+    T = np.array(tris)
+    T /= np.linalg.norm(T, axis=2, keepdims=True)           # onto the sphere
+    flip = np.einsum("ij,ij->i", np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), T.sum(1)) < 0
+    T[flip] = T[flip][:, ::-1]
+    N = T.reshape(-1, 3)
+    return N * radius, N.copy(), np.arange(len(N)).reshape(-1, 3), np.zeros(len(N), int), np.repeat(slots, 3)
+
+
 # -------------------------------------------------------------------- posing
 def rest_bones():
     return rig.bones(rig.pose())
@@ -194,6 +234,7 @@ def export():
     rest, probe = rest_bones(), None
     probe = probes(P, B)
     write_glb(DOLL / "doll.glb", P, N, F, B, S)
+    write_glb(DOLL / "ball.glb", *ball_mesh())
     write_lua(DOLL / "rig_data.lua", "The footballer's body plan (models/player_sculta/rig.py) for playground/doll/rig.lua.", {
         "ROOT": rig.ROOT, "NECK": rig.NECK, "SHOULDER": rig.SHOULDER, "HIP": rig.HIP,
         "UPPER_ARM": rig.UPPER_ARM, "FOREARM": rig.FOREARM, "THIGH": rig.THIGH, "SHIN": rig.SHIN,
@@ -202,6 +243,7 @@ def export():
         "colours": {s: colours[s] for s in SLOTS},
         # the look of tools/sprite.py: the light is fixed to the camera (x right, y up, z to the viewer)
         "look": {"light": list(look.LIGHT), "band": look.BAND, "shade": look.SHADE.tolist()},
+        "ball": {"radius": BALL_RADIUS, "colours": [[0.95, 0.95, 0.95], [0.16, 0.14, 0.16]]},
         "probes": {b: [list(map(float, q)) for q in pts] for b, pts in zip(rig.BONES, probe)},
     })
     order = [n for _, names in poses.SHEET for n in names]

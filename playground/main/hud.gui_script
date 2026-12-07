@@ -1,7 +1,8 @@
 -- The viewer's buttons, for a phone as much as a desk.
 --
 -- Always there: the pose before and after (bottom corners), the pose's name between them,
--- and MENU (top right). MENU opens the rest: PLAY, RUN, STEPPED, ZOOM - and +, CAMERA.
+-- and MENU (top right). MENU opens the rest: PLAY, RUN, STEPPED, KEEPIE-UPPIES, ZOOM - and +,
+-- CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
 -- Everything is laid out in window pixels inside the safe area: the part of the window
@@ -119,7 +120,7 @@ local function layout(self, force)
 	local mw, ih = 156 * u, 40 * u
 	local x, y = W - r - m - mw, H - t - m - ih
 	place(B.menu, W - r - m - 84 * u, y, 84 * u, ih, 1.1 * u)
-	for _, id in ipairs({ "play", "run", "snap" }) do
+	for _, id in ipairs({ "play", "run", "snap", "keepy" }) do
 		y = y - ih - gap
 		place(B[id], x, y, mw, ih, 1.1 * u)
 	end
@@ -142,6 +143,7 @@ function init(self)
 	button(self, "play", "PLAY", { menu = true, flag = "auto" })
 	button(self, "run", "RUN", { menu = true, flag = "running" })
 	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
+	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
 	button(self, "camera", "CAMERA", { menu = true })
@@ -175,6 +177,9 @@ function on_message(self, message_id, message)
 		self.state = message
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
+		style(self)
+	elseif message_id == hash("open") then
+		self.open = true
 		style(self)
 	elseif message_id == hash("hide") then
 		self.hidden = true
