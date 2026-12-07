@@ -1,0 +1,60 @@
+-- The engine's side of the footballer: a pose onto the model.
+--
+-- doll/rig.lua says how a pose moves each bone; this hands those moves to the shaders
+-- (doll/doll.vp, doll/shadow.vp) as their bone_q and bone_t arrays, and gives the figure
+-- its colours.
+local rig = require("doll.rig")
+local data = require("doll.rig_data")
+
+local M = {}
+
+local V4 = vmath.vector4
+
+--- A puppet of the model component at `model`, with its shadow's at `shadow` (or nil)
+function M.new(model, shadow)
+	local c = { model = model, urls = { model, shadow }, q = V4(), t = V4() }
+	local L, len = data.look.light, 0
+	for i = 1, 3 do
+		len = len + L[i] * L[i]
+	end
+	len = math.sqrt(len)
+	go.set(model, "light", V4(L[1] / len, L[2] / len, L[3] / len, data.look.band))
+	local pairs_ = {}
+	for _, slot in ipairs(data.SLOTS) do
+		pairs_[slot] = data.colours[slot]
+	end
+	M.colours(c, pairs_)
+	return c
+end
+
+--- The figure's colours: colours[slot] = { r, g, b } (0 to 1), for any of rig_data.SLOTS.
+-- A slot's shade tone is worked out from it, as tools/sprite.py does.
+function M.colours(c, colours)
+	local sh = data.look.shade
+	for i, slot in ipairs(data.SLOTS) do
+		local k = colours[slot]
+		if k then
+			go.set(c.model, "colours", V4(k[1], k[2], k[3], 1), { index = 2 * i - 1 })
+			go.set(c.model, "colours", V4(k[1] * sh[1], k[2] * sh[2], k[3] * sh[3], 1), { index = 2 * i })
+		end
+	end
+end
+
+--- Put the figure in a pose (doll/rig.lua). ground = false leaves it where the pose's root
+-- says instead of resting its lowest point on the ground. Returns the bones' moves.
+function M.pose(c, p, ground)
+	local T = rig.transforms(p, ground)
+	local q, t = c.q, c.t
+	for i = 1, #T do
+		local b = T[i]
+		q.x, q.y, q.z, q.w = rig.quat(b.m)
+		t.x, t.y, t.z = b.x, b.y, b.z
+		for j = 1, #c.urls do
+			go.set(c.urls[j], "bone_q", q, { index = i })
+			go.set(c.urls[j], "bone_t", t, { index = i })
+		end
+	end
+	return T
+end
+
+return M

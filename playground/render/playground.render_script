@@ -1,0 +1,71 @@
+-- The playground's render script.
+--
+-- Every frame: the grass; the figures' shadows flat on the ground; the figures, with depth
+-- so that their pieces hide one another; then the buttons (the GUI) in window pixels.
+--
+-- The world is in metres with z up. The camera is orthographic: main/main.script posts
+-- "camera" with its view matrix and how many metres of the world fill the window's height.
+
+local GRASS = vmath.vector4(90 / 255, 160 / 255, 63 / 255, 1)
+
+function init(self)
+	self.doll = render.predicate({ "doll" })
+	self.shadow = render.predicate({ "doll_shadow" })
+	self.gui = render.predicate({ "gui" })
+	self.view = vmath.matrix4()
+	self.span = 1.7
+end
+
+function on_message(self, message_id, message)
+	if message_id == hash("camera") then
+		self.view = message.view
+		self.span = message.span
+	end
+end
+
+function update(self)
+	local W, H = render.get_window_width(), render.get_window_height()
+	if W == 0 or H == 0 then
+		return
+	end
+	render.set_render_target(render.RENDER_TARGET_DEFAULT)
+	render.set_viewport(0, 0, W, H)
+	render.set_depth_mask(true)
+	render.set_stencil_mask(0xff)
+	render.clear({ [graphics.BUFFER_TYPE_COLOR0_BIT] = GRASS, [graphics.BUFFER_TYPE_DEPTH_BIT] = 1,
+		[graphics.BUFFER_TYPE_STENCIL_BIT] = 0 })
+
+	-- the world
+	local h = self.span / 2
+	local w = h * W / H
+	if w < 0.8 * h then -- (an upright window: wide enough for him to lie down in)
+		w, h = 0.8 * h, 0.8 * h * H / W
+	end
+	render.set_view(self.view)
+	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -4, 4))
+	render.disable_state(graphics.STATE_BLEND)
+	render.disable_state(graphics.STATE_CULL_FACE)
+	render.disable_state(graphics.STATE_DEPTH_TEST)
+	render.set_depth_mask(false)
+	render.draw(self.shadow)
+
+	render.set_depth_mask(true)
+	render.enable_state(graphics.STATE_DEPTH_TEST)
+	render.set_depth_func(graphics.COMPARE_FUNC_LEQUAL)
+	render.enable_state(graphics.STATE_CULL_FACE)
+	render.set_cull_face(graphics.FACE_TYPE_BACK)
+	render.draw(self.doll)
+	render.disable_state(graphics.STATE_CULL_FACE)
+	render.disable_state(graphics.STATE_DEPTH_TEST)
+	render.set_depth_mask(false)
+
+	-- the buttons, in window pixels
+	render.set_view(vmath.matrix4())
+	render.set_projection(vmath.matrix4_orthographic(0, W, 0, H, -1, 1))
+	render.enable_state(graphics.STATE_BLEND)
+	render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.enable_state(graphics.STATE_STENCIL_TEST)
+	render.draw(self.gui)
+	render.disable_state(graphics.STATE_STENCIL_TEST)
+	render.disable_state(graphics.STATE_BLEND)
+end

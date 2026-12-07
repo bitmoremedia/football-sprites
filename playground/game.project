@@ -1,0 +1,28 @@
+[project]
+title = Footballer playground
+version = 0.1.0
+
+[bootstrap]
+main_collection = /main/main.collectionc
+render = /render/playground.renderc
+
+[display]
+width = 960
+height = 540
+high_dpi = 1
+samples = 4
+
+[input]
+game_binding = /input/game.input_bindingc
+
+[shader]
+exclude_gles_sm100 = 1
+
+[playground]
+smoke_frames = 0
+
+[html5]
+scale_mode = stretch
+cssfile = /web/page.css
+show_fullscreen_button = 0
+show_made_with_defold = 0

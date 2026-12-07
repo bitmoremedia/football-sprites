@@ -5,3 +5,6 @@ out/
 __pycache__/
 .claude/worktrees/
 .DS_Store
+# the playground (Defold): build output, and the engine unzipped from the editor
+playground/build/
+.internal/

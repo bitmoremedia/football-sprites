@@ -81,3 +81,65 @@ from behind.
 .venv/bin/python tools/pose_sheet.py -90 -20      # same, with another three-quarter camera (yaw pitch)
 .venv/bin/python models/player_sculta/rig.py run_3 cheer_1   # just these poses
 ```
+
+## Playground: the footballer posed live in Defold
+
+`playground/` is a small [Defold](https://defold.com) 1.14 project that shows
+the Sculta footballer in the engine `football-game` uses. The mesh is the
+standing figure, exported once; the engine poses it every frame from the same
+joint angles as `rig.py`, so it can glide between poses, cut between them as
+sprite frames would, or be driven by code.
+
+```bash
+.venv/bin/python tools/export_engine.py     # the model and poses -> playground/doll/ (after changing either)
+tools/playground.sh run                     # the viewer, in a window
+tools/playground.sh web                     # the same in a browser: open the address it prints on a phone
+```
+
+The viewer has its own buttons, kept clear of a phone's notch and home bar:
+`<` and `>` step through the poses, and `MENU` opens `PLAY` (through every
+pose by itself), `RUN` (the run cycle), `STEPPED` (cut between poses as sprite
+frames would, instead of gliding), `ZOOM -` / `ZOOM +` (hold to keep going)
+and `CAMERA` (the pose sheet's, the match's, straight on). Drag to turn the
+camera, pinch to zoom, move two fingers together to slide the view. With a
+keyboard: left / right, space, `R`, `S`, up / down or the wheel, `1` `2` `3`.
+Settings (`pose`, `yaw`, `pitch`, `span`, `run`, `phase`, `snap`, `auto`,
+`still`) go on the command line as `--config=playground.pose=kick_2` or in the
+page's address as `?pose=kick_2&still=1`; they are listed at the top of
+`playground/main/main.script`.
+
+How it works:
+
+- `tools/export_engine.py` builds the standing figure with every piece rigid on
+  one of 14 bones (the shoulder becomes a ball, as elbows and knees already
+  are) and writes one GLB. Each vertex carries its bone and its colour slot.
+- `playground/doll/rig.lua` is `rig.py`'s kinematics in plain Lua: a pose in,
+  each bone's turn and move out. It also rests the lowest point of any pose on
+  the ground. `doll/anim.lua` makes the in-betweens and the run cycle.
+- `doll/doll.vp` moves each vertex by its bone; `doll/doll.fp` is
+  `tools/sprite.py`'s two flat tones with the light fixed to the camera.
+  `doll/shadow.*` draws the same figure flattened onto the ground.
+
+Checks:
+
+```bash
+luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
+.venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
+tools/playground.sh smoke                          # the engine through every pose, no errors in its log
+tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
+tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser build (headless Chrome)
+```
+
+| path | what |
+| --- | --- |
+| `playground/doll/rig.lua`, `anim.lua`, `puppet.lua` | the skeleton, the in-betweens, and the hand-off to the shaders |
+| `playground/doll/doll.glb`, `rig_data.lua`, `poses.lua` | written by `tools/export_engine.py`; do not edit |
+| `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
+| `playground/render/playground.render_script` | grass, shadows, figures, buttons |
+| `playground/web/page.css` | the browser page: canvas edge to edge, touches go to the viewer |
+| `tools/playground.sh` | build, run, smoke, web; uses the installed Defold editor's jar and JDK |
+
+Needs the Defold editor installed (`/Applications/Defold.app`, or set
+`DEFOLD_APP`), `luajit` for the Lua test, and Chrome and Node >= 20.10 for the
+stills. Sculta is only a build tool here: `playground/` holds the generated
+mesh and code written in this repo.

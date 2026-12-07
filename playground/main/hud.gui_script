@@ -1,0 +1,223 @@
+-- The viewer's buttons, for a phone as much as a desk.
+--
+-- Always there: the pose before and after (bottom corners), the pose's name between them,
+-- and MENU (top right). MENU opens the rest: PLAY, RUN, STEPPED, ZOOM - and +, CAMERA.
+-- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
+--
+-- Everything is laid out in window pixels inside the safe area: the part of the window
+-- clear of a phone's notch, rounded corners and home bar. In a browser that comes from the
+-- page's CSS safe-area insets; elsewhere from the engine.
+--
+-- This object takes input before main/main.script does and keeps a touch that starts on a
+-- button; any other touch goes on to the viewer (drag to turn, pinch to zoom). A button
+-- posts "cmd" { id = ... } to the viewer; the viewer posts "state" here when what the
+-- buttons show has changed, and "hide" for pictures with no buttons.
+
+local MAIN = "/main#main"
+local OFF, ON, DOWN = vmath.vector4(0, 0, 0, 0.36), vmath.vector4(1, 1, 1, 0.92), vmath.vector4(0, 0, 0, 0.62)
+local INK, INK_ON = vmath.vector4(1, 1, 1, 1), vmath.vector4(0.12, 0.22, 0.1, 1)
+local POLL_FRAMES = 30
+
+-- the page's safe-area insets as "top,right,bottom,left,canvas width" in CSS pixels
+local SAFE_JS = [[(function () {
+	var p = document.getElementById('playground-safe-area');
+	if (!p) {
+		p = document.createElement('div');
+		p.id = 'playground-safe-area';
+		p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+			'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+		document.body.appendChild(p);
+	}
+	var s = getComputedStyle(p), c = document.getElementById('canvas');
+	var w = c ? c.getBoundingClientRect().width : window.innerWidth;
+	return [parseFloat(s.paddingTop) || 0, parseFloat(s.paddingRight) || 0, parseFloat(s.paddingBottom) || 0,
+		parseFloat(s.paddingLeft) || 0, w].join(',');
+})()]]
+
+-- the insets of a W x H window: left, right, top, bottom, in window pixels
+local function insets(W, H)
+	if html5 then
+		local ok, out = pcall(html5.run, SAFE_JS)
+		local v = {}
+		for n in tostring(ok and out or ""):gmatch("[^,]+") do
+			v[#v + 1] = tonumber(n) or 0
+		end
+		if #v == 5 and v[5] > 0 then
+			local k = W / v[5]
+			return v[4] * k, v[2] * k, v[1] * k, v[3] * k
+		end
+	elseif window.get_safe_area then
+		local ok, s = pcall(window.get_safe_area)
+		if ok and type(s) == "table" then
+			return s.inset_left or 0, s.inset_right or 0, s.inset_top or 0, s.inset_bottom or 0
+		end
+	end
+	return 0, 0, 0, 0
+end
+
+local function button(self, id, text, opts)
+	local b = { id = id, x = 0, y = 0, w = 0, h = 0, shown = true }
+	for k, v in pairs(opts or {}) do
+		b[k] = v
+	end
+	b.box = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0))
+	gui.set_pivot(b.box, gui.PIVOT_SW)
+	b.text = gui.new_text_node(vmath.vector3(0), text)
+	gui.set_font(b.text, "default")
+	gui.set_pivot(b.text, gui.PIVOT_CENTER)
+	self.buttons[#self.buttons + 1] = b
+	self.by_id[id] = b
+	return b
+end
+
+local function place(b, x, y, w, h, text_scale)
+	b.x, b.y, b.w, b.h = x, y, w, h
+	gui.set_position(b.box, vmath.vector3(x, y, 0))
+	gui.set_size(b.box, vmath.vector3(w, h, 0))
+	gui.set_position(b.text, vmath.vector3(x + w / 2, y + h / 2, 0))
+	gui.set_scale(b.text, vmath.vector3(text_scale, text_scale, 1))
+end
+
+local function style(self)
+	for _, b in ipairs(self.buttons) do
+		local shown = not self.hidden and (not b.menu or self.open)
+		b.shown = shown
+		gui.set_enabled(b.box, shown)
+		gui.set_enabled(b.text, shown)
+		local on = b.id == "menu" and self.open or self.state[b.flag or ""]
+		gui.set_color(b.box, self.held == b and DOWN or (on and ON or OFF))
+		gui.set_color(b.text, (on and self.held ~= b) and INK_ON or INK)
+	end
+	gui.set_enabled(self.name, not self.hidden)
+	gui.set_enabled(self.name_box, not self.hidden)
+end
+
+local function layout(self, force)
+	local W, H = window.get_size()
+	local l, r, t, b = insets(W, H)
+	local key = ("%d %d %.0f %.0f %.0f %.0f"):format(W, H, l, r, t, b)
+	if key == self.laid and not force then
+		return
+	end
+	self.laid = key
+	local u = 1 -- one point, in window pixels
+	if window.get_display_scale then
+		local ok, s = pcall(window.get_display_scale)
+		u = (ok and type(s) == "number" and s > 0) and s or 1
+	end
+	local m, bh, gap = 10 * u, 46 * u, 6 * u
+	local B = self.by_id
+	-- the bottom row: before, the name, after
+	place(B.prev, l + m, b + m, 64 * u, bh, 2.0 * u)
+	place(B.next, W - r - m - 64 * u, b + m, 64 * u, bh, 2.0 * u)
+	gui.set_position(self.name, vmath.vector3((l + W - r) / 2, b + m + bh / 2, 0))
+	gui.set_scale(self.name, vmath.vector3(1.5 * u, 1.5 * u, 1))
+	local nw = math.max(1, math.min(240 * u, W - l - r - 2 * (m + 64 * u + gap)))
+	gui.set_position(self.name_box, vmath.vector3((l + W - r - nw) / 2, b + m, 0))
+	gui.set_size(self.name_box, vmath.vector3(nw, bh, 0))
+	-- MENU, top right, and what it opens in a column under it
+	local mw, ih = 156 * u, 40 * u
+	local x, y = W - r - m - mw, H - t - m - ih
+	place(B.menu, W - r - m - 84 * u, y, 84 * u, ih, 1.1 * u)
+	for _, id in ipairs({ "play", "run", "snap" }) do
+		y = y - ih - gap
+		place(B[id], x, y, mw, ih, 1.1 * u)
+	end
+	y = y - ih - gap
+	place(B.zoom_out, x, y, (mw - gap) / 2, ih, 1.1 * u)
+	place(B.zoom_in, x + (mw + gap) / 2, y, (mw - gap) / 2, ih, 1.1 * u)
+	y = y - ih - gap
+	place(B.camera, x, y, mw, ih, 1.1 * u)
+end
+
+function init(self)
+	if gui.set_safe_area_mode and gui.SAFE_AREA_NONE then
+		gui.set_safe_area_mode(gui.SAFE_AREA_NONE) -- (the insets are kept clear here, button by button)
+	end
+	self.buttons, self.by_id, self.state = {}, {}, {}
+	self.open, self.hidden, self.held, self.frame = false, false, nil, 0
+	button(self, "prev", "<")
+	button(self, "next", ">")
+	button(self, "menu", "MENU")
+	button(self, "play", "PLAY", { menu = true, flag = "auto" })
+	button(self, "run", "RUN", { menu = true, flag = "running" })
+	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
+	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
+	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
+	button(self, "camera", "CAMERA", { menu = true })
+	self.name_box = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0)) -- (so the name reads over white shorts too)
+	gui.set_pivot(self.name_box, gui.PIVOT_SW)
+	gui.set_color(self.name_box, OFF)
+	self.name = gui.new_text_node(vmath.vector3(0), "")
+	gui.set_font(self.name, "default")
+	gui.set_pivot(self.name, gui.PIVOT_CENTER)
+	gui.set_color(self.name, INK)
+	layout(self, true)
+	style(self)
+end
+
+function update(self, dt)
+	self.frame = self.frame + 1
+	if self.frame % POLL_FRAMES == 0 then
+		layout(self) -- (a phone turned on its side changes the insets, and sometimes only those)
+	end
+	local b = self.held
+	if b and b.hold then
+		self.held_s = self.held_s + dt
+		if self.held_s > 0.3 then
+			msg.post(MAIN, "cmd", { id = b.id, amount = 0.9 * dt })
+		end
+	end
+end
+
+function on_message(self, message_id, message)
+	if message_id == hash("state") then
+		self.state = message
+		gui.set_text(self.name, message.name)
+		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
+		style(self)
+	elseif message_id == hash("hide") then
+		self.hidden = true
+		style(self)
+	end
+end
+
+local function hit(self, x, y)
+	for i = #self.buttons, 1, -1 do
+		local b = self.buttons[i]
+		if b.shown and x >= b.x and x <= b.x + b.w and y >= b.y and y <= b.y + b.h then
+			return b
+		end
+	end
+end
+
+function on_input(self, action_id, action)
+	if self.hidden then
+		return false
+	end
+	if action_id == hash("touch") then
+		if action.pressed then
+			layout(self)
+			local b = hit(self, action.screen_x, action.screen_y)
+			self.held, self.held_s = b, 0
+			if b then
+				if b.id == "menu" then
+					self.open = not self.open
+				else
+					msg.post(MAIN, "cmd", { id = b.id })
+				end
+				style(self)
+				return true
+			end
+		elseif self.held then
+			if action.released then
+				self.held = nil
+				style(self)
+			end
+			return true
+		end
+	elseif action_id == hash("multi") and self.held then
+		return true
+	end
+	return false
+end

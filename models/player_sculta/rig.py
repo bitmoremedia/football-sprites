@@ -126,7 +126,7 @@ def solve(p: dict, drop=0.0) -> dict:
         el = sh + Ra @ down * UPPER_ARM
         wr = el + Rf @ down * FOREARM
         out[f"arm_{side}"] = dict(yoke=world(YOKE * m), shoulder=sh, elbow=el, wrist=wr, dir=Rf @ down,
-                                Rhand=Rf @ Rz(-(a["hand"] + a["twist"]) * s))
+                                Rupper=Ra, Rfore=Rf, Rhand=Rf @ Rz(-(a["hand"] + a["twist"]) * s))
         g = p[f"leg_{side}"]
         Rt = R0 @ Rx(-g["flex"]) @ Ry(-g["abd"] * s) @ Rz(g["twist"] * s)
         Rs = Rt @ Rx(g["bend"])
@@ -134,7 +134,32 @@ def solve(p: dict, drop=0.0) -> dict:
         kn = hip + Rt @ down * THIGH
         an = kn + Rs @ down * SHIN
         Rb = Rs @ Ry(REST_ABD_LEG * s) @ Rx(g["ankle"]) @ Rz(TOE_OUT * s)   # flat on the ground when standing
-        out[f"leg_{side}"] = dict(hip=hip, knee=kn, ankle=an, thigh_dir=Rt @ down, Rshin=Rs, Rboot=Rb)
+        out[f"leg_{side}"] = dict(hip=hip, knee=kn, ankle=an, thigh_dir=Rt @ down, Rthigh=Rt, Rshin=Rs, Rboot=Rb)
+    return out
+
+
+# The rigid pieces a pose moves, in the order the game engine numbers them, and which
+# piece of the build rides on which (tools/export_engine.py; playground/doll/rig.lua).
+BONES = ["trunk", "head"] + [f"{b}_{s}" for b in ("upperarm", "forearm", "hand", "thigh", "shin", "boot") for s in "lr"]
+PART_BONE = {"head": "head", "hair": "head", "shirt": "trunk", "shorts": "trunk", "collar": "trunk",
+             **{f"{part}_{s}": f"{bone}_{s}" if bone != "trunk" else "trunk" for s in "lr" for part, bone in (
+                 ("sleeve", "trunk"), ("shoulder", "trunk"), ("upperarm", "upperarm"), ("elbow", "upperarm"),
+                 ("forearm", "forearm"), ("hand", "hand"), ("shorts", "thigh"), ("thigh", "thigh"), ("knee", "thigh"),
+                 ("shin", "shin"), ("sock", "shin"), ("boot", "boot"), ("studs", "boot"), ("laces", "boot"))}}
+
+
+def bones(p: dict, drop=0.0) -> dict:
+    """bone -> (rotation, a point that rides on it): where each rigid piece is in a pose."""
+    k = solve(p, drop)
+    out = {"trunk": (k["R0"], k["root"]), "head": (k["Rhead"], k["neck"])}
+    for s in "lr":
+        a, g = k[f"arm_{s}"], k[f"leg_{s}"]
+        out[f"upperarm_{s}"] = (a["Rupper"], a["shoulder"])
+        out[f"forearm_{s}"] = (a["Rfore"], a["elbow"])
+        out[f"hand_{s}"] = (a["Rhand"], a["wrist"])
+        out[f"thigh_{s}"] = (g["Rthigh"], g["hip"])
+        out[f"shin_{s}"] = (g["Rshin"], g["knee"])
+        out[f"boot_{s}"] = (g["Rboot"], g["ankle"])
     return out
 
 
@@ -233,7 +258,9 @@ def _cone(a, b, ra, rb):
     return f"sweep(circ({_n(ra)}), [{_pt(a)}, {_pt(b)}], scale_end={_n(rb / ra)})"
 
 
-def script(p: dict, drop=0.0, collar=True) -> str:
+def script(p: dict, drop=0.0, collar=True, rigid=False) -> str:
+    """The Sculta script for a pose. rigid=True keeps every piece rigid on its bone (the
+    shoulder always a ball), which is the figure the game engine poses: tools/export_engine.py."""
     k = solve(p, drop)
     trunk = _place(k["R0"], ROOT, k["root"])
     head = _place(k["Rhead"], NECK, k["neck"])
@@ -245,7 +272,7 @@ def script(p: dict, drop=0.0, collar=True) -> str:
     for side in "lr":
         a, g = k[f"arm_{side}"], k[f"leg_{side}"]
         arc = shoulder_arc(a["yoke"], a["shoulder"], a["elbow"], ARM_R, rho_pref=0.11)
-        if arc is None:    # arm turned too far for an arc: ball-jointed shoulder
+        if arc is None or rigid:    # arm turned too far for an arc (or a rigid build): ball-jointed shoulder
             L += [f"sleeve_{side} = red({_tube([a['yoke'], a['shoulder']], ARM_R)})",
                   f"shoulder_{side} = red(sphere({ARM_R}) | move{_pt(a['shoulder'])})",
                   f"upperarm_{side} = red({_tube([a['shoulder'], a['elbow']], ARM_R)})"]
@@ -277,7 +304,7 @@ def _run(src: Path, glb: Path, strict=True):
         return r.returncode, {"ok": False, "text": (r.stdout + r.stderr).strip()}
 
 
-def build(name: str, p: dict, out: Path, ground=True) -> dict:
+def build(name: str, p: dict, out: Path, ground=True, rigid=False) -> dict:
     """Write <out>/<name>.sculta and .glb. Returns the build report.
 
     With ground=True the figure is dropped (or raised) so its lowest point
@@ -285,7 +312,7 @@ def build(name: str, p: dict, out: Path, ground=True) -> dict:
     out how high its hips are."""
     out.mkdir(parents=True, exist_ok=True)
     src, glb = out / f"{name}.sculta", out / f"{name}.glb"
-    notes, drop, opts = [], 0.0, dict(collar=True)
+    notes, drop, opts = [], 0.0, dict(collar=True, rigid=rigid)
     for attempt in range(4):
         src.write_text(script(p, drop, **opts))
         code, rep = _run(src, glb)
@@ -308,7 +335,7 @@ def build(name: str, p: dict, out: Path, ground=True) -> dict:
     if not parts:
         raise RuntimeError(f"{name}: Sculta could not build {src}: " + subprocess.run(
             [str(SCULTA), "eval", "--scene", str(src)], capture_output=True, text=True).stdout.strip()[:300])
-    return dict(name=name, ok=bool(rep.get("ok")), notes=notes, glb=glb, parts=len(parts),
+    return dict(name=name, ok=bool(rep.get("ok")), notes=notes, glb=glb, parts=len(parts), drop=drop,
                 tris=sum(q["tris"] for q in parts.values()),
                 watertight=all(q["watertight"] for q in parts.values()) if parts else False)
 

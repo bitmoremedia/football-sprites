@@ -1,0 +1,42 @@
+#version 140
+
+// The footballer, posed here. The mesh is the standing figure (doll.glb, written by
+// tools/export_engine.py); every vertex says which bone it rides on, and each bone has a
+// turn (a quaternion) and a move, set every frame by doll/puppet.lua from doll/rig.lua.
+// Pieces are rigid: a vertex follows one bone. Elbows and knees are balls of the limb's
+// own radius, so the pieces meet without a crease.
+//
+// Space: the file is glTF (y up, facing +z). Everything else is the rig's: x his left,
+// -y his front, z up, metres. The camera is the render script's view and projection.
+
+in highp vec4 position;
+in mediump vec3 normal;
+in mediump vec4 color;     // x: bone / 16, y: colour slot / 16
+
+out mediump vec3 var_normal;   // in camera space: the light is fixed to the camera
+out mediump float var_slot;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+    highp mat4 view;
+    highp vec4 bone_q[14];
+    highp vec4 bone_t[14];
+};
+
+vec3 turn(vec4 q, vec3 v)
+{
+    return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
+
+void main()
+{
+    int b = int(color.x * 16.0 + 0.5);
+    vec3 p = vec3(position.x, -position.z, position.y);
+    vec3 n = vec3(normal.x, -normal.z, normal.y);
+    vec4 q = bone_q[b];
+    p = turn(q, p) + bone_t[b].xyz;
+    var_normal = mat3(view) * turn(q, n);
+    var_slot = color.y * 16.0;
+    gl_Position = view_proj * vec4(p, 1.0);
+}

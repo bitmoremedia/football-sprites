@@ -1,0 +1,14 @@
+name: "main"
+scale_along_z: 0
+instances {
+  id: "main"
+  prototype: "/main/main.go"
+}
+instances {
+  id: "doll"
+  prototype: "/doll/doll.go"
+}
+instances {
+  id: "hud"
+  prototype: "/main/hud.go"
+}

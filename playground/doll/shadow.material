@@ -1,0 +1,195 @@
+name: "shadow"
+tags: "doll_shadow"
+vertex_program: "/doll/shadow.vp"
+fragment_program: "/doll/shadow.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "view_proj"
+  type: CONSTANT_TYPE_VIEWPROJ
+}
+vertex_constants {
+  name: "bone_q"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 1.0
+  }
+}
+vertex_constants {
+  name: "bone_t"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+}
+fragment_constants {
+  name: "tint"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.251
+    y: 0.463
+    z: 0.18
+    w: 1.0
+  }
+}

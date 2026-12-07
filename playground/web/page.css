@@ -1,0 +1,57 @@
+/* playground/web/page.css: the page of the browser build (html5.cssfile in game.project;
+   the build puts it into the engine's page in place of the default theme).
+   The canvas fills the window, edge to edge, and a touch on it is the viewer's alone: the
+   page never scrolls, zooms, selects text or opens a callout. The viewer keeps its own
+   buttons clear of a phone's notch and home bar (main/hud.gui_script). */
+
+html,
+body {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	background-color: #5aa03f;
+	overscroll-behavior: none;
+}
+
+html,
+body,
+#app-container,
+#canvas-container,
+#canvas {
+	touch-action: none;
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+#app-container {
+	top: 0;
+	left: 0;
+}
+
+#canvas {
+	display: block;
+}
+
+.buttons-background {
+	display: none;
+}
+
+.canvas-app-progress {
+	position: absolute;
+	left: 10%;
+	width: 80%;
+	top: 50%;
+	height: 6px;
+	background-color: rgba(255, 255, 255, 0.25);
+}
+
+.canvas-app-progress-bar {
+	height: 100%;
+	background-color: #ffffff;
+	transform-origin: left;
+	transition: transform 0.3s linear;
+}
