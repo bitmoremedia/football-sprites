@@ -35,8 +35,8 @@ THIGH, SHIN = 0.15, 0.15
 ARM_R = 0.05
 LEG_R = (0.079, 0.0695, 0.060)           # at the hip, the knee, the ankle
 SHORTS_LEG = 0.115                       # how far the shorts run down the thigh
-SHORTS_R = 0.100                         # a leg of the shorts at the hip, front to back; it widens to a loose hem (shortleg)
-SHORTS_UP = 0.135                        # and how far its dome reaches up from the hip, under the shirt
+SHORTS_R = 0.105                         # a leg of the shorts at the hip, front to back; it widens to a loose hem (shortleg)
+SHORTS_UP = 0.105                        # and how far its dome reaches up from the hip, under the shirt
 REST_ABD_LEG = 6.6                       # legs splay this much when standing
 TOE_OUT = 15.0
 
@@ -207,8 +207,8 @@ def rrect(a, b) = [(a * cos(2 * pi * i / m) * (1 + 0.35 * (1 / sqrt(sqrt((3 + co
 # so the chest runs up into the slope of the sleeves instead of standing proud of them as a box
 # the shirt hangs outside the shorts, down to the hips: there is no waistband, only the
 # two legs of the shorts coming out from under its hem
-_torso = loft([(0.485, rrect(0.142, 0.09)), (0.4861, rrect(0.146, 0.094)), (0.489, rrect(0.1489, 0.0969)),
-               (0.493, rrect(0.15, 0.098)), (0.6, rrect(0.15, 0.098)), (0.62, rrect(0.15, 0.0975)),
+_torso = loft([(0.465, rrect(0.142, 0.09)), (0.4661, rrect(0.146, 0.094)), (0.469, rrect(0.1489, 0.0969)),
+               (0.473, rrect(0.15, 0.098)), (0.6, rrect(0.15, 0.098)), (0.62, rrect(0.15, 0.0975)),
                (0.65, rrect(0.1495, 0.0955)), (0.675, rrect(0.146, 0.091)), (0.695, rrect(0.139, 0.084)),
                (0.711, rrect(0.129, 0.075)), (0.724, rrect(0.115, 0.065)), (0.7345, rrect(0.098, 0.055)),
                (0.74, rrect(0.078, 0.045))], segs=40)
@@ -220,14 +220,22 @@ _torso = loft([(0.485, rrect(0.142, 0.09)), (0.4861, rrect(0.146, 0.094)), (0.48
 # well past the middle into the other, so the front of the shorts is one surface with a
 # shallow crease. The hem is rounded under.
 def oval(a, b, dx) = [(dx + a * cos(2 * pi * i / m), b * sin(2 * pi * i / m)) for i in range(m)]
-# (the dome is taller than it is deep, to reach up under the shirt: when a thigh lifts, the
-# back of it swings out a little behind the shirt, as the seat of a pair of shorts does)
-def dome(h, s) = oval(0.1065 * sqrt(1 - h * h / (shorts_up * shorts_up)), shorts_r * sqrt(1 - h * h / (shorts_up * shorts_up)), -0.0185 * s)
+# From the crotch up, a leg is not round but a soft rounded rectangle (squ) that reaches
+# most of the way across the other leg, so the two together make one flat seat and one
+# flat front, as the shirt above them is, and not a pair of cheeks with a cleft between.
+# The top of a leg, over the hip, is a roller and not a ball: seen from the side it is part
+# of a circle round the hip (as tall as it is deep, shorts_up = shorts_r), so when a thigh
+# lifts the seat stays where it was; and it keeps nearly its whole width to the top, so what
+# turns into view behind a lifted thigh is a flat band of cloth and not a round cheek.
+# It narrows only enough to meet the width of the shirt at its hem.
+def squ(a, b, dx) = [(dx + a * cos(2 * pi * i / m) / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4)),
+                      b * sin(2 * pi * i / m) / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4))) for i in range(m)]
+def dome(h, s) = squ(0.118 - 0.17 * h, shorts_r * sqrt(1 - h * h / (shorts_up * shorts_up)), -(0.030 + 0.17 * h) * s)
 def shortleg(s) = loft([(-shorts_leg, oval(0.0823, 0.093, 0.0027 * s)), (-shorts_leg + 0.002, oval(0.0863, 0.098, 0.0027 * s)),
-                        (-shorts_leg + 0.007, oval(0.0883, 0.101, 0.0027 * s)), (-0.065, oval(0.0912, 0.100, -0.0007 * s)),
-                        (-0.040, oval(0.102, 0.0995, -0.013 * s)),
-                        (0, dome(0, s)), (0.03, dome(0.03, s)), (0.06, dome(0.06, s)), (0.085, dome(0.085, s)),
-                        (0.105, dome(0.105, s)), (0.12, dome(0.12, s)), (0.13, dome(0.13, s)), (0.1345, dome(0.1345, s))], segs=40)
+                        (-shorts_leg + 0.007, oval(0.0883, 0.101, 0.0027 * s)), (-0.065, oval(0.0912, 0.102, -0.0007 * s)),
+                        (-0.040, squ(0.108, 0.1035, -0.019 * s)),
+                        (0, dome(0, s)), (0.03, dome(0.03, s)), (0.055, dome(0.055, s)), (0.075, dome(0.075, s)),
+                        (0.09, dome(0.09, s)), (0.099, dome(0.099, s)), (0.104, dome(0.104, s))], segs=40)
 
 # hand: a mitten. No fingers, but a flat palm that widens from the wrist and narrows
 # to rounded fingertips, and a thumb. Built around the wrist at the origin:
