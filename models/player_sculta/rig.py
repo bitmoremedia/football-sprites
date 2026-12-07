@@ -1,0 +1,301 @@
+"""Posable footballer: joint angles in, Sculta script out.
+
+Sculta has no skeleton, so the skeleton lives here. A pose is a dict of joint
+angles (degrees); forward kinematics turns it into joint positions; the body
+is then written out as a Sculta-Pipe script with those positions baked in.
+
+How the body stays smooth in any pose (no blended blobs, no booleans on limbs):
+  - trunk, head, hair, boots, socks are rigid pieces, built once and placed
+  - every bone is a straight tube between two joints
+  - elbows and knees are a ball of the same radius as the tubes that meet
+    there, so a bend is always round and never creases or pinches
+  - the shoulder is one tube swept over an arc from inside the neck into the
+    upper arm; if the arm is turned too far for an arc, it becomes a ball too
+
+Axes (Sculta): x = the character's left (+), -y = front, z = up, metres.
+"""
+import json
+import subprocess
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+SCULTA = HERE.parents[1] / "tools" / "sculta"
+
+# ------------------------------------------------------------- body plan
+ROOT = np.array([0.0, 0.0, 0.42])        # the trunk turns about this point
+NECK = np.array([0.0, 0.0, 0.74])        # the head turns about this point
+YOKE = np.array([0.02, 0.0, 0.705])      # sleeves start here, inside the neck
+SHOULDER = np.array([0.168, 0.0, 0.662])
+HIP = np.array([0.0844, 0.0, 0.40])
+UPPER_ARM, FOREARM, HAND_REACH = 0.108, 0.108, 0.030
+THIGH, SHIN = 0.15, 0.15
+ARM_R = 0.05
+LEG_R = (0.079, 0.0695, 0.060)           # at the hip, the knee, the ankle
+SHORTS_LEG = 0.083                       # how far the shorts run down the thigh
+REST_ABD_LEG = 6.6                       # legs splay this much when standing
+TOE_OUT = 15.0
+
+DEFAULT = {
+    "root": dict(pitch=0, roll=0, yaw=0, lift=0.0),   # pitch + = lean forward; -90 = on the back
+    "head": dict(nod=0, turn=0, tilt=0),               # nod + = chin down, turn + = to its left
+    # flex + = forward, abd + = out to the side, bend = elbow, twist turns the elbow's hinge:
+    # 0 folds the forearm forward, -90 folds it in across the body
+    "arm": dict(flex=0, abd=21, twist=-70, bend=9),
+    "leg": dict(flex=0, abd=REST_ABD_LEG, twist=0, bend=0, ankle=0),  # bend = knee, ankle + = toes down
+}
+
+
+def pose(**over) -> dict:
+    """A full pose from partial overrides: pose(arm_l=dict(abd=150), root=dict(pitch=10))."""
+    p = {"root": dict(DEFAULT["root"]), "head": dict(DEFAULT["head"])}
+    for side in "lr":
+        p[f"arm_{side}"], p[f"leg_{side}"] = dict(DEFAULT["arm"]), dict(DEFAULT["leg"])
+    for key, val in over.items():
+        if key in ("arms", "legs"):                    # both sides at once
+            for side in "lr":
+                p[f"{key[:-1]}_{side}"].update(val)
+        else:
+            p[key].update(val)
+    return p
+
+
+# ------------------------------------------------------------------- maths
+def _rot(axis: int, deg: float) -> np.ndarray:
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    m = np.eye(3)
+    i, j = [(1, 2), (2, 0), (0, 1)][axis]
+    m[i, i], m[i, j], m[j, i], m[j, j] = c, -s, s, c
+    return m
+
+
+def Rx(d): return _rot(0, d)
+def Ry(d): return _rot(1, d)
+def Rz(d): return _rot(2, d)
+
+
+def unit(v):
+    return v / np.linalg.norm(v)
+
+
+def euler(M):
+    """(a, b, c) with M = Rz(c) Ry(b) Rx(a): written out as three single-axis rot() calls."""
+    if abs(M[2, 0]) > 1 - 1e-9:
+        return 0.0, float(np.degrees(-np.arcsin(np.clip(M[2, 0], -1, 1)))), float(np.degrees(np.arctan2(-M[0, 1], M[1, 1])))
+    return (float(np.degrees(np.arctan2(M[2, 1], M[2, 2]))), float(np.degrees(-np.arcsin(M[2, 0]))),
+            float(np.degrees(np.arctan2(M[1, 0], M[0, 0]))))
+
+
+def shoulder_arc(a, j, b, r, rho_pref):
+    """Points of a circular arc that rounds the corner a-j-b, or None if the
+    turn is too tight for a tube of radius r (Sculta rejects tubes that fold)."""
+    u, v = unit(j - a), unit(b - j)
+    theta = np.arccos(np.clip(u @ v, -1, 1))
+    if theta < np.radians(3):
+        return [j]
+    t = np.tan(theta / 2)
+    d = min(0.8 * np.linalg.norm(j - a), 0.45 * np.linalg.norm(b - j), rho_pref * t)
+    rho = d / t
+    if rho < 1.15 * r:
+        return None
+    n = unit(v - (v @ u) * u)
+    c = j - d * u + rho * n
+    return [c + rho * (-n * np.cos(f) + u * np.sin(f)) for f in np.linspace(0, theta, max(3, int(np.ceil(np.degrees(theta) / 12)) + 1))]
+
+
+# -------------------------------------------------------------- kinematics
+def solve(p: dict, drop=0.0) -> dict:
+    """Joint positions and piece orientations for a pose. `drop` lowers the whole figure."""
+    r = p["root"]
+    R0 = Rz(r["yaw"]) @ Ry(r["roll"]) @ Rx(r["pitch"])
+    shift = ROOT + np.array([0, 0, r["lift"] - drop])
+    world = lambda q: R0 @ (np.asarray(q, float) - ROOT) + shift  # noqa: E731
+    h = p["head"]
+    out = {"R0": R0, "root": world(ROOT), "neck": world(NECK),
+           "Rhead": R0 @ Rz(h["turn"]) @ Ry(h["tilt"]) @ Rx(h["nod"])}
+    down = np.array([0, 0, -1.0])
+    for side, s in (("l", 1), ("r", -1)):
+        m = np.array([s, 1, 1])
+        a = p[f"arm_{side}"]
+        Ra = R0 @ Rx(-a["flex"]) @ Ry(-a["abd"] * s) @ Rz(a["twist"] * s)
+        Rf = Ra @ Rx(-a["bend"])
+        sh = world(SHOULDER * m)
+        el = sh + Ra @ down * UPPER_ARM
+        wr = el + Rf @ down * FOREARM
+        out[f"arm_{side}"] = dict(yoke=world(YOKE * m), shoulder=sh, elbow=el, wrist=wr, dir=Rf @ down)
+        g = p[f"leg_{side}"]
+        Rt = R0 @ Rx(-g["flex"]) @ Ry(-g["abd"] * s) @ Rz(g["twist"] * s)
+        Rs = Rt @ Rx(g["bend"])
+        hip = world(HIP * m)
+        kn = hip + Rt @ down * THIGH
+        an = kn + Rs @ down * SHIN
+        Rb = Rs @ Ry(REST_ABD_LEG * s) @ Rx(g["ankle"]) @ Rz(TOE_OUT * s)   # flat on the ground when standing
+        out[f"leg_{side}"] = dict(hip=hip, knee=kn, ankle=an, thigh_dir=Rt @ down, Rshin=Rs, Rboot=Rb)
+    return out
+
+
+# ------------------------------------------------------------------ script
+BODY = '''
+def skin(m)   = m | smooth(60) | mat("skin",   color=(0.92, 0.63, 0.35), roughness=0.9)
+def hairc(m)  = m | smooth(60) | mat("hair",   color=(0.19, 0.14, 0.14), roughness=0.9)
+def red(m)    = m | smooth(35) | mat("shirt",  color=(0.85, 0.13, 0.12), roughness=0.9)
+def dkred(m)  = m | smooth(35) | mat("collar", color=(0.68, 0.094, 0.086), roughness=0.9)
+def white(m)  = m | smooth(35) | mat("shorts", color=(0.95, 0.95, 0.95), roughness=0.9)
+def sockc(m)  = m | smooth(60) | mat("sock",   color=(0.87, 0.11, 0.11), roughness=0.9)
+def black(m)  = m | smooth(60) | mat("boot",   color=(0.16, 0.14, 0.16), roughness=0.6)
+def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
+
+# rigid pieces, in standing coordinates (same shapes as player.sculta)
+n = 24
+def skull(grow) = revolve([((0.104 + grow) * sin(pi * i / n) * (1 + 0.11 * (cos(pi * i / n) + abs(cos(pi * i / n)))),
+                            0.845 - (0.138 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
+  | scale(1, 1.135, 1) | move(0, -0.02, 0)
+_cap = sphere(1) | scale(0.124, 0.138, 0.158) | move(0, -0.02, 0.845)
+# the face is scooped out of the front by a wide ellipsoid: the hairline arches
+# over the forehead (top at z = 0.915) and comes down in front of the ears;
+# everywhere else the hair runs to the collar, so from behind the head is all hair
+_face = sphere(1, segs=64) | scale(0.5, 0.1415, 0.14) | move(0, -0.1815, 0.78)
+_hair = _cap | cut(_face)
+
+# body sections: an ellipse swollen toward its bounding box, with no corner (a soft rounded rectangle)
+m = 40
+def rrect(a, b) = [(a * cos(2 * pi * i / m) * (1 + 0.35 * (1 / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4)) - 1)),
+                    b * sin(2 * pi * i / m) * (1 + 0.35 * (1 / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4)) - 1))) for i in range(m)]
+# the hems are rounded under: a quarter-round of sections instead of a sharp rim
+_torso = loft([(0.508, rrect(0.142, 0.09)), (0.5091, rrect(0.146, 0.094)), (0.512, rrect(0.1489, 0.0969)),
+               (0.516, rrect(0.15, 0.098)), (0.6, rrect(0.15, 0.098)), (0.67, rrect(0.15, 0.098)),
+               (0.6968, rrect(0.1447, 0.094)), (0.7195, rrect(0.1295, 0.083)), (0.7347, rrect(0.1068, 0.066)),
+               (0.74, rrect(0.08, 0.047))], segs=40)
+_hips = loft([(0.317, rrect(0.15, 0.078)), (0.3199, rrect(0.1607, 0.0889)), (0.328, rrect(0.1678, 0.0967)),
+              (0.339, rrect(0.1694, 0.0994)), (0.42, rrect(0.16, 0.097)), (0.538, rrect(0.146, 0.092))], segs=40)
+  | cut(cyl(0.022, 0.4, axis=y, at=(0, 0, 0.307)))
+
+# pieces that ride on a bone, built around their joint (the ankle) at the origin
+k = 20
+def circ(r) = [(r * cos(2 * pi * i / k), r * sin(2 * pi * i / k)) for i in range(k)]
+_sock = revolve([(0.061, -0.016), (0.0667, 0.074), (0.0705, 0.076), (0.0722, 0.080),
+                 (0.0738, 0.108), (0.073, 0.113), (0.070, 0.115)], segs=32)
+_foot = sphere(1) | scale(0.066, 0.11, 0.055) | move(0, -0.04, 0.05)
+_ankle = cyl(0.067, 0.075, z0=0.04) | bevel(top_rim, 0.004, segs=2)
+_boot = _foot | add(_ankle) | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.082))) | move(0, 0, -0.10)
+_studs = cyl(0.013, 0.022, segs=10, z0=-0.10, at=[(0.027, -0.10, 0), (-0.027, -0.10, 0), (0.036, -0.045, 0),
+                                                  (-0.036, -0.045, 0), (0.03, 0.03, 0), (-0.03, 0.03, 0)])
+_laces = cyl(0.007, 0.048, segs=10, axis=x, at=[(0, -0.072, 0.0006), (0, -0.10, -0.0059)])
+'''
+
+
+def _n(x):
+    return f"{0.0 if abs(x) < 5e-5 else x:.4f}".rstrip("0").rstrip(".")
+
+
+def _pt(v):
+    return "(" + ", ".join(_n(x) for x in v) + ")"
+
+
+def _place(M, pivot, pos):
+    """Sculta ops that take a piece from standing coordinates to its posed place."""
+    ops = "" if not np.any(pivot) else f" | move{_pt(-np.asarray(pivot, float))}"
+    a, b, c = euler(M)
+    for ang, fmt in ((a, "rot({}, 0, 0)"), (b, "rot(0, {}, 0)"), (c, "rot(0, 0, {})")):
+        if abs(ang) > 1e-4:
+            ops += " | " + fmt.format(_n(ang))
+    return ops + f" | move{_pt(pos)}"
+
+
+def _tube(points, r):
+    return f"tube([{', '.join(_pt(q) for q in points)}], r={_n(r)})"
+
+
+def _cone(a, b, ra, rb):
+    return f"sweep(circ({_n(ra)}), [{_pt(a)}, {_pt(b)}], scale_end={_n(rb / ra)})"
+
+
+def script(p: dict, drop=0.0, collar=True) -> str:
+    k = solve(p, drop)
+    trunk = _place(k["R0"], ROOT, k["root"])
+    head = _place(k["Rhead"], NECK, k["neck"])
+    L = [f"# generated by rig.py — edit the pose, not this file", BODY,
+         f"head = skin(skull(0){head})", f"hair = hairc(_hair{head})",
+         f"shirt = red(_torso{trunk})", f"shorts = white(_hips{trunk})"]
+    if collar:
+        L.append(f"collar = dkred((_torso | scale(1.015, 1.015, 1) | move(0, 0, 0.002)){trunk} | intersect(skull(0.02){head}))")
+    for side in "lr":
+        a, g = k[f"arm_{side}"], k[f"leg_{side}"]
+        arc = shoulder_arc(a["yoke"], a["shoulder"], a["elbow"], ARM_R, rho_pref=0.11)
+        if arc is None:    # arm turned too far for an arc: ball-jointed shoulder
+            L += [f"sleeve_{side} = red({_tube([a['yoke'], a['shoulder']], ARM_R)})",
+                  f"shoulder_{side} = red(sphere({ARM_R}) | move{_pt(a['shoulder'])})",
+                  f"upperarm_{side} = red({_tube([a['shoulder'], a['elbow']], ARM_R)})"]
+        else:
+            L.append(f"sleeve_{side} = red({_tube([a['yoke'], *arc, a['elbow']], ARM_R)})")
+        d, w = a["dir"], a["wrist"]
+        L += [f"elbow_{side} = red(sphere({ARM_R}) | move{_pt(a['elbow'])})",
+              f"forearm_{side} = red({_tube([a['elbow'], w], ARM_R)} | add({_tube([w - d * 0.03, w + d * 0.004], 0.056)}))",
+              f"hand_{side} = skin(sphere(0.046) | move{_pt(w + d * HAND_REACH)})"]
+        hip, kn, an = g["hip"], g["knee"], g["ankle"]
+        r_hem = LEG_R[0] + (LEG_R[1] - LEG_R[0]) * SHORTS_LEG / THIGH
+        L += [f"shorts_{side} = white({_cone(hip, hip + g['thigh_dir'] * SHORTS_LEG, LEG_R[0] + 0.004, r_hem + 0.004)})",
+              f"thigh_{side} = skin({_cone(hip, kn, LEG_R[0], LEG_R[1])})",
+              f"knee_{side} = skin(sphere({LEG_R[1]}) | move{_pt(kn)})",
+              f"shin_{side} = skin({_cone(kn, an, LEG_R[1], LEG_R[2])})",
+              f"sock_{side} = sockc(_sock{_place(g['Rshin'], 0, an)})"]
+        boot = _place(g["Rboot"], 0, an)
+        L += [f"boot_{side} = black(_boot{boot})", f"studs_{side} = trim(_studs{boot})", f"laces_{side} = trim(_laces{boot})"]
+    return "\n".join(L) + "\n"
+
+
+# ------------------------------------------------------------------- build
+def _run(src: Path, glb: Path, strict=True):
+    cmd = [str(SCULTA), "eval", "--strict" if strict else "--no-strict", "--scene", "--json", "--out", str(glb), str(src)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        return r.returncode, json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return r.returncode, {"ok": False, "text": (r.stdout + r.stderr).strip()}
+
+
+def build(name: str, p: dict, out: Path, ground=True) -> dict:
+    """Write <out>/<name>.sculta and .glb. Returns the build report.
+
+    With ground=True the figure is dropped (or raised) so its lowest point
+    rests on z = 0, then root.lift is added on top: a pose never has to work
+    out how high its hips are."""
+    out.mkdir(parents=True, exist_ok=True)
+    src, glb = out / f"{name}.sculta", out / f"{name}.glb"
+    notes, drop, opts = [], 0.0, dict(collar=True)
+    for attempt in range(4):
+        src.write_text(script(p, drop, **opts))
+        code, rep = _run(src, glb)
+        if code == 0 and rep.get("ok"):
+            if ground and attempt < 3:
+                lift = p["root"]["lift"]
+                low = min(part["bbox_min"][2] for part in rep["parts"].values()) - lift
+                if abs(low) > 5e-4:
+                    drop += low
+                    continue
+            break
+        if opts["collar"]:              # the one pose-dependent boolean: drop it before giving up
+            opts["collar"] = False
+            notes.append("collar skipped: " + rep.get("text", "")[:160])
+            continue
+        code, rep = _run(src, glb, strict=False)
+        notes.append("built with --no-strict: " + rep.get("text", "")[:200])
+        break
+    parts = rep.get("parts", {})
+    if not parts:
+        raise RuntimeError(f"{name}: Sculta could not build {src}: " + subprocess.run(
+            [str(SCULTA), "eval", "--scene", str(src)], capture_output=True, text=True).stdout.strip()[:300])
+    return dict(name=name, ok=bool(rep.get("ok")), notes=notes, glb=glb, parts=len(parts),
+                tris=sum(q["tris"] for q in parts.values()),
+                watertight=all(q["watertight"] for q in parts.values()) if parts else False)
+
+
+if __name__ == "__main__":
+    import sys
+    import poses
+    names = sys.argv[1:] or list(poses.POSES)
+    for nm in names:
+        rep = build(nm, poses.POSES[nm], HERE / "out" / "poses")
+        print(f"{nm:14s} ok={rep['ok']} parts={rep['parts']} tris={rep['tris']} watertight={rep['watertight']}", *rep["notes"])

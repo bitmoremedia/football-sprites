@@ -1,6 +1,6 @@
 """Flat two-tone sprite renderer (transparent background) for meshcraft models.
 
-    .venv/bin/python tools/sprite.py models/player/iter_03_slope.py
+    .venv/bin/python tools/sprite.py models/player/iter_03_slope.py      (or a .glb)
 
 Writes, in the model's out/ folder:
   <name>_sprite.png       one sprite from the reference camera (RGBA)
@@ -87,11 +87,11 @@ def turnaround(m: Mesh, n=8, pitch=-10.0, size=(330, 590), **kw) -> Image.Image:
 
 
 if __name__ == "__main__":
-    from meshcraft.__main__ import load
+    from glb import load_model, out_dir
     model = Path(sys.argv[1])
-    out = model.parent / "out"
+    out = out_dir(model)
     out.mkdir(parents=True, exist_ok=True)
-    mesh = load(model).build()
+    mesh = load_model(model)
     sprite(mesh).save(out / f"{model.stem}_sprite.png")
     turnaround(mesh).save(out / f"{model.stem}_turnaround.png")
     print(out / f"{model.stem}_sprite.png", out / f"{model.stem}_turnaround.png")

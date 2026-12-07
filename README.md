@@ -42,3 +42,42 @@ top of `iter_01_form.py`.
 
 `PLAYER_RES=0.01 .venv/bin/python -m meshcraft build ...` changes the main mesh's
 cell size (default 0.006 m).
+
+## Second POC: the same footballer with Sculta (branch `poc/sculta`)
+
+[Sculta](https://github.com/wrong-nebula/sculta) (GPL-3.0) is a Rust modelling
+kernel with its own pipe language. It runs here from the prebuilt WASM in the
+cloned repo, so only Node >= 18 is needed.
+
+```bash
+git clone https://github.com/wrong-nebula/sculta vendor/sculta   # built against c2d1aa9 (v0.4.6)
+
+tools/build_sculta.sh models/player_sculta/player.sculta            # GLB + 4-view PNG + checks (JSON)
+.venv/bin/python tools/compare.py models/player_sculta/out/player.glb   # same comparison as the GeoMeshy model
+.venv/bin/python tools/sprite.py models/player_sculta/out/player.glb    # same sprite renderer
+```
+
+`tools/compare.py` and `tools/sprite.py` take either a meshcraft model file or
+a GLB (`tools/glb.py`), so both models are measured and rendered the same way.
+They still need the `.venv` with meshcraft from the first POC.
+
+| path | what |
+| --- | --- |
+| `models/player_sculta/player.sculta` | the current Sculta model |
+| `models/player_sculta/iter_0N_*.sculta` | its iterations (full copies; Sculta scripts cannot import each other) |
+| `models/player_sculta/out/geomeshy_vs_sculta.png` | reference, both models, both turnarounds |
+
+### Poses
+
+`models/player_sculta/rig.py` makes the Sculta model posable: a pose is a dict
+of joint angles, the rig works out where every joint ends up and writes a
+Sculta script for it. `models/player_sculta/poses.py` holds the poses (stand,
+an eight-step run cycle, kick, headers, volley, overhead, slide, floored,
+cheer). The sheet shows each pose three times: three-quarter, straight on and
+from behind.
+
+```bash
+.venv/bin/python tools/pose_sheet.py              # every pose -> out/poses/*.glb + out/pose_sheet.png
+.venv/bin/python tools/pose_sheet.py -90 -20      # same, with another three-quarter camera (yaw pitch)
+.venv/bin/python models/player_sculta/rig.py run_3 cheer_1   # just these poses
+```

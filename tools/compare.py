@@ -1,8 +1,9 @@
 """Reference vs model: look (same camera, same scale) and measure (silhouette).
 
     .venv/bin/python tools/compare.py models/player/iter_02_fit.py
+    .venv/bin/python tools/compare.py models/player_sculta/out/player.glb
 
-Writes next to the model, in out/:
+Takes a meshcraft model file or a GLB from any engine. Writes to the model's out/ folder:
   <name>_vs_ref.png      reference crop | model as a flat two-tone sprite, same camera
   <name>_silhouette.png  white = both, red = reference only, blue = model only
 Prints the silhouette overlap (IoU) and where the outline differs, in metres.
@@ -19,7 +20,7 @@ from PIL import Image
 from PIL import ImageDraw
 
 from meshcraft import render
-from meshcraft.__main__ import load
+from glb import load_model, out_dir
 from sprite import sprite
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +33,8 @@ PITCH = -10
 KEY = (1.0, 0.0, 1.0)                         # mask background
 
 model = Path(sys.argv[1])
-out = model.parent / "out" / f"{model.stem}_vs_ref.png"
-m = load(model).build()
+out = out_dir(model) / f"{model.stem}_vs_ref.png"
+m = load_model(model)
 
 w, h = CROP[2] - CROP[0], CROP[3] - CROP[1]
 half = (h / 2) / PX_PER_M

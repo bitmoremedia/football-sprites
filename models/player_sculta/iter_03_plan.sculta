@@ -1,0 +1,89 @@
+# Footballer · iteration 3 (Sculta-Pipe): shirt and shorts share one plan.
+#
+# Critique of 02 (silhouette IoU 0.953; out/iter_02_fixes_vs_ref.png, front + iso):
+#   1. the shorts' new rounded-rectangle corners poke up through the shirt at
+#      the hem, because the torso is still a squashed lathe (elliptical plan)
+#        -> torso lofted through the same rounded-rectangle sections, 4-6 mm
+#           larger than the shorts, rounding in to the neck
+# Everything else is unchanged from 02 (full copy: no imports in Sculta).
+# x = left (+) / right (-), -y = front, z = up, metres.
+
+def skin(m)   = m | smooth(60) | mat("skin",   color=(0.92, 0.63, 0.35), roughness=0.9)
+def hairc(m)  = m | smooth(60) | mat("hair",   color=(0.19, 0.14, 0.14), roughness=0.9)
+def red(m)    = m | smooth(35) | mat("shirt",  color=(0.85, 0.13, 0.12), roughness=0.9)
+def dkred(m)  = m | smooth(35) | mat("collar", color=(0.68, 0.094, 0.086), roughness=0.9)
+def white(m)  = m | smooth(35) | mat("shorts", color=(0.95, 0.95, 0.95), roughness=0.9)
+def sockc(m)  = m | smooth(60) | mat("sock",   color=(0.87, 0.11, 0.11), roughness=0.9)
+def black(m)  = m | smooth(60) | mat("boot",   color=(0.16, 0.14, 0.16), roughness=0.6)
+def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
+
+# ------------------------------------------------------------------- head
+# lathe profile: an ellipse, fuller below the middle (jaw); then deeper than wide
+n = 24
+def skull(grow) = revolve([((0.104 + grow) * sin(pi * i / n) * (1 + 0.11 * (cos(pi * i / n) + abs(cos(pi * i / n)))),
+                            0.845 - (0.138 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
+  | scale(1, 1.135, 1) | move(0, -0.02, 0)
+head = skin(skull(0))
+
+# bowl cut: an ellipsoid over the skull, cut flat below (lower at the nape)
+# and opened at the face by a rounded box
+_cap = sphere(1) | scale(0.124, 0.138, 0.158) | move(0, -0.02, 0.845)
+_below = box(0.6, 0.6, 0.4, at=(0, 0, -0.2)) | rot(-11.3, 0, 0) | move(0, -0.02, 0.822)
+_window = box(0.196, 0.20, 0.30) | bevel(vertical, 0.035, segs=4) | rot(90, 0, 0) | move(0, -0.225, 0.785)
+hair = hairc(_cap | cut(_below) | cut(_window))
+
+# ------------------------------------------------------------------ shirt
+# rounded rectangle, m points: an ellipse pushed q of the way out to its bounding box
+def mx(u, v) = (u + v + abs(u - v)) / 2
+m = 40
+def rrect(a, b, q) = [(a * cos(2 * pi * i / m) * (1 + q * (1 / mx(abs(cos(2 * pi * i / m)), abs(sin(2 * pi * i / m))) - 1)),
+                       b * sin(2 * pi * i / m) * (1 + q * (1 / mx(abs(cos(2 * pi * i / m)), abs(sin(2 * pi * i / m))) - 1))) for i in range(m)]
+# torso: lofted from the hem up, rounding in over the shoulders to the neck
+_torso = loft([(0.508, rrect(0.150, 0.098, 0.3)), (0.600, rrect(0.150, 0.098, 0.3)), (0.670, rrect(0.150, 0.098, 0.3)),
+               (0.6968, rrect(0.1447, 0.094, 0.3)), (0.7195, rrect(0.1295, 0.083, 0.3)),
+               (0.7347, rrect(0.1068, 0.066, 0.3)), (0.740, rrect(0.080, 0.047, 0.3))], segs=40)
+# arm: one tube along a curve from inside the neck, over the shoulder, to the wrist
+_arm = tube(bezier([(0.02, 0, 0.705), (0.19, 0, 0.70), (0.215, 0, 0.56), (0.233, 0, 0.46)], segs=20), r=0.05)
+_cuff = tube([(0.2258, 0, 0.4891), (0.234, 0, 0.4561)], r=0.056)
+_arms = _arm | add(_cuff) | mirror(x)
+shirt = red(_torso | add(_arms))
+collar = dkred(_torso | scale(1.015, 1.015, 1) | move(0, 0, 0.002) | intersect(skull(0.02)))
+
+def hand(s) = skin(sphere(1) | scale(0.047, 0.047, 0.045) | move(0.241 * s, 0, 0.427))
+hand_l = hand(1)
+hand_r = hand(-1)
+
+# ----------------------------------------------------------------- shorts
+# lofted through rounded-rectangle sections (hem, mid, waist), notch cut between the legs
+_notch = cyl(0.022, 0.4, axis=y, at=(0, 0, 0.307))
+shorts = white(loft([(0.317, rrect(0.172, 0.10, 0.3)), (0.42, rrect(0.160, 0.097, 0.3)), (0.538, rrect(0.146, 0.092, 0.3))], segs=40)
+  | bevel(bottom_rim, 0.006, segs=2) | cut(_notch))
+
+# ------------------------------------------------------------------- legs
+# built upright around the origin, then leaned 6.6 deg (ankles out) and placed
+def on_leg(m, s) = m | rot(0, -6.6 * s, 0) | move(0.104 * s, 0, 0.23)
+def leg(s) = skin(on_leg(cone(0.060, 0.0765, 0.26), s))
+leg_l = leg(1)
+leg_r = leg(-1)
+
+_sock = revolve([(0.061, -0.146), (0.0667, -0.056), (0.0705, -0.054), (0.0722, -0.050),
+                 (0.0738, -0.022), (0.073, -0.017), (0.070, -0.015)], segs=32)
+def sock(s) = sockc(on_leg(_sock, s))
+sock_l = sock(1)
+sock_r = sock(-1)
+
+# ------------------------------------------------------------------ boots
+# built at the origin (ankle above x = y = 0, toe toward -y), then turned out 15 deg
+def on_foot(m, s) = m | rot(0, 0, 15 * s) | move(0.117 * s, 0, 0)
+_foot = sphere(1) | scale(0.066, 0.11, 0.055) | move(0, -0.04, 0.05)
+_ankle = cyl(0.067, 0.075, z0=0.04) | bevel(top_rim, 0.004, segs=2)
+_boot = _foot | add(_ankle) | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.082)))
+_studs = cyl(0.013, 0.022, segs=10, z0=0, at=[(0.027, -0.10, 0), (-0.027, -0.10, 0), (0.036, -0.045, 0),
+                                               (-0.036, -0.045, 0), (0.03, 0.03, 0), (-0.03, 0.03, 0)])
+_laces = cyl(0.007, 0.048, segs=10, axis=x, at=[(0, -0.072, 0.1006), (0, -0.10, 0.0941)])
+boot_l = black(on_foot(_boot, 1))
+boot_r = black(on_foot(_boot, -1))
+studs_l = trim(on_foot(_studs, 1))
+studs_r = trim(on_foot(_studs, -1))
+laces_l = trim(on_foot(_laces, 1))
+laces_r = trim(on_foot(_laces, -1))
