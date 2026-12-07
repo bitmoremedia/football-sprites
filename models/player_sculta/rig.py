@@ -34,8 +34,9 @@ UPPER_ARM, FOREARM = 0.108, 0.108
 THIGH, SHIN = 0.15, 0.15
 ARM_R = 0.05
 LEG_R = (0.079, 0.0695, 0.060)           # at the hip, the knee, the ankle
-SHORTS_LEG = 0.083                       # how far the shorts run down the thigh
-SHORTS_R = (0.088, 0.079)                # a leg of the shorts, at the hip and at its hem: loose on the thigh
+SHORTS_LEG = 0.115                       # how far the shorts run down the thigh
+SHORTS_R = 0.100                         # a leg of the shorts at the hip, front to back; it widens to a loose hem (shortleg)
+SHORTS_UP = 0.135                        # and how far its dome reaches up from the hip, under the shirt
 REST_ABD_LEG = 6.6                       # legs splay this much when standing
 TOE_OUT = 15.0
 
@@ -142,10 +143,10 @@ def solve(p: dict, drop=0.0) -> dict:
 # The rigid pieces a pose moves, in the order the game engine numbers them, and which
 # piece of the build rides on which (tools/export_engine.py; playground/doll/rig.lua).
 BONES = ["trunk", "head"] + [f"{b}_{s}" for b in ("upperarm", "forearm", "hand", "thigh", "shin", "boot") for s in "lr"]
-PART_BONE = {"head": "head", "hair": "head", "shirt": "trunk", "shorts": "trunk", "collar": "trunk",
+PART_BONE = {"head": "head", "hair": "head", "shirt": "trunk", "collar": "trunk",
              **{f"{part}_{s}": f"{bone}_{s}" if bone != "trunk" else "trunk" for s in "lr" for part, bone in (
                  ("sleeve", "trunk"), ("shoulder", "trunk"), ("upperarm", "upperarm"), ("elbow", "upperarm"),
-                 ("forearm", "forearm"), ("hand", "hand"), ("seat", "thigh"), ("shorts", "thigh"), ("thigh", "thigh"), ("knee", "thigh"),
+                 ("forearm", "forearm"), ("hand", "hand"), ("shorts", "thigh"), ("thigh", "thigh"), ("knee", "thigh"),
                  ("shin", "shin"), ("sock", "shin"), ("boot", "boot"), ("studs", "boot"), ("laces", "boot"))}}
 
 
@@ -202,15 +203,31 @@ m = 40
 def rrect(a, b) = [(a * cos(2 * pi * i / m) * (1 + 0.35 * (1 / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4)) - 1)),
                     b * sin(2 * pi * i / m) * (1 + 0.35 * (1 / sqrt(sqrt((3 + cos(8 * pi * i / m)) / 4)) - 1))) for i in range(m)]
 # the hems are rounded under: a quarter-round of sections instead of a sharp rim
-_torso = loft([(0.508, rrect(0.142, 0.09)), (0.5091, rrect(0.146, 0.094)), (0.512, rrect(0.1489, 0.0969)),
-               (0.516, rrect(0.15, 0.098)), (0.6, rrect(0.15, 0.098)), (0.67, rrect(0.15, 0.098)),
-               (0.6968, rrect(0.1447, 0.094)), (0.7195, rrect(0.1295, 0.083)), (0.7347, rrect(0.1068, 0.066)),
-               (0.74, rrect(0.08, 0.047))], segs=40)
-# the shorts are a waist and two legs, not one block: this is the waist, rounded under
-# and ending at the crotch. Each leg of the shorts is a tube on the thigh (script(), below)
-# with a ball round the hip, so a lifted leg takes its half of the shorts with it.
-_hips = loft([(0.384, rrect(0.125, 0.055)), (0.388, rrect(0.146, 0.072)), (0.395, rrect(0.157, 0.083)),
-              (0.405, rrect(0.162, 0.091)), (0.43, rrect(0.16, 0.097)), (0.538, rrect(0.146, 0.092))], segs=40)
+# the top of the shirt comes in early and gently, front and back as much as at the sides,
+# so the chest runs up into the slope of the sleeves instead of standing proud of them as a box
+# the shirt hangs outside the shorts, down to the hips: there is no waistband, only the
+# two legs of the shorts coming out from under its hem
+_torso = loft([(0.485, rrect(0.142, 0.09)), (0.4861, rrect(0.146, 0.094)), (0.489, rrect(0.1489, 0.0969)),
+               (0.493, rrect(0.15, 0.098)), (0.6, rrect(0.15, 0.098)), (0.62, rrect(0.15, 0.0975)),
+               (0.65, rrect(0.1495, 0.0955)), (0.675, rrect(0.146, 0.091)), (0.695, rrect(0.139, 0.084)),
+               (0.711, rrect(0.129, 0.075)), (0.724, rrect(0.115, 0.065)), (0.7345, rrect(0.098, 0.055)),
+               (0.74, rrect(0.078, 0.045))], segs=40)
+# the shorts are two legs and nothing else. A leg, built round the hip at the origin with
+# the thigh straight down (s = 1 his left, -1 his right), runs from a dome over the hip,
+# which turns under the shirt like a ball in its socket, down to a loose hem that stands
+# off the thigh all round. On the inside each leg runs straight up from its hem and in to
+# the middle, where the two meet in a point (the crotch); above that point each reaches
+# well past the middle into the other, so the front of the shorts is one surface with a
+# shallow crease. The hem is rounded under.
+def oval(a, b, dx) = [(dx + a * cos(2 * pi * i / m), b * sin(2 * pi * i / m)) for i in range(m)]
+# (the dome is taller than it is deep, to reach up under the shirt: when a thigh lifts, the
+# back of it swings out a little behind the shirt, as the seat of a pair of shorts does)
+def dome(h, s) = oval(0.1065 * sqrt(1 - h * h / (shorts_up * shorts_up)), shorts_r * sqrt(1 - h * h / (shorts_up * shorts_up)), -0.0185 * s)
+def shortleg(s) = loft([(-shorts_leg, oval(0.0823, 0.093, 0.0027 * s)), (-shorts_leg + 0.002, oval(0.0863, 0.098, 0.0027 * s)),
+                        (-shorts_leg + 0.007, oval(0.0883, 0.101, 0.0027 * s)), (-0.065, oval(0.0912, 0.100, -0.0007 * s)),
+                        (-0.040, oval(0.102, 0.0995, -0.013 * s)),
+                        (0, dome(0, s)), (0.03, dome(0.03, s)), (0.06, dome(0.06, s)), (0.085, dome(0.085, s)),
+                        (0.105, dome(0.105, s)), (0.12, dome(0.12, s)), (0.13, dome(0.13, s)), (0.1345, dome(0.1345, s))], segs=40)
 
 # hand: a mitten. No fingers, but a flat palm that widens from the wrist and narrows
 # to rounded fingertips, and a thumb. Built around the wrist at the origin:
@@ -267,9 +284,9 @@ def script(p: dict, drop=0.0, collar=True, rigid=False) -> str:
     k = solve(p, drop)
     trunk = _place(k["R0"], ROOT, k["root"])
     head = _place(k["Rhead"], NECK, k["neck"])
-    L = [f"# generated by rig.py — edit the pose, not this file", BODY,
+    L = [f"# generated by rig.py — edit the pose, not this file", f"shorts_leg = {SHORTS_LEG}\nshorts_r = {SHORTS_R}\nshorts_up = {SHORTS_UP}", BODY,
          f"head = skin(skull(0){head})", f"hair = hairc(_hair{head})",
-         f"shirt = red(_torso{trunk})", f"shorts = white(_hips{trunk})"]
+         f"shirt = red(_torso{trunk})"]
     if collar:
         L.append(f"collar = dkred((_torso | scale(1.015, 1.015, 1) | move(0, 0, 0.002)){trunk} | intersect(skull(0.02){head}))")
     for side in "lr":
@@ -286,8 +303,7 @@ def script(p: dict, drop=0.0, collar=True, rigid=False) -> str:
               f"forearm_{side} = red({_tube([a['elbow'], w], ARM_R)} | add({_tube([w - d * 0.03, w + d * 0.004], 0.056)}))",
               f"hand_{side} = skin(_hand{_place(a['Rhand'], 0, w)})"]
         hip, kn, an = g["hip"], g["knee"], g["ankle"]
-        L += [f"seat_{side} = white(sphere({SHORTS_R[0]}, segs=40) | move{_pt(hip)})",
-              f"shorts_{side} = white({_cone(hip, hip + g['thigh_dir'] * SHORTS_LEG, *SHORTS_R)})",
+        L += [f"shorts_{side} = white(shortleg({1 if side == 'l' else -1}){_place(g['Rthigh'], 0, hip)})",
               f"thigh_{side} = skin({_cone(hip, kn, LEG_R[0], LEG_R[1])})",
               f"knee_{side} = skin(sphere({LEG_R[1]}) | move{_pt(kn)})",
               f"shin_{side} = skin({_cone(kn, an, LEG_R[1], LEG_R[2])})",
