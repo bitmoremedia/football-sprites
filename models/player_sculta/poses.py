@@ -64,9 +64,9 @@ POSES = {
                     arm_l=dict(flex=0, abd=78, twist=0, bend=8), arm_r=dict(flex=0, abd=58, twist=0, bend=14),
                     leg_l=dict(abd=16, flex=4), leg_r=dict(abd=13, flex=10, bend=10)),
     # cheering: arms up, then a hop
-    "cheer_1": pose(head=dict(nod=-10), arms=dict(flex=22, abd=138, twist=0, bend=14)),
+    "cheer_1": pose(head=dict(nod=-10), arms=dict(flex=22, abd=138, twist=0, bend=14, hand=-90)),   # open palms to the front
     "cheer_2": pose(root=dict(lift=0.05), head=dict(nod=-12),
-                    arm_l=dict(flex=24, abd=148, twist=0, bend=10), arm_r=dict(flex=20, abd=128, twist=0, bend=28),
+                    arm_l=dict(flex=24, abd=148, twist=0, bend=10, hand=-90), arm_r=dict(flex=20, abd=128, twist=0, bend=28, hand=-90),
                     leg_l=dict(bend=6, ankle=25), leg_r=dict(flex=34, bend=86, ankle=30)),
 }
 

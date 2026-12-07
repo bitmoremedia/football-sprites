@@ -13,20 +13,29 @@ def black(m)  = m | smooth(60) | mat("boot",   color=(0.16, 0.14, 0.16), roughne
 def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
 
 # ------------------------------------------------------------------- head
-# lathe profile: an ellipse, fuller below the middle (jaw); then deeper than wide
+# lathe profile: an ellipse; then deeper than wide
 n = 24
-def skull(grow) = revolve([((0.104 + grow) * sin(pi * i / n) * (1 + 0.11 * (cos(pi * i / n) + abs(cos(pi * i / n)))),
-                            0.845 - (0.138 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
-  | scale(1, 1.135, 1) | move(0, -0.02, 0)
+def skull(grow) = revolve([((0.122 + grow) * sin(pi * i / n), 0.861 - (0.135 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
+  | scale(1, 1.0656, 1) | move(0, -0.012, 0)
 head = skin(skull(0))
 
-# hair: an ellipsoid over the skull
-_cap = sphere(1) | scale(0.124, 0.138, 0.158) | move(0, -0.02, 0.845)
-# the face is scooped out of the front by a wide ellipsoid: the hairline arches
-# over the forehead (top at z = 0.915) and comes down in front of the ears;
-# everywhere else the hair runs to the collar, so from behind the head is all hair
-_face = sphere(1, segs=64) | scale(0.5, 0.1415, 0.14) | move(0, -0.1815, 0.78)
-hair = hairc(_cap | cut(_face))
+# hair: the head's own shape, 3 mm proud of the skin, so head and hair read as one
+# smooth ball with the hairline drawn on it
+_cap = skull(0.003)
+# the hair is a cap, not a hood: it ends on the head, and every edge is a curve.
+#   _face   the face, a tilted ellipsoid in front of the ball. The hairline crosses
+#           the forehead and sweeps back and down over the temple. Fitted to the
+#           hairline reference picture as seen from the pose sheet's 3/4 camera.
+#   _keep   where hair may be: everything above the temple, plus the inside of a
+#           wide ellipsoid behind it. The underside of that ellipsoid is the rest
+#           of the hairline: one sweeping curve from the temple, round under the
+#           ear, to the nape a few centimetres above the collar. No sideburn
+#           corner, and the hem dips at the nape and lifts toward the ears.
+_face = sphere(1, segs=64) | scale(0.6, 0.1746, 0.3576) | rot(-31.1, 0, 0) | move(0, -0.2743, 0.5953)
+_upper = box(0.6, 0.6, 0.4, at=(0, 0, 0.2)) | move(0, 0, 0.862)
+_lower = sphere(1, segs=64) | scale(0.30, 0.166, 0.104) | move(0, 0.09, 0.862)
+_keep = _upper | add(_lower)
+hair = hairc(_cap | cut(_face) | intersect(_keep))
 
 # ------------------------------------------------------------------ shirt
 # body sections: an ellipse swollen toward its bounding box, with no corner (a soft rounded rectangle)
@@ -45,7 +54,16 @@ _arms = _arm | add(_cuff) | mirror(x)
 shirt = red(_torso | add(_arms))
 collar = dkred(_torso | scale(1.015, 1.015, 1) | move(0, 0, 0.002) | intersect(skull(0.02)))
 
-def hand(s) = skin(sphere(1) | scale(0.047, 0.047, 0.045) | move(0.241 * s, 0, 0.427))
+# hand: a mitten. No fingers, but a flat palm that widens from the wrist and narrows
+# to rounded fingertips, and a thumb. Built around the wrist at the origin:
+# fingers down (-z), thumb to the front (-y), palm and back of the hand facing +-x.
+_palm = loft([(-0.012, rrect(0.026, 0.028)), (0.010, rrect(0.032, 0.040)), (0.035, rrect(0.034, 0.045)),
+              (0.056, rrect(0.032, 0.043)), (0.070, rrect(0.026, 0.036)), (0.078, rrect(0.017, 0.025)),
+              (0.081, rrect(0.007, 0.012))], segs=40) | rot(180, 0, 0)
+_thumb = sphere(1) | scale(0.016, 0.018, 0.030) | rot(-33, 0, 0) | move(0, -0.045, -0.030)
+_hand = _palm | add(_thumb)
+# hanging with the palm turned a little to the back, as a relaxed hand does
+def hand(s) = skin(_hand | rot(0, 0, -35 * s) | rot(0, -14 * s, 0) | move(0.233 * s, 0, 0.46))
 hand_l = hand(1)
 hand_r = hand(-1)
 

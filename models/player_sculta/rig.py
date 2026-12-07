@@ -30,7 +30,7 @@ NECK = np.array([0.0, 0.0, 0.74])        # the head turns about this point
 YOKE = np.array([0.02, 0.0, 0.705])      # sleeves start here, inside the neck
 SHOULDER = np.array([0.168, 0.0, 0.662])
 HIP = np.array([0.0844, 0.0, 0.40])
-UPPER_ARM, FOREARM, HAND_REACH = 0.108, 0.108, 0.030
+UPPER_ARM, FOREARM = 0.108, 0.108
 THIGH, SHIN = 0.15, 0.15
 ARM_R = 0.05
 LEG_R = (0.079, 0.0695, 0.060)           # at the hip, the knee, the ankle
@@ -42,8 +42,9 @@ DEFAULT = {
     "root": dict(pitch=0, roll=0, yaw=0, lift=0.0),   # pitch + = lean forward; -90 = on the back
     "head": dict(nod=0, turn=0, tilt=0),               # nod + = chin down, turn + = to its left
     # flex + = forward, abd + = out to the side, bend = elbow, twist turns the elbow's hinge:
-    # 0 folds the forearm forward, -90 folds it in across the body
-    "arm": dict(flex=0, abd=21, twist=-70, bend=9),
+    # 0 folds the forearm forward, -90 folds it in across the body. hand rolls the hand about
+    # the forearm: 0 = palm to the body with the thumb in front (whatever the twist), + = palm turns back
+    "arm": dict(flex=0, abd=21, twist=-70, bend=9, hand=35),
     "leg": dict(flex=0, abd=REST_ABD_LEG, twist=0, bend=0, ankle=0),  # bend = knee, ankle + = toes down
 }
 
@@ -124,7 +125,8 @@ def solve(p: dict, drop=0.0) -> dict:
         sh = world(SHOULDER * m)
         el = sh + Ra @ down * UPPER_ARM
         wr = el + Rf @ down * FOREARM
-        out[f"arm_{side}"] = dict(yoke=world(YOKE * m), shoulder=sh, elbow=el, wrist=wr, dir=Rf @ down)
+        out[f"arm_{side}"] = dict(yoke=world(YOKE * m), shoulder=sh, elbow=el, wrist=wr, dir=Rf @ down,
+                                Rhand=Rf @ Rz(-(a["hand"] + a["twist"]) * s))
         g = p[f"leg_{side}"]
         Rt = R0 @ Rx(-g["flex"]) @ Ry(-g["abd"] * s) @ Rz(g["twist"] * s)
         Rs = Rt @ Rx(g["bend"])
@@ -149,15 +151,25 @@ def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
 
 # rigid pieces, in standing coordinates (same shapes as player.sculta)
 n = 24
-def skull(grow) = revolve([((0.104 + grow) * sin(pi * i / n) * (1 + 0.11 * (cos(pi * i / n) + abs(cos(pi * i / n)))),
-                            0.845 - (0.138 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
-  | scale(1, 1.135, 1) | move(0, -0.02, 0)
-_cap = sphere(1) | scale(0.124, 0.138, 0.158) | move(0, -0.02, 0.845)
-# the face is scooped out of the front by a wide ellipsoid: the hairline arches
-# over the forehead (top at z = 0.915) and comes down in front of the ears;
-# everywhere else the hair runs to the collar, so from behind the head is all hair
-_face = sphere(1, segs=64) | scale(0.5, 0.1415, 0.14) | move(0, -0.1815, 0.78)
-_hair = _cap | cut(_face)
+def skull(grow) = revolve([((0.122 + grow) * sin(pi * i / n), 0.861 - (0.135 + grow) * cos(pi * i / n)) for i in range(n + 1)], segs=40)
+  | scale(1, 1.0656, 1) | move(0, -0.012, 0)
+# hair: the head's own shape, 3 mm proud of the skin, so head and hair read as one
+# smooth ball with the hairline drawn on it
+_cap = skull(0.003)
+# the hair is a cap, not a hood: it ends on the head, and every edge is a curve.
+#   _face   the face, a tilted ellipsoid in front of the ball. The hairline crosses
+#           the forehead and sweeps back and down over the temple. Fitted to the
+#           hairline reference picture as seen from the pose sheet's 3/4 camera.
+#   _keep   where hair may be: everything above the temple, plus the inside of a
+#           wide ellipsoid behind it. The underside of that ellipsoid is the rest
+#           of the hairline: one sweeping curve from the temple, round under the
+#           ear, to the nape a few centimetres above the collar. No sideburn
+#           corner, and the hem dips at the nape and lifts toward the ears.
+_face = sphere(1, segs=64) | scale(0.6, 0.1746, 0.3576) | rot(-31.1, 0, 0) | move(0, -0.2743, 0.5953)
+_upper = box(0.6, 0.6, 0.4, at=(0, 0, 0.2)) | move(0, 0, 0.862)
+_lower = sphere(1, segs=64) | scale(0.30, 0.166, 0.104) | move(0, 0.09, 0.862)
+_keep = _upper | add(_lower)
+_hair = _cap | cut(_face) | intersect(_keep)
 
 # body sections: an ellipse swollen toward its bounding box, with no corner (a soft rounded rectangle)
 m = 40
@@ -171,6 +183,15 @@ _torso = loft([(0.508, rrect(0.142, 0.09)), (0.5091, rrect(0.146, 0.094)), (0.51
 _hips = loft([(0.317, rrect(0.15, 0.078)), (0.3199, rrect(0.1607, 0.0889)), (0.328, rrect(0.1678, 0.0967)),
               (0.339, rrect(0.1694, 0.0994)), (0.42, rrect(0.16, 0.097)), (0.538, rrect(0.146, 0.092))], segs=40)
   | cut(cyl(0.022, 0.4, axis=y, at=(0, 0, 0.307)))
+
+# hand: a mitten. No fingers, but a flat palm that widens from the wrist and narrows
+# to rounded fingertips, and a thumb. Built around the wrist at the origin:
+# fingers down (-z), thumb to the front (-y), palm and back of the hand facing +-x.
+_palm = loft([(-0.012, rrect(0.026, 0.028)), (0.010, rrect(0.032, 0.040)), (0.035, rrect(0.034, 0.045)),
+              (0.056, rrect(0.032, 0.043)), (0.070, rrect(0.026, 0.036)), (0.078, rrect(0.017, 0.025)),
+              (0.081, rrect(0.007, 0.012))], segs=40) | rot(180, 0, 0)
+_thumb = sphere(1) | scale(0.016, 0.018, 0.030) | rot(-33, 0, 0) | move(0, -0.045, -0.030)
+_hand = _palm | add(_thumb)
 
 # pieces that ride on a bone, built around their joint (the ankle) at the origin
 k = 20
@@ -233,7 +254,7 @@ def script(p: dict, drop=0.0, collar=True) -> str:
         d, w = a["dir"], a["wrist"]
         L += [f"elbow_{side} = red(sphere({ARM_R}) | move{_pt(a['elbow'])})",
               f"forearm_{side} = red({_tube([a['elbow'], w], ARM_R)} | add({_tube([w - d * 0.03, w + d * 0.004], 0.056)}))",
-              f"hand_{side} = skin(sphere(0.046) | move{_pt(w + d * HAND_REACH)})"]
+              f"hand_{side} = skin(_hand{_place(a['Rhand'], 0, w)})"]
         hip, kn, an = g["hip"], g["knee"], g["ankle"]
         r_hem = LEG_R[0] + (LEG_R[1] - LEG_R[0]) * SHORTS_LEG / THIGH
         L += [f"shorts_{side} = white({_cone(hip, hip + g['thigh_dir'] * SHORTS_LEG, LEG_R[0] + 0.004, r_hem + 0.004)})",
