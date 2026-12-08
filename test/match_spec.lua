@@ -1,0 +1,226 @@
+-- football-game's 11 v 11 match in the playground (playground/match/, play/match.lua,
+-- play/match_pose.lua).   luajit test/match_spec.lua
+package.path = "playground/?.lua;" .. package.path
+local api = require("match.api")
+local rig = require("doll.rig")
+local match = require("play.match")
+local body = require("play.match_pose")
+
+local checks, failed = 0, 0
+local function check(ok, what)
+	checks = checks + 1
+	if not ok then
+		failed = failed + 1
+		print("FAILED: " .. what)
+	end
+end
+local function near(a, b, tol)
+	return math.abs(a - b) <= (tol or 1e-9)
+end
+
+-- the copy is football-game's match, whole, and this machine does its sums as it needs
+check(api.fp_strict(), "floating point: no fused multiply-add")
+do
+	local ok, why = api.canary()
+	check(ok, "football-game's own canary passes on the copy: " .. tostring(why))
+end
+
+-- the pad a spec plays with: up the pitch, round a bit, a tap now and then and a hold now and then
+local function pad_at(t)
+	local a = math.floor(t / 90) % 8 * math.pi / 4
+	local kick = (t % 150) < 3 or (t % 400 > 380)
+	return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = kick }
+end
+
+-- the same seed and the same pad: the same match, tick for tick
+do
+	local a, b = match.new({ seed = 5 }), match.new({ seed = 5 })
+	for t = 1, 1500 do
+		match.tick(a, pad_at(t))
+		match.tick(b, pad_at(t))
+	end
+	check(a.m:hash() == b.m:hash(), "the same seed and pad give the same match")
+	local c = match.new({ seed = 6 })
+	for t = 1, 1500 do
+		match.tick(c, pad_at(t))
+	end
+	check(a.m:hash() ~= c.m:hash(), "another seed gives another")
+end
+
+-- places: the centre spot is the middle here, goal 2 is up the pitch (-y), a height is a height
+do
+	local S = match.new({ seed = 1, human = false })
+	check(near(S.k, 0.1 / 0.27, 1e-12), "everything is this ball's size over the match's")
+	local x, y, z = match.world(S, 0, 0, 0)
+	check(x == 0 and y == 0 and z == 0, "the centre spot is the middle")
+	x, y = match.world(S, 45, 0, 0)
+	check(near(x, 0) and y < 0, "up the match's pitch is up this one (-y)")
+	x, y = match.world(S, 0, 34, 0)
+	check(x > 0 and near(y, 0), "the match's left is this pitch's left (+x)")
+	local L, W, goals = match.pitch(S)
+	check(near(L, 45 * S.k) and near(W, 34 * S.k), "the pitch is the match's, at this scale")
+	check(#goals == 2 and goals[2].y < 0 and goals[2].away == -1 and goals[1].y > 0 and goals[1].away == 1, "a goal at each end, goal 2 up the pitch")
+	check(near(goals[1].post, 5.68 * S.k, 1e-9) and near(goals[1].top, 3.35 * S.k, 1e-9), "the frame is the one the match's ball hits")
+	check(#S.men == 22, "22 men")
+	local bx, by, bz = match.ball(S, 1)
+	check(near(bx, 0) and near(by, 0) and near(bz, 0.1, 1e-9), "the ball is on the centre spot, its middle a radius up")
+	local home, away, keepers = 0, 0, 0
+	for i = 1, 22 do
+		local side, keeper = match.side(S, i)
+		home, away, keepers = home + (side == 1 and 1 or 0), away + (side == 2 and 1 or 0), keepers + (keeper and 1 or 0)
+	end
+	check(home == 11 and away == 11 and keepers == 2, "eleven a side, a keeper each")
+end
+
+-- a pose as the rig takes it, and the trunk's turn it stands for
+local function finite(p)
+	for _, t in pairs(p) do
+		for _, v in pairs(t) do
+			if v ~= v or v == math.huge or v == -math.huge then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Four minutes of the computer against itself, and four with a pad: every man, every
+-- tick, drawn where the match has him, in one piece, on or over the grass.
+local function play(seed, human, ticks)
+	local S = match.new({ seed = seed, human = human })
+	local st = S.st
+	local seen, worst_under, worst_mid, worst_step, worst_turn = {}, 0, 0, 0, 0
+	local ok_finite, ok_place, ok_face = true, true, true
+	local last = {}
+	for t = 1, ticks do
+		match.tick(S, human and pad_at(t) or nil)
+		st = S.st
+		for i, pl in ipairs(st.players) do
+			local c, b = S.men[i], S.men[i].body
+			local p = match.pose(S, i, 1)
+			ok_finite = ok_finite and finite(p)
+			local quiet = b.az > 0.99999 and b.off < 0.001 and (t + i) % 7 ~= 0 -- (a man on his feet: looked at closely one tick in seven)
+			local low = quiet and 0 or rig.lowest(rig.transforms(p, false))
+			worst_under = math.max(worst_under, -low)
+			local x, y, yaw = match.place(S, i, 1)
+			local gx, gy = match.world(S, pl.x, pl.y, 0)
+			ok_place = ok_place and x == gx and y == gy
+			ok_face = ok_face and near(yaw, math.atan2(pl.fy, pl.fx), 1e-12)
+			local upright = b.az > 0.99999 and b.off < 0.001
+			if upright then
+				-- on his feet he is stood exactly at his place, facing exactly as he faces
+				ok_place = ok_place and p.root.x == gx and p.root.y == gy
+				seen.upright = (seen.upright or 0) + 1
+			else
+				-- off them, flat out: the end of him that plays the ball is where the match has it
+				local fx, fy = body.end_of(p, true, b.hands)
+				local ax, ay = body.end_of(p, false)
+				local ex, ey = body.end_of(p, b.far, b.hands)
+				local lie = 1 - math.max(0, b.az)
+				if lie > 0.999 and not b.going then
+					worst_mid = math.max(worst_mid, math.sqrt((ex - b.ex) ^ 2 + (ey - b.ey) ^ 2))
+					seen.lying = (seen.lying or 0) + 1
+					seen[b.far and "by his far end" or "by his feet"] = (seen[b.far and "by his far end" or "by his feet"] or 0) + 1
+					-- and he lies along it: his length the way the match's piece points
+					local lx, ly = fx - ax, fy - ay
+					local n = math.sqrt(lx * lx + ly * ly)
+					local an = math.sqrt(b.ax * b.ax + b.ay * b.ay)
+					if n > 0.2 and an > 0.9 and b.off > 0.99 then
+						worst_turn = math.max(worst_turn, math.deg(math.acos(math.max(-1, math.min(1, (lx * b.ax + ly * b.ay) / (n * an))))))
+					end
+				end
+				if b.grounded and lie > 0.9 and not quiet then
+					check(near(low, 0, 1e-6), ("a man the match has on the grass is rested on it (%.4f)"):format(low))
+				end
+			end
+			if pl.k_state == "dive" and pl.k_phase == 2 then
+				seen.keeper_flight = (seen.keeper_flight or 0) + 1
+			end
+			if pl.head then
+				seen["head" .. pl.head.kind] = (seen["head" .. pl.head.kind] or 0) + 1
+				if pl.head.kind == 1 and pl.feet_z and pl.feet_z > 0.3 then
+					-- a jump: his boots as high as the match has his feet
+					local up = low - S.k * pl.feet_z -- (his knees come up a little in it; he leaves the ground from the run's low hips)
+					check(up > -0.03 and up < 0.1, ("a jump has him as high as the match has his feet (%.3f for %.3f)"):format(low, S.k * pl.feet_z))
+				end
+			end
+			if pl.slide then
+				seen.slide = (seen.slide or 0) + 1
+			end
+			if (pl.floored or 0) > 0 then
+				seen.floored = (seen.floored or 0) + 1
+			end
+			if (pl.swing_ticks or 0) > 0 then
+				seen.swing = (seen.swing or 0) + 1
+			end
+			-- nothing of him jumps: his hips from one tick to the next, less what the match moved
+			-- him (over the grass, and up: an overhead kick has his feet 0.3 m up in its first tick)
+			local l = last[i]
+			if l and not c.jumped then
+				local step = math.sqrt((p.root.x - l.x - (c.x - c.px)) ^ 2 + (p.root.y - l.y - (c.y - c.py)) ^ 2 + (p.root.lift - l.z - (b.fz - b.pfz)) ^ 2)
+				if step > worst_step then
+					worst_step = step
+					seen.worst = ("tick %d man %d %s%s%s%s off %.2f az %.2f"):format(t, i, pl.k_state or "", pl.head and (" head" .. pl.head.kind .. "." .. pl.head.ph) or "",
+						pl.slide and (" slide." .. pl.slide.ph) or "", (pl.floored or 0) > 0 and " floored" or "", b.off, b.az)
+				end
+			end
+			last[i] = last[i] or {}
+			last[i].x, last[i].y, last[i].z = p.root.x, p.root.y, p.root.lift
+		end
+	end
+	return S, seen, { under = worst_under, mid = worst_mid, step = worst_step, turn = worst_turn, finite = ok_finite, place = ok_place, face = ok_face }
+end
+
+for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
+	local S, seen, w = play(run[1], run[2], 60 * 60 * 4)
+	local name = ("seed %d, %s"):format(run[1], run[2] and "a pad" or "the computer against itself")
+	local st = S.st
+	check(S.goals > 0 and st.fixture.score[1] + st.fixture.score[2] == S.goals, name .. ": goals, and the score counts them (" .. S.goals .. ")")
+	check(w.finite, name .. ": every pose is whole numbers of angles")
+	check(w.place, name .. ": every man is drawn exactly where the match has him")
+	check(w.face, name .. ": and facing exactly as it has him")
+	check(w.under < 0.012, (name .. ": nobody is under the grass (%.4f m)"):format(w.under))
+	check(w.mid < 0.005, (name .. ": flat out, the end of him that plays the ball is where the match has it (%.4f m)"):format(w.mid))
+	check(w.turn < 12, (name .. ": and he lies along it (%.1f degrees off)"):format(w.turn))
+	check(w.step < 0.25, (name .. ": nothing of him jumps from one tick to the next (%.3f m)"):format(w.step))
+	check((seen.keeper_flight or 0) > 0 and (seen.lying or 0) > 0 and (seen.slide or 0) > 0, name .. ": keepers dive and men slide in it")
+	check(match.label(S):match("^%d+ %- %d+   "), name .. ": the score and the clock read: " .. match.label(S))
+	local t = {}
+	local worst = seen.worst
+	seen.worst = nil
+	for k, v in pairs(seen) do
+		t[#t + 1] = k .. " " .. v
+	end
+	if w.step >= 0.25 then
+		print("  the worst step: " .. tostring(worst))
+	end
+	table.sort(t)
+	print(name .. ": " .. match.label(S) .. "   (" .. table.concat(t, ", ") .. ")")
+end
+
+-- drawn part of the way through a tick, he is part of the way from one place to the next
+do
+	local S = match.new({ seed = 3, human = false })
+	for _ = 1, 400 do
+		match.tick(S)
+	end
+	local ok = true
+	for i = 1, 22 do
+		local x0, y0 = match.place(S, i, 0)
+		local x1, y1 = match.place(S, i, 1)
+		local xh, yh = match.place(S, i, 0.5)
+		ok = ok and near(xh, (x0 + x1) / 2, 1e-12) and near(yh, (y0 + y1) / 2, 1e-12)
+		local p = match.pose(S, i, 0.5)
+		ok = ok and finite(p)
+	end
+	check(ok, "part of the way through a tick, part of the way between its places")
+	check(match.driven(S) == nil, "nobody is driven with no pad")
+	local H = match.new({ seed = 3 })
+	match.tick(H, { mx = 0, my = 0, kick = false })
+	local id = match.driven(H)
+	check(id and match.side(H, id) == 1, "the pad drives a man of the home side")
+end
+
+print(("%d checks, %d failed"):format(checks, failed))
+print(failed == 0 and "match: all good" or "match: FAILED")
+os.exit(failed == 0 and 0 or 1)

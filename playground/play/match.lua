@@ -1,0 +1,232 @@
+-- football-game's 11 v 11 match, for the playground's footballers to play.
+--
+-- The match itself is football-game's, brought over unchanged in playground/match/
+-- (tools/sync_match.sh): its rules, its ball, its goals, its keepers, and both teams'
+-- brains. This is only the way in and out of it: a pad in, and what it has decided out,
+-- in this world's places. Plain Lua, no engine calls (test/match_spec.lua runs it).
+--
+-- Nothing here writes to the match's state, and nothing it says is smoothed: a man is
+-- where the match has him and faces as it has him. Between two of its ticks he is drawn
+-- part of the way from one to the other; a jump (a respawn, a catch) is a cut.
+--
+-- PLACES. The match: metres, the centre spot at 0, 0, +x up the pitch (towards goal 2),
+-- +y to its left, z up; a ball's z is its bottom. Here: the figure's axes (doll/rig.lua),
+-- x to the pitch's left, -y up it, z up, and everything smaller by this ball's size over
+-- that one's (M.scale: 0.37, as play/kick.lua has the game's numbers). So
+--   here x = k * y,  here y = -k * x,  here z = k * z   (the ball's middle: + its radius)
+-- and a facing (fx, fy) is the rig's yaw atan2(fy, fx): 0 up the pitch, + to his left.
+--
+--   local match = require("play.match")
+--   local S = match.new({ seed = 1, human = true })
+--   match.tick(S, { mx = 1, my = 0, kick = false })   -- 60 times a second; mx up the pitch, my to its left
+--   local x, y, yaw = match.place(S, i, part)          -- man i, a part (0 to 1) of the way through the tick
+--   local p = match.pose(S, i, part)                   -- his pose, for doll/rig.lua (ground = false)
+--   local bx, by, bz, q = match.ball(S, part)
+local api = require("match.api")
+local data = require("doll.rig_data")
+local body = require("play.match_pose")
+
+local M = {}
+
+local sqrt, sin, cos, atan2, floor, min, max = math.sqrt, math.sin, math.cos, math.atan2, math.floor, math.min, math.max
+
+M.ticks = 60 -- the match's ticks a second
+
+--- Start a match. opts: seed; human = false for the computer against itself (else pad 1
+-- drives a man of the home side); home, away: formations ("4-4-2", "4-3-3", "3-5-2").
+function M.new(opts)
+	opts = opts or {}
+	local human = opts.human ~= false
+	local m, err = api.new(nil, {
+		seed = opts.seed or 1,
+		mode = "fixture",
+		players = 10,
+		sides = { { brain = "b", formation = opts.home or "4-4-2" }, { brain = "b", formation = opts.away or "4-3-3" } },
+		humans = human and { { team = 1, player = 1 } } or nil,
+	})
+	assert(m, err)
+	local st = m:state()
+	local S = {
+		m = m, st = st, human = human,
+		k = data.ball.radius / st.cfg.ball.radius,
+		r = data.ball.radius,
+		cut = 3.0, -- m of the match's in one tick that is a jump, not a move (football-game's timing.teleport_m)
+		men = {}, events = {}, goals = 0,
+		frame = {}, inputs = {},
+	}
+	local b = st.ball
+	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
+	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
+	S.ball.px, S.ball.py, S.ball.pz = S.ball.x, S.ball.y, S.ball.z
+	for i, p in ipairs(st.players) do
+		local x, y = M.world(S, p.x, p.y, 0)
+		S.men[i] = { id = i, x = x, y = y, px = x, py = y, yaw = atan2(p.fy, p.fx), kick_tick = -1000 }
+	end
+	body.new(S)
+	return S
+end
+
+--- A place of the match's (x, y, z) as one of this world's
+function M.world(S, gx, gy, gz)
+	local k = S.k
+	return k * gy, -k * gx, k * (gz or 0)
+end
+
+--- The ball's turn: it rolls over the grass as far as it goes, and in the air keeps the
+-- turn it left with, with the match's spin about the upright (play/kick.lua's ball_turn)
+local function ball_turn(S, b, spin)
+	if b.z <= S.r + 1e-6 then
+		b.wx, b.wy = -b.vy / S.r, b.vx / S.r
+	end
+	local wx, wy, wz = b.wx, b.wy, spin
+	local w = sqrt(wx * wx + wy * wy + wz * wz)
+	local q, pq = b.q, b.pq
+	pq[1], pq[2], pq[3], pq[4] = q[1], q[2], q[3], q[4]
+	if w > 1e-6 then
+		local h = w / M.ticks / 2
+		local s = sin(h) / w
+		local ax, ay, az, aw = wx * s, wy * s, wz * s, cos(h)
+		local x, y, z, qw = q[1], q[2], q[3], q[4]
+		q[1] = aw * x + ax * qw + ay * z - az * y
+		q[2] = aw * y - ax * z + ay * qw + az * x
+		q[3] = aw * z + ax * y - ay * x + az * qw
+		q[4] = aw * qw - ax * x - ay * y - az * z
+		local n = sqrt(q[1] * q[1] + q[2] * q[2] + q[3] * q[3] + q[4] * q[4])
+		q[1], q[2], q[3], q[4] = q[1] / n, q[2] / n, q[3] / n, q[4] / n
+	end
+end
+
+--- One tick of the match. pad: { mx, my, kick }, the stick up the pitch and to its left
+-- (the match snaps it to its 8 ways itself), or nil with nobody on it.
+function M.tick(S, pad)
+	local st, f = S.st, S.frame
+	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false
+	S.inputs[1] = S.human and f or nil
+	S.events = S.m:step(S.inputs) or S.events
+	st = S.m:state()
+	S.st = st
+
+	for _, e in ipairs(S.events) do
+		-- (a foot's kick: a header is not one, and nor is a ball only aimed as the button comes up)
+		if e.type == "kick" and e.player and e.settled ~= true and e.header == nil and S.men[e.player] then
+			S.men[e.player].kick_tick = e.tick or st.tick
+		elseif e.type == "goal" then
+			S.goals = S.goals + 1
+		end
+	end
+
+	local cut2 = (S.cut * S.k) ^ 2
+	for i, p in ipairs(st.players) do
+		local c = S.men[i]
+		c.px, c.py = c.x, c.y
+		c.x, c.y = M.world(S, p.x, p.y, 0)
+		c.yaw = atan2(p.fy, p.fx)
+		local dx, dy = c.x - c.px, c.y - c.py
+		c.moved = sqrt(dx * dx + dy * dy)
+		c.jumped = dx * dx + dy * dy > cut2
+		if c.jumped then
+			c.px, c.py, c.moved = c.x, c.y, 0
+		end
+	end
+
+	local b, g = S.ball, st.ball
+	b.px, b.py, b.pz = b.x, b.y, b.z
+	b.x, b.y, b.z = M.world(S, g.x, g.y, g.z + st.cfg.ball.radius)
+	b.vx, b.vy = S.k * g.vy, -S.k * g.vx
+	local dx, dy, dz = b.x - b.px, b.y - b.py, b.z - b.pz
+	if dx * dx + dy * dy + dz * dz > cut2 then
+		b.px, b.py, b.pz = b.x, b.y, b.z
+	end
+	ball_turn(S, b, g.spin or 0)
+
+	body.tick(S)
+end
+
+--- Where man i is a part (0 to 1) of the way through the latest tick, and the way he
+-- faces (radians, the rig's): x, y, yaw. The match's own, and nothing else.
+function M.place(S, i, part)
+	local c = S.men[i]
+	local v = 1 - (part or 1) -- (at the tick itself, exactly the match's place)
+	return c.x - (c.x - c.px) * v, c.y - (c.y - c.py) * v, c.yaw
+end
+
+--- The ball then: its middle x, y, z and its turn (a quaternion x, y, z, w)
+function M.ball(S, part)
+	local b = S.ball
+	local u = part or 1
+	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
+end
+
+--- How fast the ball is going over the grass (m/s here): for a camera to look ahead by
+function M.ball_pace(S)
+	return S.ball.vx, S.ball.vy
+end
+
+--- His pose then, for doll/rig.lua (its root is placed: show it with ground = false)
+function M.pose(S, i, part)
+	return body.pose(S, i, part or 1)
+end
+
+--- The man the pad drives (his index), or nil
+function M.driven(S)
+	local c = S.human and S.st.control and S.st.control[1]
+	local id = c and c.player
+	return (id and id > 0) and id or nil
+end
+
+--- The man with the ball at his feet or in his hands, or the nearest to it within reach
+-- (m here), or nil: whose picture a ball is drawn in (play/gameview.lua)
+function M.nearest(S, reach)
+	local g = S.st.ball
+	local id = (g.owner or 0) > 0 and g.owner or ((g.held_by or 0) > 0 and g.held_by or nil)
+	if id and S.men[id] then
+		return id
+	end
+	local b, best, at = S.ball, reach * reach, nil
+	for i, c in ipairs(S.men) do
+		local d = (c.x - b.x) ^ 2 + (c.y - b.y) ^ 2
+		if d < best then
+			best, at = d, i
+		end
+	end
+	return at
+end
+
+--- 1 or 2: man i's side; and whether he is its keeper
+function M.side(S, i)
+	local p = S.st.players[i]
+	return p.team, p.role == "keeper"
+end
+
+--- The pitch's half length and half width, and each goal's frame, here: { y = its line,
+-- away = -1 or 1 (the way out of the pitch along y), post = the half width between the
+-- posts' middles, top = the bar's middle, depth, radius }
+function M.pitch(S)
+	local g, k = S.st.geom, S.k
+	local goals = {}
+	for i, G in ipairs(g.goals) do
+		goals[i] = { y = -k * G.line_x, away = -G.side, post = k * g.post_y, top = k * g.top, depth = k * g.goal_depth, radius = k * g.post_radius }
+	end
+	return k * g.half_length, k * g.half_width, goals
+end
+
+--- The score and the clock, for the name bar: "2 - 1   37'"
+function M.label(S)
+	local s, c = S.st.fixture.score, S.m:clock()
+	local when = ("%d'"):format(c.minute or 0)
+	if c.finished then
+		when = "FULL TIME"
+	elseif c.phase == "half_time" then
+		when = "HALF TIME"
+	elseif (c.stoppage or 0) > 0 then
+		when = ("%d+%d'"):format((c.half or 1) * 45, c.stoppage)
+	end
+	return ("%d - %d   %s"):format(s[1], s[2], when)
+end
+
+--- Is it over?
+function M.finished(S)
+	return S.m:clock().finished == true
+end
+
+return M

@@ -1,0 +1,3 @@
+football-game 7c2cb70d10109b5a0c6ec1ac2e6794edd321e7a1
+2026-12-06  The poles behind the net are drawn at their real thickness at every zoom
+match/api.lua, match/config/, match/sim/ copied by tools/sync_match.sh. Do not edit.

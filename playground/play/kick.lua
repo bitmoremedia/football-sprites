@@ -1262,6 +1262,9 @@ local function ground_feet(p, kicking, share)
 	end
 end
 
+-- (the match's footballers run the same way: play/match_pose.lua)
+M.RUN, M.run_lift, M.ground_feet = RUN, run_lift, ground_feet
+
 -- How much of him the kick has, against the run, at time t: his kicking leg, his standing
 -- leg, the rest of him (each 0 = all the run's, 1 = all the kick's).
 local function kick_share(S, t)
