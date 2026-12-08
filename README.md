@@ -149,8 +149,12 @@ the camera is behind him, so up the pitch is up the screen as in the game.
 snapped (`ANY WAY`, which it opens with while the spike is on): he faces and
 runs exactly where the thumb points, still at his one pace and still turning
 at once, the ball at his front, and a kick leaves the way he faces. The curl
-after a kick is still worked out as the game does, from the nearest of the 8
-ways to the stick. The arrow keys are 8 ways whatever. In the rules it is
+after a kick goes by the stick's angle off the line of that kick, whatever
+line it is: within 15 degrees of it, ahead or straight back, nothing (a thumb
+still pointing where he ran does not bend it); from there more the further
+round it is; and from 45 degrees off it, all it can. No way is a diagonal, so
+no kick has the game's lesser curl for one. The arrow keys are 8 ways
+whatever. In the rules it is
 `any = true` to `kick.new`.
 
 He is on football-game's pitch, drawn to this world's scale (its lines are in

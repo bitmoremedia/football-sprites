@@ -906,16 +906,33 @@ do -- the spike: a stick that is not snapped to 8 ways
 	local r = math.rad(110)
 	local along, across = b.vx * math.sin(r) - b.vy * math.cos(r), b.vx * -math.cos(r) - b.vy * math.sin(r)
 	check(k ~= nil and along > 1 and math.abs(across) < 1e-6 * along, "a pass on the run at 110 degrees leaves at 110 degrees")
-	-- the stick square to a standing kick bends it, along it does not (as the nearest of the 8 ways would)
-	for _, try in ipairs({ { 20, 0 }, { 110, 1 }, { 290, -1 }, { 100, 1 }, { 30, 1 }, { 15, 0 }, { 170, 0 } }) do
-		local S2 = play({ any = true }, function(S)
-			local on = S.tick >= 12 and S.tick < 30
-			local a = math.rad(try[1])
-			return { kick = S.tick >= 5 and S.tick < 8, mx = on and math.cos(a) or 0, my = on and math.sin(a) or 0 }
-		end, 40)
-		local spin = S2.ball.at_curl
-		check(S2.kicks == 1 and ((try[2] == 0 and spin == 0) or (try[2] ~= 0 and spin * try[2] > 0)),
-			("the stick at %d degrees to a kick up the pitch bends it %s"):format(try[1], try[2] == 0 and "not at all" or (try[2] > 0 and "left" or "right")))
+	-- The stick bends a kicked ball by its angle off the line of the kick, whatever line that
+	-- is: not at all near it (ahead or back), more the further round, fully from 45 degrees.
+	local function curl(face, stick)
+		local S2 = play({ any = true, serve = "none" }, function(S)
+			local a = math.rad(S.tick < 4 and face or stick)
+			local on = S.tick < 2
+			return { kick = S.tick >= 6 and S.tick < 9, mx = on and math.cos(a) or 0, my = on and math.sin(a) or 0 }
+		end, 3)
+		-- (a ball put at his feet where he now stands and faces)
+		local r = S2.yaw
+		S2.ball.x, S2.ball.y, S2.ball.z = S2.x + math.sin(r) * T.carry, S2.y - math.cos(r) * T.carry, R
+		S2.ball.vx, S2.ball.vy, S2.ball.vz = 0, 0, 0
+		for _ = 1, 40 do
+			local a = math.rad(stick)
+			local on = S2.tick >= 10 and S2.tick < 30 -- (from the tick after the strike: the whole of the time it can be bent in)
+			kick.tick(S2, { kick = S2.tick >= 6 and S2.tick < 9, mx = on and math.cos(a) or 0, my = on and math.sin(a) or 0 })
+		end
+		return S2.kicks == 1 and S2.ball.at_curl / S2.c.curl_max or nil
+	end
+	for _, face in ipairs({ 0, 37, 45, 200 }) do
+		local full = curl(face, face + 90)
+		check(full ~= nil and near(full, 1, 1e-6), ("a kick at %d degrees: the stick square to its left bends it left, all it can"):format(face))
+		check(near(curl(face, face - 90) or 0, -1, 1e-6), "and square to its right, right")
+		check(curl(face, face + 10) == 0 and curl(face, face - 12) == 0 and curl(face, face + 172) == 0, "the stick near its line, ahead or back, does not bend it")
+		local some = curl(face, face + 30)
+		check(some ~= nil and some > 0.3 and some < 0.7, ("at 30 degrees off its line it bends it part of that (%.2f)"):format(some or 0))
+		check(near(curl(face, face + 45) or 0, 1, 1e-6) and near(curl(face, face + 135) or 0, 1, 1e-6) and near(curl(face, face - 60) or 0, -1, 1e-6), "and from 45 degrees off it, all it can")
 	end
 end
 

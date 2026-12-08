@@ -24,7 +24,8 @@
 -- And of its player.lua and dribble.lua (as the game ships them: dribble.sticky and
 -- dribble.pivot both 1):
 --   * (A spike, opts.any: the stick not snapped, and he faces and runs any way at all.
---     All else is as below, a way being any number from 1 to under 9.)
+--     All else is as below, a way being any number from 1 to under 9; but the stick
+--     bends a kicked ball by its angle off the line of that kick, whatever line it is.)
 --   * The stick is snapped to 8 ways. Pushed, he faces that way and runs at his one pace,
 --     both on that tick: no speeding up, no turning circle, no speed lost in a turn
 --     (that game's rule, and kept here). Let go, he slows to a stop.
@@ -148,6 +149,8 @@ M.tune = {
 	-- running
 	stride = 2.1,        -- the ground he covers in one turn of the run cycle (both steps): the game's 5.7 m, scaled. DOWN: quicker legs
 	bob = 0.15,          -- 0 to 1, how much of the run cycle's rise and fall his hips keep. 0 = dead level
+	curl_from = 15,      -- degrees. The stick not snapped (the spike): this near the line of the kick, ahead or back, it does not bend the ball. UP: a steadier thumb is not needed to hit it straight
+	curl_full = 45,      -- degrees. And from this far off the line it bends it all it can; between, by how far round it is
 	run_in = 0.3,        -- 0 to 1, the share of the way from standing to the run cycle (and back) his pose goes each tick. 1 = at once. His place is never eased, only his pose
 	lean_go = 16,        -- degrees he would lean forward if his legs were a whole run behind his pace; in play about a third of it, setting off, and less back, slowing
 	-- the stick let go with the ball at his feet: his foot onto it (times in ticks from the stick's letting go)
@@ -238,11 +241,6 @@ local function any_way(mx, my, deadzone)
 		return 0
 	end
 	return 1 + (atan2(my, mx) / (pi / 4)) % 8
-end
-
--- the nearest of the 8 ways to a way (itself, when it is one of them)
-local function eighth(way)
-	return (floor(way + 0.5) - 1) % 8 + 1
 end
 
 -- trig.turn_signed: eighths of a turn from way a to way b, + to the left, 4 for straight back
@@ -581,7 +579,7 @@ local function strike(S, kind)
 	b.vx, b.vy, b.vz, b.spin, b.lift = fx * vh, fy * vh, vz, 0, lift
 	b.at_ticks, b.at_curl, b.at_before = c.window, 0, 0
 	-- (kick.aftertouch_limits: a kick struck on a diagonal can be given less curl)
-	b.at_dir, b.at_max = S.dir, c.curl_max * (eighth(S.dir) % 2 == 0 and c.diagonal_curl or 1)
+	b.at_dir, b.at_max = S.dir, c.curl_max * (not S.any and S.dir % 2 == 0 and c.diagonal_curl or 1) -- (any way: no way is a diagonal)
 	b.struck, b.rest = S.tick, nil
 	S.busy = BUSY[kind]
 	S.kicks = S.kicks + 1
@@ -612,15 +610,21 @@ local function aftertouch(S, way, side)
 	if side == nil then
 		-- the stick against the kick: square to it or on a diagonal bends it, along it or back does not
 		local turn = way ~= 0 and turn_signed(b.at_dir, way) or 0
-		if S.any then -- (any way: as the nearest eighth of a turn from the kick)
-			turn = floor(turn + 0.5)
-			turn = turn == -4 and 4 or turn
-		end
 		side = (turn == 2 and 1) or (turn == -2 and -1) or 0
 		if turn == 1 or turn == 3 then
 			side = c.diagonal_stick
 		elseif turn == -1 or turn == -3 then
 			side = -c.diagonal_stick
+		end
+		if S.any and way ~= 0 then
+			-- Any way: by the angle of the stick off the line of the kick, whatever way the
+			-- kick went. Near the line (ahead or straight back) it does nothing, so that a
+			-- thumb still pointing where he ran does not bend it; from there it bends more
+			-- the further round it is, and fully from curl_full on.
+			local off = sin(turn * pi / 4)
+			local deg = math.deg(math.asin(min(1, abs(off))))
+			local T = M.tune
+			side = (off > 0 and 1 or -1) * max(0, min(1, (deg - T.curl_from) / (T.curl_full - T.curl_from)))
 		end
 	end
 	if side ~= 0 then
