@@ -97,9 +97,10 @@ tools/playground.sh web                     # the same in a browser: open the ad
 ```
 
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
-`<` and `>` step through the poses, and `MENU` opens `PLAY` (through every
-pose by itself), `RUN` (the run cycle), `STEPPED` (cut between poses as sprite
-frames would, instead of gliding), `KEEPIE-UPPIES`, `KICKING`, `ZOOM -` /
+`<` and `>` step through the poses, and `MENU` opens `CONTROL HIM` (the pad: run him about and kick, called kicking
+below), `KEEPIE-UPPIES`, `SHOW POSES` (through every
+pose by itself), `RUN CYCLE`, `STEPPED` (cut between poses as sprite
+frames would, instead of gliding), `ZOOM -` /
 `ZOOM +` (hold to keep going) and `CAMERA` (the pose sheet's, the match's,
 straight on). Drag to turn the camera, pinch to zoom, move two fingers together
 to slide the view. With a keyboard: left / right, space, `R`, `S`, `K`, `F`,

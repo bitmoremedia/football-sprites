@@ -1,10 +1,10 @@
 -- The pose viewer: the footballer stepping through his poses.
 --
 -- Its buttons are main/hud.gui_script's (they post "cmd" here): the pose before and after,
--- and under MENU: PLAY (through every pose by itself), RUN (the run cycle, round and
+-- and under MENU: SHOW POSES (through every pose by itself), RUN CYCLE (round and
 -- round), STEPPED (cut from pose to pose as sprite frames would, instead of gliding),
--- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), KICKING (balls are
--- served to him and he kicks them by football-game's rules: play/kick.lua), ZOOM and
+-- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), CONTROL HIM (kicking:
+-- he is run about with the game's pad and kicks by football-game's rules: play/kick.lua), ZOOM and
 -- CAMERA (the pose sheet's, the match's at 14 degrees down, straight on).
 -- A drag anywhere else turns the camera; a pinch or the wheel zooms; two fingers moved
 -- together slide the view (CAMERA puts it back).

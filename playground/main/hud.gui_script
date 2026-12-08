@@ -1,7 +1,8 @@
 -- The viewer's buttons, for a phone as much as a desk.
 --
 -- Always there: the pose before and after (bottom corners), the pose's name between them,
--- and MENU (top right). MENU opens the rest: PLAY, RUN, STEPPED, KEEPIE-UPPIES, KICKING,
+-- and MENU (top right). MENU opens the rest: CONTROL HIM (the pad: run him about and kick;
+-- "kicking" below), KEEPIE-UPPIES, SHOW POSES, RUN CYCLE, STEPPED,
 -- ZOOM - and +, CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
@@ -162,10 +163,14 @@ local function layout(self, force)
 	local mw, ih = 156 * u, 40 * u
 	local top = H - t - m - ih
 	place(B.menu, W - r - m - 84 * u, top, 84 * u, ih, 1.1 * u)
-	local ids = { "play", "run", "snap", "keepy", "kick" }
+	-- (first what he is played with: the pad, and with it on, what goes with it)
+	local ids = { "kick" }
 	if kicking then
 		ids[#ids + 1] = "half"
 		ids[#ids + 1] = "demo"
+	end
+	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
+		ids[#ids + 1] = id
 	end
 	ids[#ids + 1] = "zoom"
 	ids[#ids + 1] = "camera"
@@ -202,11 +207,11 @@ function init(self)
 	end
 	self.stick_x, self.stick_y, self.multi_frame = 0, 0, -100
 	button(self, "menu", "MENU")
-	button(self, "play", "PLAY", { menu = true, flag = "auto" })
-	button(self, "run", "RUN", { menu = true, flag = "running" })
+	button(self, "play", "SHOW POSES", { menu = true, flag = "auto" })
+	button(self, "run", "RUN CYCLE", { menu = true, flag = "running" })
 	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
 	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
-	button(self, "kick", "KICKING", { menu = true, flag = "kick" })
+	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
