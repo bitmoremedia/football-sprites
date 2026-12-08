@@ -125,21 +125,35 @@ ball drops, he sags, walks to it and flicks it up again. The name bar counts
 the touches. It is plain Lua with its own random numbers, so a `seed` always
 gives the same session.
 
-**Kicking** (`playground/play/kick.lua`): a test of how he would act out a
-kick that `football-game` has already decided. Balls are served to his feet,
-rolled in or dropped in on the bounce, and the bottom corners become that
-game's pad: `KICK` (tap to pass, hold to shoot; `X` or space) and `<` `>` (the
-stick, for aftertouch; left / right). `HOLD` under `MENU` says what a held kick
-is: the shot, or the punt of his own half.
+**Kicking** (`playground/play/kick.lua`): a test of how he would act out what
+`football-game` has already decided: running about with the ball at his feet
+and kicking it the way he faces. The bottom of the screen is that game's own
+touch pad (`playground/pad/`, brought over from its `match/input/`): a floating
+stick, which starts wherever a thumb comes down in the bottom left part of the
+screen, snapped to 8 ways; and `FIRE` (tap to pass, hold to shoot). On a
+keyboard the arrows are the stick and `X` or space is the button. The stick is
+the screen's: up is up the screen wherever the camera has been turned to, and
+the camera opens behind him, so up the pitch is up the screen as in the game.
+`HOLD` under `MENU` says what a held kick is: the shot, or the punt of his own
+half. After a kick he can run after the ball and take it again; one that has
+gone is replaced by a ball served to his feet, rolled in or dropped in on the
+bounce.
 
 - The game's side is a small copy of its rules at its 60 ticks a second, with
   its numbers (`M.game`, from its `match/config/defaults.lua`) scaled by this
-  ball's size over that one's: a tap is a pass struck as you let go; a button
+  ball's size over that one's. He faces the stick's way and is at his full pace
+  on the tick it is pushed, and stops in a fifth of a second when it is let go.
+  A loose ball near enough and low enough is his: it settles in front of his
+  feet and goes where he goes; turning from a standstill, the ball stays and he
+  steps round behind it. The button locks his run from the press until the kick
+  has gone, so the kick leaves the way he was facing; a power kick stops him
+  dead and he watches it for `watch_ticks`. A tap is a pass struck as you let go; a button
   still down after `hold_ticks` is the power kick, struck on that tick; a ball
   not yet in his kick zone is struck the moment it arrives, or missed when the
-  swing's window runs out; for `window_ticks` after the strike the stick's
-  sideways part curls the ball; a shot's height is a flight plan; and the ball
-  drags, bounces and rolls as that game's does.
+  swing's window runs out; for `window_ticks` after the strike the stick, read
+  against the way the kick went, curls the ball (square or diagonal to it: to
+  that side; along it or straight back: not at all); a shot's height is a flight
+  plan; and the ball drags, bounces and rolls as that game's does.
 - The view's side is his pose, worked out from the game's state alone (ticks
   since the press, ticks since the strike, where the ball was struck, the kind
   of kick, the curl so far), with nothing carried from frame to frame, so a
@@ -148,11 +162,17 @@ is: the shot, or the punt of his own half.
   tick it is struck; a tap's boot, which cannot see the strike coming, gets
   there in the two ticks after; then the follow-through, and back to standing
   inside the time the game keeps him from kicking again. He leans the way the
-  stick bends the ball.
+  stick bends the ball. Running is the run cycle taken by the ground he has
+  covered, so his feet keep pace with it; the game turns him in one tick and
+  the view takes a few over it, his ball swinging round to the front of him; a
+  pass in stride is the kicking leg laid over the run, and a shot brings his
+  standing foot down for the strike.
 
 The grass is mown in squares while he kicks, and the camera goes out after the
 ball, so that its pace and its bend can be seen. `?kick=1&demo=shot&curl=1`
-plays a kick by itself (`pass`, `shot`, `volley`, `miss`).
+plays a standing kick by itself (`pass`, `shot`, `volley`, `miss`), and
+`?kick=1&demo=run` or `demo=turns` plays the stick too: a run, a pass in stride
+and a shot on the run, or a turn through each of the 8 ways.
 
 **How many can a phone carry?** `?dolls=22` (or
 `--config=playground.dolls=22`) stands 21 more round him in two teams, every
@@ -178,9 +198,9 @@ Checks:
 ```bash
 luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
-luajit test/kick_spec.lua                          # the game's kicking rules, the boot on the ball at the strike, a rewind drawn the same
+luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
-tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies and a kick, no errors in its log
+tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
 tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser build (headless Chrome)
 ```
@@ -190,7 +210,8 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | `playground/doll/rig.lua`, `anim.lua`, `puppet.lua` | the skeleton, the in-betweens, and the hand-off to the shaders |
 | `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua`, `playground/render/ground.glb` | written by `tools/export_engine.py`; do not edit |
 | `playground/play/keepy.lua` | keepie-uppies: the ball, the touches (feet, knees, head), his body |
-| `playground/play/kick.lua` | kicking: the game's button, ball and aftertouch, and his pose from them |
+| `playground/play/kick.lua` | kicking: the game's run, dribble, button, ball and aftertouch, and his pose from them |
+| `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`), less its second button |
 | `playground/render/ground.*` | the mown grass under the kicking |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
 | `playground/render/playground.render_script` | grass, shadows, figures, buttons |

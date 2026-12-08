@@ -21,8 +21,26 @@
 --     is lofted and carried by lift; a pass rolls. The ball drags, bounces and rolls to a
 --     stop as that game's does.
 --   * He cannot kick again for cooldown_ticks, or watch_ticks after a power kick.
--- Balls are served to him one after another, to stop at his feet: rolled in or dropped
--- in on the bounce, so it can be struck early, on the volley, or once it is still.
+-- And of its player.lua and dribble.lua (as the game ships them: dribble.sticky and
+-- dribble.pivot both 1):
+--   * The stick is snapped to 8 ways. Pushed, he faces that way and runs at his one pace,
+--     both on that tick: no speeding up, no turning circle. Let go, he slows to a stop.
+--   * A free ball within gather_radius of him, low enough, is his: it comes to the spot in
+--     front of his feet in settle_ticks and stays there, going where he goes. (Not while
+--     the button is down for a kick: that is this test's own, so a dropping ball can be
+--     volleyed. The game only holds off while a swing is open.) When he
+--     turns from standing the ball stays where it lies and he steps round behind it.
+--   * The button locks the run: from the tick after the press until that kick has gone
+--     he carries on as he was, so the kick leaves the way he was facing. After a power
+--     kick he stops dead and watches it for watch_ticks.
+--   * Aftertouch is the stick against the kick's own direction: square to it or on a
+--     diagonal bends it that way, along it or straight back does nothing. A kick struck
+--     on a diagonal can be given aftertouch.diagonal_kick_curl of the curl.
+-- One number is not the game's: the ball is carried M.tune.carry in front of him. The
+-- game's carry_distance, scaled, would put it inside his boots.
+-- Balls are served to him one after another: rolled in or dropped in on the bounce, so
+-- one can be struck early, on the volley, or gathered and run with. One he has kicked a
+-- long way is given up and another served; a near one is left for him to fetch.
 --
 -- THE VIEW'S SIDE (M.pose). His pose at any moment, worked out from the game's state
 -- alone: how long since the button went down, how long since the strike, where the ball
@@ -36,14 +54,25 @@
 --   * Then the follow-through, by the kind of kick, and back to standing within the time
 --     the game keeps him from kicking again.
 --   * While the stick curls the ball he leans the way it bends.
+--   * Running is the run cycle, as far through its stride as the ground he has covered.
+--     He turns to a new facing over a few ticks (the game's turn is in one). A kick on
+--     the run is the same kick laid over the run: the kicking leg leaves the cycle at the
+--     press; for a hold the standing foot comes down for the strike, where the game
+--     stops him; a pass is struck in stride and the leg goes back to the cycle.
 -- The feet are placed and the legs bent to reach them (doll/rig.lua reach), as for the
 -- keepie-uppies.
 --
 -- M.new(opts) makes a session; M.tick(S, pad) moves it on one tick (pad.kick = the button
--- is down, pad.side = the stick: 1 left of the kick, -1 right, 0); M.pose(S, part) is his
--- pose and M.ball(S, part) the ball a part (0 to 1) of the way through the latest tick.
+-- is down; pad.mx, pad.my = the stick, up the pitch and to its left, each -1 to 1);
+-- M.pose(S, part) is his pose and M.ball(S, part) the ball a part (0 to 1) of the way
+-- through the latest tick. The pitch's "up" is the way he faces at the start: -y here,
+-- with its left +x (M.stick turns a direction on the ground into the stick's).
+-- A pad with pad.side instead (1 = left of the kick, -1 = right, 0) only bends the ball:
+-- he stands where he is.
 local rig = require("doll.rig")
 local data = require("doll.rig_data")
+local anim = require("doll.anim")
+local poses = require("doll.poses")
 
 local M = {}
 
@@ -60,7 +89,9 @@ M.game = {
 		punt_loft = 0.28, punt_lift = 0.8,
 		shot_top = 2.7, shot_climb_ticks = 16, shot_jump = 0.5, shot_carry = 46.0, shot_carry_5 = 0.4,
 	},
-	aftertouch = { window_ticks = 8, curl_max = 64.5, curl_turn = 0.09 },
+	aftertouch = { window_ticks = 8, curl_max = 64.5, curl_turn = 0.09, diagonal_kick_curl = 0.7, diagonal_factor = 1.0 },
+	player = { top_speed = 14.605, pace_5 = 0.8695652173913043, decel = 63.5, stick_deadzone = 0.25 },
+	dribble = { gather_radius = 1.35, gather_height = 0.65, settle_ticks = 6, carry_distance = 0.3 },
 	ball = {
 		radius = 0.27, gravity = 25.0, air_drag = 0.005,
 		bounce_restitution = 0.65, bounce_friction = 1.0, bounce_grip_max = 0.4, bounce_stop_speed = 1.3,
@@ -72,8 +103,14 @@ M.game = {
 
 M.tune = {
 	shooting = 5,        -- his shooting, 5 to 10: how hard a power kick is and how far a shot carries
-	-- where the balls are served to, in front of him and to one side or the other
-	feet = { 0.27, 0.07 },
+	-- The ball is carried this far in front of his middle, and served to there. (The game's
+	-- dribble.carry_distance, scaled as the rest is, would be 0.11: inside his boots.)
+	carry = 0.27,
+	fetch = 4.0,         -- a ball he has kicked further than this from him is given up, and another served
+	-- running
+	stride = 1.5,        -- the ground he covers in one turn of the run cycle (both steps)
+	turn_ticks = 5,      -- he comes round to a new facing in this long
+	step_round_ticks = 7, -- and steps round a ball at his feet in this long
 	-- how he stands
 	ankle_z = 0.10,      -- the ankle's height when the boot is flat on the ground
 	stance = 0.095,      -- each foot this far to its side of the hips' middle
@@ -118,6 +155,51 @@ local function rnd(S)
 	return S.seed / 2147483648
 end
 
+-- ------------------------------------------------------------------- the 8 ways
+-- Way 1 is up the pitch, the way he faces at the start; then round to his left in
+-- eighths of a turn (the game's trig.lua). Its yaw is what axes() takes.
+local function way_yaw(d)
+	return (d - 1) * pi / 4
+end
+
+local TAN_22 = math.tan(pi / 8)
+
+-- trig.snap8: the stick (mx up the pitch, my to its left) as one of the 8 ways, 0 in the deadzone
+local function snap8(mx, my, deadzone)
+	if not (mx == mx and my == my) then
+		return 0
+	end
+	local ax, ay = abs(mx), abs(my)
+	if ax * ax + ay * ay <= deadzone * deadzone then
+		return 0
+	end
+	if ay <= ax * TAN_22 then
+		return mx > 0 and 1 or 5
+	elseif ax <= ay * TAN_22 then
+		return my > 0 and 3 or 7
+	elseif mx > 0 then
+		return my > 0 and 2 or 8
+	end
+	return my > 0 and 4 or 6
+end
+
+-- trig.turn_signed: eighths of a turn from way a to way b, + to the left, 4 for straight back
+local function turn_signed(a, b)
+	local d = (b - a + 4) % 8 - 4
+	return d == -4 and 4 or d
+end
+
+--- A direction on the ground (x, y, as the figure's own axes go) as the stick's mx, my
+function M.stick(x, y)
+	return -y, x
+end
+
+-- the run cycle's keys
+local RUN = {}
+for i, n in ipairs(poses.RUN) do
+	RUN[i] = poses.POSES[n]
+end
+
 -- ------------------------------------------------------------ the game's numbers, scaled
 local function scaled()
 	local g, k = M.game, R / M.game.ball.radius
@@ -141,6 +223,11 @@ local function scaled()
 		rest_speed = g.ball.rest_speed * k, spin_decay = g.ball.spin_decay, spin_decay_ground = g.ball.spin_decay_ground,
 		curl_strength = g.ball.curl_strength, curl_ground = g.ball.curl_ground_factor,
 		lift_decay = g.ball.lift_decay, max_spin = g.ball.max_spin,
+		run_speed = g.player.top_speed * g.player.pace_5 * k, run_decel = g.player.decel * k,
+		deadzone = g.player.stick_deadzone,
+		gather_radius = g.dribble.gather_radius * k, gather_height = g.dribble.gather_height * k,
+		settle_ticks = g.dribble.settle_ticks,
+		diagonal_curl = g.aftertouch.diagonal_kick_curl, diagonal_stick = g.aftertouch.diagonal_factor,
 	}
 end
 
@@ -149,7 +236,7 @@ end
 local function new_ball()
 	return { x = 0, y = 0, z = R, vx = 0, vy = 0, vz = 0, spin = 0, lift = 0,
 		fly_n = 0, fly_h = 0, fly_up = 0, fly_jump = 0, fly_hang = 0,
-		at_ticks = 0, at_curl = 0, at_before = 0, px = 0, py = 0, pz = R,
+		at_ticks = 0, at_curl = 0, at_before = 0, at_dir = 1, at_max = 0, px = 0, py = 0, pz = R,
 		q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 }, wx = 0, wy = 0, struck = nil } -- (struck: the tick he kicked it)
 end
 
@@ -310,15 +397,15 @@ local function ticks_to(c, dist, speed, most)
 end
 
 -- ------------------------------------------------------------------------ the serves
--- A ball served to stop at his feet: flown first on a scratch ball from nowhere in
--- particular, then started from where that says it must be to end up there.
+-- A ball served to stop in front of his feet as he stands now: flown first on a scratch
+-- ball from nowhere in particular, then started from where that says it must be to end
+-- up there.
 local function serve(S, kind)
 	local c, T = S.c, M.tune
 	local fx, fy, lx, ly = axes(S.yaw)
 	S.serves = S.serves + 1
-	local side = (S.serves % 2 == 1) and -1 or 1 -- (to his right foot, then his left, turn about)
-	local tx = S.x + fx * T.feet[1] + lx * side * T.feet[2]
-	local ty = S.y + fy * T.feet[1] + ly * side * T.feet[2]
+	local tx, ty = S.x + fx * T.carry, S.y + fy * T.carry
+	S.own, S.settle = kind == "feet", 0
 	local b = new_ball()
 	b.q = S.ball and S.ball.q or b.q
 	if kind == nil then
@@ -350,15 +437,50 @@ local function serve(S, kind)
 	b.x, b.y = b.x + tx, b.y + ty
 	b.px, b.py, b.pz = b.x, b.y, b.z
 	b.rest = kind == "feet" and S.tick - 100 or nil -- (a ball put at his feet has been his for a while)
+	S.boff_x, S.boff_y = 0, 0
 	S.ball, S.served = b, S.tick
 	S.served_kind = kind
 end
 
+-- ------------------------------------------------------------- the view's turning
+-- (Here because the game's side must say where the view had got to when he turns again.)
+local function turn_short(from, to)
+	return (to - from + pi) % (2 * pi) - pi
+end
+
+-- the facing he is drawn with at time t: round to the game's over a few ticks
+local function view_yaw(S, t)
+	return S.yaw_was + turn_short(S.yaw_was, S.yaw) * ease((t - S.turned) / M.tune.turn_ticks)
+end
+
+-- how far from the game's place he is drawn at time t (stepping round a ball)
+local function view_off(S, t)
+	local k = 1 - ease((t - S.turned) / M.tune.step_round_ticks)
+	return S.off_x * k, S.off_y * k
+end
+
+-- and the ball at his feet from its (swinging round to the front of him)
+local function ball_off(S, t)
+	if not S.own then
+		return 0, 0
+	end
+	local k = 1 - ease((t - S.turned) / M.tune.turn_ticks)
+	return S.boff_x * k, S.boff_y * k
+end
+
+-- where he is drawn, and facing which way, at this moment of the game's tick
+local function seen_from(S)
+	local ox, oy = view_off(S, S.tick)
+	return { x = S.x + ox, y = S.y + oy, yaw = view_yaw(S, S.tick) }
+end
+
 -- ------------------------------------------------------------------ the game's kick
 -- the ball in his own axes: ahead of him, to his left, and its middle's height
-local function ball_local(S, x, y)
-	local fx, fy, lx, ly = axes(S.yaw)
-	local rx, ry = x - S.x, y - S.y
+-- (F: another place and facing to measure from, the view's; or nil for his own)
+local function ball_local(S, x, y, F)
+	F = F or S
+	local fx, fy, lx, ly = axes(F.yaw)
+	local rx, ry = x - F.x, y - F.y
 	return rx * fx + ry * fy, rx * lx + ry * ly
 end
 
@@ -401,34 +523,58 @@ local function strike(S, kind)
 			vz = 2 * c.shot_jump * h / (up * c.dt)
 		end
 	end
-	local a, l = ball_local(S, b.x, b.y)
-	local va, vl = ball_local(S, S.x + b.vx, S.y + b.vy) -- (how it was moving, for the view)
+	-- for the view: where it was and how it was moving, from where he is drawn (part way through a turn, it may be)
+	local F = seen_from(S)
+	local ox, oy = ball_off(S, S.tick)
+	local a, l = ball_local(S, b.x + ox, b.y + oy, F)
+	local va, vl = ball_local(S, F.x + b.vx - S.vx, F.y + b.vy - S.vy, F)
+	S.act_own = S.own -- (was it his ball)
 	b.vx, b.vy, b.vz, b.spin, b.lift = fx * vh, fy * vh, vz, 0, lift
 	b.at_ticks, b.at_curl, b.at_before = c.window, 0, 0
-	b.struck = S.tick
+	-- (kick.aftertouch_limits: a kick struck on a diagonal can be given less curl)
+	b.at_dir, b.at_max = S.dir, c.curl_max * (S.dir % 2 == 0 and c.diagonal_curl or 1)
+	b.struck, b.rest = S.tick, nil
 	S.busy = BUSY[kind]
 	S.kicks = S.kicks + 1
+	-- it is no longer his, and he cannot gather it again at once
+	S.own, S.settle, S.cool = false, 0, c.cooldown_ticks
+	local run = S.speed / c.run_speed
+	if kind == "power" then -- (kick.strike: he stops dead and watches it)
+		S.speed, S.vx, S.vy, S.watch = 0, 0, 0, c.watch_ticks
+	end
 	local act = S.act
 	act.kind = kind
-	act.kick = { t = S.tick, a = a, l = l, z = b.z, va = va, vl = vl, style = style, volley = volley, speed = speed }
+	act.kick = { t = S.tick, a = a, l = l, z = b.z, va = va, vl = vl, style = style, volley = volley, speed = speed,
+		run = run, way = S.dir, own = S.act_own }
 	act.done = S.tick + BUSY[kind]
 	S.last = act.kick
 	local e = emit(S, "kick")
 	e.kind, e.style, e.volley, e.speed, e.x, e.y, e.z = kind, style, volley, speed, b.x, b.y, b.z
 end
 
--- kick.lua curl: one tick of the stick on the ball he has struck
-local function aftertouch(S, side)
+-- kick.lua curl: one tick of the stick on the ball he has struck. way is the stick's (0 =
+-- let go); side, if it is given, says outright which side of the kick the stick is on.
+local function aftertouch(S, way, side)
 	local c, b = S.c, S.ball
 	b.at_before = b.at_curl
 	if not (b.at_ticks > 0) then
 		return
 	end
+	if side == nil then
+		-- the stick against the kick: square to it or on a diagonal bends it, along it or back does not
+		local turn = way ~= 0 and turn_signed(b.at_dir, way) or 0
+		side = (turn == 2 and 1) or (turn == -2 and -1) or 0
+		if turn == 1 or turn == 3 then
+			side = c.diagonal_stick
+		elseif turn == -1 or turn == -3 then
+			side = -c.diagonal_stick
+		end
+	end
 	if side ~= 0 then
 		local sign = side > 0 and 1 or -1
-		local room = c.curl_max - sign * b.at_curl
+		local room = b.at_max - sign * b.at_curl
 		if room > 0 then
-			local add = min(c.curl_max / c.window, room) -- (a whole window of one side is the limit)
+			local add = min(abs(side) * b.at_max / c.window, room) -- (a whole window of one side is the limit)
 			b.at_curl = b.at_curl + sign * add
 			b.spin = b.spin + sign * add -- + = left of the kick
 			local k = sign * c.curl_turn * add / c.curl_max -- (and the line itself is turned, in step)
@@ -439,9 +585,14 @@ local function aftertouch(S, side)
 	b.at_ticks = b.at_ticks - 1
 end
 
--- which foot: the one the ball is in front of, his right when it is neither's
+-- which foot: running, the one that is behind him and coming through; standing, the one
+-- the ball is in front of, his right when it is neither's
 local function foot(S)
 	local b = S.ball
+	if S.speed > 0 then
+		local phase = (S.dist / M.tune.stride) % 1
+		return (phase >= 0.55 or phase < 0.05) and 1 or -1
+	end
 	local n = S.c.hold_ticks - 1
 	local a, l = ball_local(S, b.x + b.vx * n * S.c.dt, b.y + b.vy * n * S.c.dt)
 	if in_zone(S.c, a, l, R) and l > 0.015 then
@@ -457,26 +608,134 @@ function M.new(opts)
 	local S = {
 		c = c, seed = (opts.seed or 1) % 2147483648, tick = 0,
 		x = 0, y = 0, yaw = 0, punt = opts.punt and true or false,
+		-- his run: the way he faces (1 to 8) and is running (0 = not), his speed, the ground covered
+		dir = 1, move_dir = 0, speed = 0, vx = 0, vy = 0, dist = 0, watch = 0, ran = -100,
+		px = 0, py = 0, pdist = 0, pspeed = 0,
+		-- the ball at his feet: his or not, ticks left of its settling, ticks before he can gather one
+		own = false, settle = 0, cool = 0,
+		-- for the view's turning: when he last turned, what the view's facing was then, and how
+		-- far he and the ball were then drawn from where the game has them
+		turned = -100, yaw_was = 0, off_x = 0, off_y = 0, boff_x = 0, boff_y = 0,
 		down = false, hold = nil, spent = false, swing = nil, busy = 0, act = nil,
-		kicks = 0, misses = 0, serves = 0, last = nil, events = {},
+		kicks = 0, misses = 0, serves = 0, gathers = 0, last = nil, events = {},
 	}
 	serve(S, opts.serve or "feet")
 	return S
 end
 
---- One tick of the game: pad.kick (the button is down) and pad.side (the stick across the
--- kick: 1 to its left, -1 to its right, 0). S.events lists what happened in it.
+-- ------------------------------------------------------------------ the game's run
+-- player.move: one tick toward way (1 to 8), or slowing to a stop (0)
+local function move(S, way)
+	local c, T, b = S.c, M.tune, S.ball
+	if S.watch > 0 then -- (standing on the spot, watching his shot: no step and no turn)
+		S.watch = S.watch - 1
+		way, S.speed = 0, 0
+	end
+	if way ~= 0 then
+		if way ~= S.dir then
+			-- an instant turn. For the view: where its own turning had got to
+			local vy = view_yaw(S, S.tick)
+			local ox, oy = view_off(S, S.tick)
+			local bx, by = ball_off(S, S.tick)
+			S.dir, S.yaw = way, way_yaw(way)
+			local fx, fy = axes(S.yaw)
+			if S.own and S.settle == 0 then
+				if S.speed == 0 then
+					-- dribble.pivot: from standing the ball stays where it lies and he steps round behind it
+					local nx, ny = b.x - fx * T.carry, b.y - fy * T.carry
+					ox, oy = ox + S.x - nx, oy + S.y - ny
+					S.px, S.py = S.px + nx - S.x, S.py + ny - S.y
+					S.x, S.y = nx, ny
+				else
+					-- running, it is at the front of him at once (dribble.sticky): drawn swinging round
+					local nx, ny = S.x + fx * T.carry, S.y + fy * T.carry
+					bx, by = bx + b.x - nx, by + b.y - ny
+					b.px, b.py = b.px + nx - b.x, b.py + ny - b.y
+					b.x, b.y = nx, ny
+				end
+			end
+			S.turned, S.yaw_was, S.off_x, S.off_y, S.boff_x, S.boff_y = S.tick, vy, ox, oy, bx, by
+		end
+		if S.move_dir == 0 then
+			S.ran = S.tick -- (off he goes)
+		end
+		S.move_dir, S.speed = way, c.run_speed -- one pace only, and at once
+	else
+		S.move_dir = 0
+		S.speed = max(0, S.speed - c.run_decel * c.dt)
+	end
+	local fx, fy = axes(S.yaw)
+	S.vx, S.vy = fx * S.speed, fy * S.speed
+	S.x, S.y = S.x + S.vx * c.dt, S.y + S.vy * c.dt
+	S.dist = S.dist + S.speed * c.dt
+end
+
+-- dribble.lua, sticky: a free ball near enough and low enough is his; his ball settles to
+-- the spot in front of his feet and is then kept there
+local function dribble(S)
+	local c, T, b = S.c, M.tune, S.ball
+	if S.cool > 0 then
+		S.cool = S.cool - 1
+	end
+	-- (Not while his foot is busy: a swing that is open, as in the game, and here a button
+	-- that is down for a kick too, so that a ball dropping to him can be met on the volley.)
+	if not S.own and S.cool == 0 and not S.swing and not (S.hold and not S.spent) and b.z - R <= c.gather_height then
+		local dx, dy = b.x - S.x, b.y - S.y
+		if dx * dx + dy * dy <= c.gather_radius * c.gather_radius then
+			S.own, S.settle = true, c.settle_ticks
+			S.boff_x, S.boff_y = 0, 0
+			b.fly_n, b.lift, b.spin, b.at_ticks = 0, 0, 0, 0
+			b.struck, b.rest = nil, S.tick
+			S.gathers = S.gathers + 1
+			local e = emit(S, "gather")
+			e.x, e.y, e.z = b.x, b.y, b.z
+		end
+	end
+	if not S.own then
+		return false
+	end
+	local fx, fy = axes(S.yaw)
+	local tx, ty = S.x + fx * T.carry, S.y + fy * T.carry
+	if S.settle > 0 then
+		-- each tick 1/n of what is left of the way, n the ticks left: there on the last, however he moves
+		local n = S.settle
+		b.vx, b.vy, b.vz = (tx - b.x) / (n * c.dt), (ty - b.y) / (n * c.dt), 0
+		b.x, b.y, b.z = b.x + (tx - b.x) / n, b.y + (ty - b.y) / n, b.z + (R - b.z) / n
+		S.settle = n - 1
+	else
+		b.x, b.y, b.z = tx, ty, R
+		b.vx, b.vy, b.vz = S.vx, S.vy, 0
+	end
+	return true
+end
+
+--- One tick of the game. pad.kick: the button is down. pad.mx, pad.my: the stick, up the
+-- pitch and to its left. (Or pad.side and no stick: see the top.) S.events lists what
+-- happened in it.
 function M.tick(S, pad)
 	local c, b = S.c, S.ball
 	S.events = {}
 	b.px, b.py, b.pz = b.x, b.y, b.z
+	S.px, S.py, S.pdist, S.pspeed = S.x, S.y, S.dist, S.speed
 	if S.act and S.act.done and S.tick >= S.act.done then
 		S.act = nil
 	end
-	aftertouch(S, pad.side or 0)
-	-- the button
+	local way = pad.side == nil and snap8(pad.mx or 0, pad.my or 0, c.deadzone) or 0
+	aftertouch(S, way, pad.side)
+	-- The button locks the run (player.step): from the tick after the press until that
+	-- press's kick has gone, or the button is let go, he carries on as he was.
 	local down = pad.kick and true or false
-	if down and not S.down and S.busy == 0 and not S.act then
+	local pressed, let_go = down and not S.down, S.down and not down
+	local run = way
+	if down and not pressed and ((S.hold and not S.spent) or S.swing) then
+		run = S.move_dir
+	elseif let_go and S.hold and not S.spent then
+		run = S.move_dir -- (the tick of the release: the pass leaves the way he was going)
+	end
+	move(S, run)
+	local carried = dribble(S) -- (his ball is in front of him, where he now is, before the kick looks for it)
+	-- the button
+	if pressed and S.busy == 0 and not S.act then
 		S.hold, S.spent = 0, false
 		S.act = { press = S.tick, s = foot(S) }
 	end
@@ -497,11 +756,11 @@ function M.tick(S, pad)
 		end
 	end
 	S.down = down
-	-- the swing: it strikes the moment the ball is in his kick zone
+	-- the swing: it strikes the moment the ball is in his kick zone (his own ball: anywhere in front of him)
 	local w = S.swing
 	if w then
 		local a, l = ball_local(S, b.x, b.y)
-		if in_zone(c, a, l, b.z) then
+		if in_zone(c, a, l, b.z) or (S.own and a >= 0) then
 			strike(S, w.kind)
 			S.swing = nil
 		else
@@ -510,9 +769,11 @@ function M.tick(S, pad)
 				S.swing = nil
 				S.misses = S.misses + 1
 				S.busy = MISS_SWING + BUSY[w.kind]
-				local va, vl = ball_local(S, S.x + b.vx, S.y + b.vy)
+				local F = seen_from(S)
+				a, l = ball_local(S, b.x, b.y, F)
+				local va, vl = ball_local(S, F.x + b.vx - S.vx, F.y + b.vy - S.vy, F)
 				S.act.miss, S.act.done = S.tick, S.tick + S.busy
-				S.act.missed = { a = a, l = l, z = b.z, va = va, vl = vl } -- (where the ball was, for the view)
+				S.act.missed = { a = a, l = l, z = b.z, va = va, vl = vl, run = S.speed / c.run_speed } -- (where the ball was, for the view)
 				S.last = { t = S.tick, style = "miss" }
 				emit(S, "miss").kind = w.kind
 			end
@@ -521,21 +782,25 @@ function M.tick(S, pad)
 	if S.busy > 0 then
 		S.busy = S.busy - 1
 	end
-	ball_step(c, b)
+	if not (carried and S.own) then
+		ball_step(c, b) -- (a free ball, or the one he has just kicked)
+	end
 	ball_turn(c, b)
 	S.tick = S.tick + 1
 	if not b.rest and at_rest(b) then
-		b.rest = S.tick -- (the tick it stopped: from then he has it)
+		b.rest = S.tick -- (the tick it stopped)
 	end
-	-- the next ball: when the one he kicked has stopped or gone, or one he never got to lies out of reach
-	if b.struck then
-		local since = S.tick - b.struck
-		if (at_rest(b) and since >= 70) or since >= 150 then
-			serve(S)
-		end
-	elseif at_rest(b) and not S.act and S.served_kind ~= "none" then
-		local a, l = ball_local(S, b.x, b.y)
-		if not in_zone(c, a, l, b.z) then
+	-- The next ball. One he has kicked well away is given up once it has stopped or been
+	-- gone a while; one lying near is left for him to fetch, for a time.
+	if not S.own and not S.act and S.served_kind ~= "none" then
+		local far = sqrt((b.x - S.x) ^ 2 + (b.y - S.y) ^ 2) > M.tune.fetch
+		local lain = at_rest(b) and S.tick - b.rest or 0
+		if b.struck then
+			local since = S.tick - b.struck
+			if (far and ((lain > 0 and since >= 70) or since >= 150)) or lain >= 480 then
+				serve(S)
+			end
+		elseif lain >= 180 or (far and lain > 0) then
 			serve(S)
 		end
 	end
@@ -648,7 +913,7 @@ local function setup(S, s, w, a, l, z, va, vl, C, X)
 	d = d * sqrt(d) * there -- (quickest into the ball)
 	-- a ball a long way off is not set up for: he stands as for one at his feet
 	local near = 1 - ease((out_by(c, a, l) - 1.05) / 1.2)
-	local ta, tl = T.feet[1] + (a - T.feet[1]) * near, s * T.feet[2] + (l - s * T.feet[2]) * near
+	local ta, tl = T.carry + (a - T.carry) * near, l * near
 	local m = meet(s, ta, tl, R + (z - R) * near, false)
 	return before(S, s, w, m, d, C, X), m, d
 end
@@ -714,8 +979,9 @@ local function look_of(style, s)
 	return out
 end
 
--- everything a kick moves, at time t (in ticks, not a whole number)
-local function moves(S, t, bx, by, bz, bvx, bvy)
+-- everything a kick moves, at time t (in ticks, not a whole number), as seen from F (where
+-- and which way he is drawn)
+local function moves(S, t, bx, by, bz, bvx, bvy, F)
 	local act, T, c = S.act, M.tune, S.c
 	if not act then
 		return standing(-1), -1
@@ -749,8 +1015,8 @@ local function moves(S, t, bx, by, bz, bvx, bvy)
 		return after(S, s, ta - MISS_SWING, m, K, c[style == "pass" and "cooldown_ticks" or "watch_ticks"]), s
 	end
 	-- still to come
-	local a, l = ball_local(S, bx, by)
-	local va, vl = ball_local(S, S.x + bvx, S.y + bvy)
+	local a, l = ball_local(S, bx, by, F)
+	local va, vl = ball_local(S, F.x + bvx - S.vx, F.y + bvy - S.vy, F)
 	return (setup(S, s, t - act.press, a, l, bz, va, vl, cock, look_of(held, s).X)), s
 end
 
@@ -758,7 +1024,63 @@ end
 function M.ball(S, part)
 	local b = S.ball
 	local u = clamp(part or 1, 0, 1)
-	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
+	local ox, oy = ball_off(S, S.tick - 1 + u)
+	return b.px + (b.x - b.px) * u + ox, b.py + (b.y - b.py) * u + oy, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
+end
+
+--- Where he is drawn a part of the way through the latest tick, and which way he faces
+-- (radians): x, y, yaw. The game's place and facing, eased through a turn.
+function M.place(S, part)
+	local u = clamp(part or 1, 0, 1)
+	local t = S.tick - 1 + u
+	local ox, oy = view_off(S, t)
+	return S.px + (S.x - S.px) * u + ox, S.py + (S.y - S.py) * u + oy, view_yaw(S, t)
+end
+
+-- How much of him is running at time t: 0 standing, 1 flat out. His speed, but eased in
+-- over his first strides, and eased out when a power kick has stopped him dead.
+local function running(S, t, u)
+	local g = (S.pspeed + (S.speed - S.pspeed) * u) / S.c.run_speed
+	if S.move_dir ~= 0 then
+		g = min(g, ease((t - S.ran) / 3))
+	end
+	local k = S.act and S.act.kick
+	if k and k.style ~= "pass" and k.run > 0 then
+		g = max(g, k.run * (1 - ease((t - k.t) / 5)))
+	end
+	return g
+end
+
+-- How much of him the kick has, against the run, at time t: his kicking leg, his standing
+-- leg, the rest of him (each 0 = all the run's, 1 = all the kick's).
+local function kick_share(S, t)
+	local act, c = S.act, S.c
+	if not act then
+		return 0, 0, 0
+	end
+	local W = c.hold_ticks - 1
+	local function pre(w, own) -- up to the strike, w ticks from the press
+		local leg = ease(w / 3)
+		-- (a hold with the ball at his feet: the standing foot comes down for the strike)
+		local plant = own and ease((w - 2) / (W - 2)) or 0
+		return leg, plant, max(0.4 * leg, plant)
+	end
+	local k = act.kick
+	local hit = k and k.t or (act.miss and act.miss + MISS_SWING)
+	if not hit or t < hit then
+		return pre(t - act.press, S.own)
+	end
+	local tc = t - hit
+	local leg, plant, body = pre(hit - act.press, k and k.own)
+	if k and k.style ~= "pass" then
+		-- (the game has stopped him: it is the standing kick from here)
+		local all = ease(tc / 3)
+		return leg + (1 - leg) * all, plant + (1 - plant) * all, body + (1 - body) * all
+	end
+	-- a pass in stride (or a swing at nothing): the leg through, then back to the run before he can kick again
+	local out = 1 - ease((tc - (BUSY[act.kind] - 8)) / 7)
+	local go = 1 - ease(tc / 4)
+	return max(leg, ease(tc / 2)) * out, plant * go, (body + (0.5 - body) * ease(tc / 3)) * out
 end
 
 --- His pose a part (0 to 1) of the way through the latest tick, for doll/rig.lua (root x,
@@ -769,8 +1091,10 @@ function M.pose(S, part)
 	local u = clamp(part or 1, 0, 1)
 	local t = S.tick - 1 + u
 	local bx, by, bz = M.ball(S, u)
-	local v, s = moves(S, t, bx, by, bz, b.vx, b.vy)
-	local fx, fy, lx, ly = axes(S.yaw)
+	local F = {}
+	F.x, F.y, F.yaw = M.place(S, u)
+	local v, s = moves(S, t, bx, by, bz, b.vx, b.vy, F)
+	local fx, fy, lx, ly = axes(F.yaw)
 
 	-- the stick's curl: he leans the way he is bending it, for as long as he watches it go
 	local lean = 0
@@ -795,15 +1119,15 @@ function M.pose(S, part)
 	local p = rig.pose({ arm_l = arm(1), arm_r = arm(-1) })
 	local r = p.root
 	local L = v.L + lean * 0.02 -- (and his hips go that way with him)
-	r.x, r.y = S.x + fx * v.A + lx * L, S.y + fy * v.A + ly * L
-	r.yaw = math.deg(S.yaw) + v.twist + lean * 7
+	r.x, r.y = F.x + fx * v.A + lx * L, F.y + fy * v.A + ly * L
+	r.yaw = math.deg(F.yaw) + v.twist + lean * 7
 	r.pitch, r.roll = v.pitch, v.roll + lean * T.lean
 	r.lift = -v.crouch + v.hop + 0.002 * sin(t * 0.07)
 
 	-- The head. He watches a ball on its way to him (from straight ahead when it has just
 	-- been served) and one he has kicked. A ball that has stopped at his feet is his: he
 	-- looks up, level, and only down at it again as he goes to kick it.
-	local a, l = ball_local(S, bx, by)
+	local a, l = ball_local(S, bx, by, F)
 	local dz = bz - (data.NECK[3] - v.crouch)
 	local function watching(at, struck)
 		local up = (b.rest and not struck) and ease((at - b.rest - 6) / 18) or 0
@@ -835,7 +1159,7 @@ function M.pose(S, part)
 	local B = rig.bones(p)
 	for _, side in ipairs({ 1, -1 }) do
 		local f = feet[side]
-		f.x, f.y = S.x + fx * f[1] + lx * f[2], S.y + fy * f[1] + ly * f[2]
+		f.x, f.y = F.x + fx * f[1] + lx * f[2], F.y + fy * f[1] + ly * f[2]
 		if side ~= s or not S.act then
 			local hip = B[side == 1 and 9 or 10]
 			local flat = (f.x - hip.x) ^ 2 + (f.y - hip.y) ^ 2
@@ -851,6 +1175,37 @@ function M.pose(S, part)
 		local f = feet[side]
 		if not rig.reach(p, side == 1 and "leg_l" or "leg_r", f.x, f.y, f[3], f[4], f[5]) then
 			short = short + 1
+		end
+	end
+
+	-- Running: the run cycle, as far through its stride as the ground he has covered, with
+	-- as much of the kick laid over each part of him as kick_share says.
+	local g = running(S, t, u)
+	if g > 0.002 then
+		local run = anim.cycle(RUN, ((S.pdist + (S.dist - S.pdist) * u) / T.stride) % 1)
+		local q = run.root
+		q.x, q.y, q.yaw = F.x, F.y, math.deg(F.yaw) + q.yaw
+		q.lift = 2 * q.lift - rig.lowest(rig.transforms(run, false)) -- (its lowest point on the grass)
+		run.head.turn, run.head.nod, run.head.tilt = p.head.turn, p.head.nod + (v.pitch - q.pitch) * 0.6, p.head.tilt
+		local leg, stand, body = kick_share(S, t)
+		local kicking = s == 1 and "leg_l" or "leg_r"
+		for part, tp in pairs(p) do
+			local w = g * (1 - ((part == kicking and leg) or ((part == "leg_l" or part == "leg_r") and stand) or body))
+			local tr = run[part]
+			for k, x in pairs(tp) do
+				local y = tr[k] or 0
+				if part == "root" and k == "yaw" then
+					tp[k] = x + ((y - x + 180) % 360 - 180) * w
+				else
+					tp[k] = x + (y - x) * w
+				end
+			end
+		end
+		-- (between the two, a foot can come out under the grass: he is lifted clear of it,
+		-- to where his studs are when he stands)
+		local low = rig.lowest(rig.transforms(p, false)) + 0.005
+		if low < 0 then
+			r.lift = r.lift - low
 		end
 	end
 	return p, short
@@ -875,9 +1230,38 @@ end
 
 --- A pad that plays by itself, for pictures and tests: demo(name, curl) gives a function
 -- of the session that says what the pad is doing this tick.
---   pass, shot (a full hold), volley (a hold timed to meet a dropping ball), miss
+--   pass, shot (a full hold), volley (a hold timed to meet a dropping ball), miss:
+--     standing, with curl the side of the kick the stick is then held to
+--   run: up the pitch, a turn to the left, a pass in stride, on, and a shot on the run
+--     bent with the stick
+--   turns: round all 8 ways with the ball, standing between some
 function M.demo(name, curl)
 	local at = 24 -- the tick the button goes down
+	if name == "run" or name == "turns" then
+		local D = sqrt(0.5)
+		local X = { 1, D, 0, -D, -1, -D, 0, D } -- the 8 ways as the stick
+		local Y = { 0, D, 1, D, 0, -D, -1, -D }
+		-- { from this tick, the stick's way (0 = let go), the button }
+		local plan = name == "run" and {
+			-- up the pitch, left, a pass in stride and after it; then up and left with it, a shot, bent
+			{ 0, 0 }, { 20, 1 }, { 70, 3 }, { 110, 3, true }, { 113, 3 }, { 240, 2 }, { 275, 2, true }, { 290, 4 },
+			{ 310, 0 }, { 420, 6 }, { 450, 0 },
+		} or {
+			{ 0, 0 }, { 15, 3 }, { 16, 0 }, { 40, 5 }, { 41, 0 }, { 65, 7 }, { 66, 0 }, { 90, 1 }, { 120, 2 }, { 150, 3 },
+			{ 180, 4 }, { 210, 5 }, { 240, 6 }, { 270, 7 }, { 300, 8 }, { 330, 1 }, { 360, 0 },
+		}
+		local last = plan[#plan][1]
+		return function(S)
+			local step = plan[1]
+			for i = 1, #plan do
+				if S.tick % (last + 60) >= plan[i][1] then
+					step = plan[i]
+				end
+			end
+			local d = step[2]
+			return { kick = step[3] or false, mx = d ~= 0 and X[d] or 0, my = d ~= 0 and Y[d] or 0 }
+		end
+	end
 	return function(S)
 		local pad = { kick = false, side = 0 }
 		if name == "pass" then

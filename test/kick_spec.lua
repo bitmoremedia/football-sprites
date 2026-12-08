@@ -121,7 +121,11 @@ do -- a hold: the power kick on the tick it has been down hold_ticks
 	local _, ev2 = play({ punt = true }, pad_of(PRESS, 40), 34)
 	check(ev2[1].style == "punt", "in his own half a hold is the punt")
 	local _, ev3 = play(nil, pad_of(PRESS, 400), 400)
-	check(#ev3 == 1, "a button kept down kicks once")
+	local n = 0
+	for _, e in ipairs(ev3) do
+		n = n + (e.name == "kick" and 1 or 0)
+	end
+	check(n == 1, "a button kept down kicks once")
 end
 do -- he cannot kick again at once
 	local n = 0
@@ -363,6 +367,255 @@ for seed = 1, 6 do
 	check(jump_foot < 0.22, "a foot that jumps")
 	check(jump_root < 0.04, "hips that jump")
 	check(short < frames * 0.03, "legs stretched past their reach too often")
+end
+
+-- ------------------------------------------------------------------ running about
+local D = math.sqrt(0.5)
+local WX = { 1, D, 0, -D, -1, -D, 0, D } -- the 8 ways as the stick: up the pitch, and to its left
+local WY = { 0, D, 1, D, 0, -D, -1, -D }
+-- a pad from a plan: { from this tick, the stick's way (0 = let go), the button }
+local function plan_pad(plan)
+	return function(S)
+		local step = plan[1]
+		for i = 1, #plan do
+			if S.tick >= plan[i][1] then
+				step = plan[i]
+			end
+		end
+		local d = step[2]
+		return { kick = step[3] or false, mx = d ~= 0 and WX[d] or 0, my = d ~= 0 and WY[d] or 0 }
+	end
+end
+local function kicks_of(ev)
+	local out = {}
+	for _, e in ipairs(ev) do
+		if e.name == "kick" then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+local T = kick.tune
+
+do -- one pace, at once, in 8 ways
+	local c = kick.new().c
+	check(near(c.run_speed, G.player.top_speed * G.player.pace_5 * K), "his pace is the game's, scaled")
+	check(near(c.gather_radius, G.dribble.gather_radius * K), "and how near a ball must be to be his")
+	for way = 1, 8 do
+		local S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, way } }), 6)
+		local a = (way - 1) * math.pi / 4
+		local fx, fy = math.sin(a), -math.cos(a) -- up the pitch is -y, its left +x
+		check(S.dir == way and near(S.speed, c.run_speed), "way " .. way .. ": on the tick the stick is pushed he faces it and is at his pace")
+		check(near(S.x, fx * c.run_speed / 60, 1e-9) and near(S.y, fy * c.run_speed / 60, 1e-9), "way " .. way .. ": and has gone a tick of it")
+	end
+	local S = play({ serve = "none" }, plan_pad({ { 0, 3 }, { 30, 0 } }), 30 + 13)
+	check(S.speed == 0 and S.dir == 3, "the stick let go, he has stopped in a fifth of a second, facing as he was")
+	local S2 = play({ serve = "none" }, plan_pad({ { 0, 3 }, { 30, 0 } }), 30 + 6)
+	check(S2.speed > 0 and S2.speed < c.run_speed, "and is slowing until then")
+end
+
+do -- the ball at his feet
+	local S = play(nil, plan_pad({ { 0, 0 }, { 5, 1 } }), 40)
+	local b = S.ball
+	check(S.own and near(b.x, S.x, 1e-9) and near(b.y, S.y - T.carry, 1e-9) and b.z == R, "his ball goes with him, in front of his feet")
+	check(near(b.vy, -S.c.run_speed, 1e-9), "at his pace")
+	-- a turn on the run: the ball is in front of him the new way on that tick
+	local S2 = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 30, 3 } }), 31)
+	check(S2.dir == 3 and near(S2.ball.x, S2.x + T.carry, 1e-9) and near(S2.ball.y, S2.y, 1e-9), "turning on the run, the ball is in front of him the new way at once")
+	-- from standing: the ball stays and he steps round it
+	local S0 = kick.new()
+	local bx, by = S0.ball.x, S0.ball.y
+	local S3 = play(nil, plan_pad({ { 0, 0 }, { 5, 5 } }), 5)
+	check(near(S3.ball.x, bx, 1e-9) and near(S3.ball.y, by, 1e-9), "turning from standing, the ball stays where it lies")
+	local S4 = play(nil, plan_pad({ { 0, 0 }, { 5, 5 }, { 6, 0 } }), 6)
+	check(S4.dir == 5 and S4.y < by and near(S4.ball.y - S4.y, T.carry, 1e-9), "and he has stepped round behind it")
+	-- a ball rolled to him is gathered and settled
+	local S5 = kick.new({ serve = "roll", seed = 3 })
+	local at
+	for _ = 1, 400 do
+		kick.tick(S5, { kick = false, mx = 0, my = 0 })
+		for _, e in ipairs(S5.events) do
+			if e.name == "gather" then
+				at = S5.tick
+				local far = math.sqrt((e.x - S5.x) ^ 2 + (e.y - S5.y) ^ 2)
+				check(far <= S5.c.gather_radius + 1e-9 and far > S5.c.gather_radius - 0.2, "a ball rolled to him is his as it comes within reach")
+			end
+		end
+		if at and S5.tick == at + G.dribble.settle_ticks - 1 then
+			check(near(S5.ball.x, S5.x, 1e-9) and near(S5.ball.y, S5.y - T.carry, 1e-9), "and is in front of his feet settle_ticks on")
+		end
+	end
+	check(at ~= nil, "a ball rolled to him is gathered")
+end
+
+do -- the button locks the run, and the kick goes the way he was facing
+	-- running up the pitch; the button down; the stick then pulled left through the hold
+	local plan = { { 0, 0 }, { 5, 1 }, { 30, 1, true }, { 32, 3, true }, { 60, 3 } }
+	local S, ev = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks - 1)
+	check(S.dir == 1 and near(S.speed, S.c.run_speed), "through the hold he runs on as he was, whatever the stick says")
+	S, ev = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks)
+	local k = kicks_of(ev)
+	check(#k == 1 and k[1].style == "shot" and near(S.ball.vx, 0, 0.9) and S.ball.vy < -5, "and the shot leaves the way he was going")
+	check(S.speed == 0 and S.dir == 1, "the power kick stops him dead")
+	S = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks + 1)
+	check(S.ball.at_curl > 0, "and the stick, still held left, bends it left from the next tick")
+	S = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks + G.kick.watch_ticks - 1)
+	check(S.speed == 0 and S.dir == 1, "he stands and watches it for watch_ticks")
+	S = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks + G.kick.watch_ticks + 1)
+	check(S.dir == 3 and near(S.speed, S.c.run_speed), "and then the stick is his legs' again")
+	-- a pass in stride
+	local pass = { { 0, 0 }, { 5, 3 }, { 30, 3, true }, { 33, 3 } }
+	S, ev = play(nil, plan_pad(pass), 34)
+	k = kicks_of(ev)
+	check(#k == 1 and k[1].style == "pass" and S.ball.vx > 5 and near(S.ball.vy, 0, 1e-9), "a pass on the run leaves the way he runs")
+	check(near(S.speed, S.c.run_speed) and not S.own, "and he runs on without it")
+	-- every way he can face
+	for way = 1, 8 do
+		local Sw, e = play(nil, plan_pad({ { 0, 0 }, { 5, way }, { 20, way, true }, { 22, way } }), 23)
+		local kk = kicks_of(e)[1]
+		local a = (way - 1) * math.pi / 4
+		local b = Sw.ball
+		local sp = math.sqrt(b.vx ^ 2 + b.vy ^ 2)
+		check(kk and near(b.vx / sp, math.sin(a), 1e-6) and near(b.vy / sp, -math.cos(a), 1e-6), "way " .. way .. ": the kick goes that way")
+	end
+end
+
+do -- aftertouch is the stick against the kick's own way
+	-- a shot up the pitch from standing, then the stick held one way for the whole window
+	local function bent(kick_way, stick_way)
+		local plan = { { 0, 0 }, { 3, kick_way }, { 4, 0 }, { 30, 0, true }, { 30 + G.kick.hold_ticks, stick_way } }
+		local S = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks + G.aftertouch.window_ticks + 2)
+		return S.ball.at_curl / S.c.curl_max, S
+	end
+	check(near(bent(1, 3), 1, 1e-9), "the stick square to the left of it: all the curl, to the left")
+	check(near(bent(1, 7), -1, 1e-9), "square to the right: all of it, to the right")
+	check(near(bent(1, 2), 1, 1e-9) and near(bent(1, 6), -1, 1e-9), "a diagonal bends it as much, to its own side")
+	check(bent(1, 1) == 0 and bent(1, 5) == 0 and bent(1, 0) == 0, "along the kick, straight back, or let go: none")
+	check(near(bent(3, 5), 1, 1e-9) and near(bent(3, 1), -1, 1e-9), "it is the kick's left and right, not the pitch's")
+	check(near(bent(2, 4), G.aftertouch.diagonal_kick_curl, 1e-9), "a kick struck on a diagonal can be given less")
+	local _, S = bent(1, 3)
+	check(S.ball.vx > 0.2, "and a ball bent to the left of a kick up the pitch is going left")
+end
+
+do -- the view: he is drawn where the game has him, turning to a new facing over a few ticks
+	local S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 }, { 40, 3 } }), 40)
+	local x, y, yaw = kick.place(S, 1)
+	check(near(x, S.x, 1e-9) and near(y, S.y, 1e-9) and near(yaw, 0, 1e-9), "running straight he is drawn where he is")
+	kick.tick(S, { kick = false, mx = 0, my = 1 })
+	local _, _, y1 = kick.place(S, 1)
+	check(S.dir == 3 and y1 > 0.01 and y1 < math.pi / 2 - 0.01, "the tick after a turn he is drawn part way round")
+	for _ = 1, T.turn_ticks do
+		kick.tick(S, { kick = false, mx = 0, my = 1 })
+	end
+	local _, _, y2 = kick.place(S, 1)
+	check(near(y2, math.pi / 2, 1e-9), "and facing it turn_ticks on")
+	-- a shot struck on the run: the boot is on the ball at the strike, as it is standing
+	local plan = { { 0, 0 }, { 5, 1 }, { 30, 1, true } }
+	local Sk = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks)
+	local k = Sk.act.kick
+	local B = rig.bones((kick.pose(Sk, 0)))
+	local a = B[k and Sk.act.s == 1 and 13 or 14]
+	local px, py = kick.place(Sk, 0)
+	local ahead = -(a.y - py) -- (he faces up the pitch: -y)
+	check(k.run == 1 and near(ahead, k.a - R - T.laces_back, 0.004) and near(a.x - px, k.l, 0.004), "a shot on the run: the boot's laces are on the ball's back at the strike")
+end
+
+do -- minutes of running about with the ball: sense, and nothing that jumps
+	local function roam(seed)
+		local s = seed
+		local function rnd()
+			s = (s * 1103515245 + 12345) % 2147483648
+			return s / 2147483648
+		end
+		local way, way_until, down_until, next_kick = 0, 0, 0, 60
+		return function(S)
+			if S.tick >= way_until then
+				way = rnd() < 0.2 and 0 or (1 + math.floor(rnd() * 8))
+				way_until = S.tick + 4 + math.floor(rnd() * 70)
+			end
+			if S.tick >= next_kick then
+				down_until = S.tick + 1 + math.floor(rnd() * 16)
+				next_kick = down_until + 20 + math.floor(rnd() * 200)
+			end
+			return { kick = S.tick < down_until, mx = way ~= 0 and WX[way] or 0, my = way ~= 0 and WY[way] or 0 }
+		end
+	end
+	for seed = 1, 4 do
+		local S = kick.new({ seed = seed })
+		local pad = roam(seed * 31)
+		local bad, low, frames, jump_root, jump_foot, jump_yaw, last, lx, ly, lyaw = 0, 0, 0, 0, 0, 0, nil, 0, 0, 0
+		local jump_free = 0
+		local owned, running_kicks, gathers = 0, 0, 0
+		for _ = 1, 60 * 180 do
+			kick.tick(S, pad(S))
+			owned = owned + (S.own and 1 or 0)
+			for _, e in ipairs(S.events) do
+				if e.name == "kick" and S.act.kick.run > 0 then
+					running_kicks = running_kicks + 1
+				end
+			end
+			for _, u in ipairs({ 0.5, 1 }) do
+				local p = kick.pose(S, u)
+				local x, y, yaw = kick.place(S, u)
+				frames = frames + 1
+				for _, part in pairs(p) do
+					for _, v in pairs(part) do
+						if v ~= v or math.abs(v) > 1e4 then
+							bad = bad + 1
+						end
+					end
+				end
+				local Tr = rig.transforms(p, false)
+				if S.speed > 0 and S.pspeed > 0 and rig.lowest(Tr) < -0.006 then -- (running: his studs are 5 mm into the grass, as when he stands)
+					low = low + 1
+				end
+				local B = rig.bones(p)
+				if last then
+					-- (his own movement taken out: what is left is his body's)
+					local dx, dy = x - lx, y - ly
+					for _, i in ipairs({ 13, 14 }) do
+						local d = math.sqrt((B[i].x - last[i].x - dx) ^ 2 + (B[i].y - last[i].y - dy) ^ 2 + (B[i].z - last[i].z) ^ 2)
+						-- (a swing at a ball that is not his, as he runs past it, is a lunge: counted apart)
+						local act = S.act
+						if act and ((act.kick and not act.kick.own) or (not act.kick and not S.own)) then
+							jump_free = math.max(jump_free, d)
+						else
+							jump_foot = math.max(jump_foot, d)
+						end
+					end
+					local jr = math.sqrt((B[1].x - last[1].x - dx) ^ 2 + (B[1].y - last[1].y - dy) ^ 2 + (B[1].z - last[1].z) ^ 2)
+					jump_root = math.max(jump_root, jr)
+					jump_yaw = math.max(jump_yaw, math.abs((yaw - lyaw + math.pi) % (2 * math.pi) - math.pi))
+					-- he is never drawn further from the game's place than a step round the ball
+					local off = math.sqrt((x - (S.px + (S.x - S.px) * u)) ^ 2 + (y - (S.py + (S.y - S.py) * u)) ^ 2)
+					check(off < 4 * T.carry or off ~= off, "drawn a long way from where the game has him")
+				end
+				last, lx, ly, lyaw = B, x, y, yaw
+			end
+		end
+		print(("roam %d: %d kicks (%d on the run), %d balls gathered, the ball his %d%% of the time; in half a tick, his own run taken out, a foot moves at most %.0f mm (%.0f mm lunging at a loose ball), his hips %.0f mm, and he turns %.0f degrees"):format(
+			seed, S.kicks, running_kicks, S.gathers, owned * 100 / (60 * 180), jump_foot * 1000, jump_free * 1000, jump_root * 1000, math.deg(jump_yaw)))
+		check(bad == 0, "roaming: a pose with a number that is not one")
+		check(low == 0, "roaming: some of him under the ground (" .. low .. " frames)")
+		check(S.kicks > 12 and running_kicks > 5 and S.gathers > 5, "roaming: too little happened")
+		check(jump_foot < 0.22 and jump_free < 0.45 and jump_root < 0.06, "roaming: a foot or hips that jump")
+		check(jump_yaw < math.rad(60), "roaming: a facing that jumps")
+	end
+	-- and drawn the same from a copy of an earlier moment
+	local S = kick.new({ seed = 9 })
+	local pad = roam(123)
+	local kept = {}
+	for i = 1, 600 do
+		kick.tick(S, pad(S))
+		if i % 97 == 0 then
+			kept[#kept + 1] = { S = copy(S), pose = flat((kick.pose(S, 0.4))) }
+		end
+	end
+	local same = true
+	for _, k in ipairs(kept) do
+		same = same and flat((kick.pose(k.S, 0.4))) == k.pose
+	end
+	check(same, "a running moment wound back to is drawn the same")
 end
 
 print(("%d checks, %d failed"):format(checks, fails))

@@ -5,26 +5,33 @@
 -- ZOOM - and +, CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
--- While he is KICKING the bottom corners are the game's pad instead: < and > (the stick,
--- for aftertouch) on the left, KICK on the right, with what the last kick was above them;
--- and MENU has HOLD, which says what a held kick is (the shot, or the punt). The pad's
--- buttons can be held together, one finger each.
+-- While he is KICKING the bottom of the screen is football-game's own touch pad instead
+-- (pad/touch.lua and its pictures, brought over from the game): a floating stick, which
+-- starts wherever a thumb comes down in the bottom left part of the screen, and FIRE on
+-- the right, one finger each. What the last kick was is at the top, and MENU has HOLD,
+-- which says what a held kick is (the shot, or the punt).
 --
 -- Everything is laid out in window pixels inside the safe area: the part of the window
 -- clear of a phone's notch, rounded corners and home bar. In a browser that comes from the
 -- page's CSS safe-area insets; elsewhere from the engine.
 --
 -- This object takes input before main/main.script does and keeps a touch that starts on a
--- button; any other touch goes on to the viewer (drag to turn, pinch to zoom). A button
--- posts "cmd" { id = ... } to the viewer, and a pad button "pad" { id = ..., down = ... }
--- when it goes down and when it comes up; the viewer posts "state" here when what the
--- buttons show has changed, and "hide" for pictures with no buttons.
+-- button or on the pad; any other touch goes on to the viewer (drag to turn, pinch to
+-- zoom). A button posts "cmd" { id = ... } to the viewer; the pad posts "pad" { kick =
+-- down or up } and "pad" { x, y = the stick, the screen's right and up } when either
+-- changes; the viewer posts "state" here when what the buttons show has changed, and
+-- "hide" for pictures with no buttons.
 --
 -- Fingers: the first one down is also the mouse to the engine ("touch"), and every finger
 -- is in "multi" with its own id. Each is followed by itself, as a pointer; a button is
 -- down while any pointer is on it, so the first finger counting twice does no harm.
 
+local pad_config = require("pad.config")
+local touch = require("pad.touch")
+local touch_view = require("pad.touch_view")
+
 local MAIN = "/main#main"
+local MULTI_FRAMES = 20 -- fingers heard of this lately: the mouse is then the first of them again, and is left out
 local OFF, ON, DOWN = vmath.vector4(0, 0, 0, 0.36), vmath.vector4(1, 1, 1, 0.92), vmath.vector4(0, 0, 0, 0.62)
 local INK, INK_ON = vmath.vector4(1, 1, 1, 1), vmath.vector4(0.12, 0.22, 0.1, 1)
 local POLL_FRAMES = 30
@@ -127,22 +134,24 @@ local function layout(self, force)
 	-- the bottom row: before, the name, after
 	place(B.prev, l + m, b + m, 64 * u, bh, 2.0 * u)
 	place(B.next, W - r - m - 64 * u, b + m, 64 * u, bh, 2.0 * u)
-	-- or, kicking: the stick and the button, a thumb's size, and the name over them
-	local ph, sw, kw = 66 * u, 66 * u, 112 * u
-	place(B.left, l + m, b + m, sw, ph, 2.2 * u)
-	place(B.right, l + m + sw + gap, b + m, sw, ph, 2.2 * u)
-	place(B.shoot, W - r - m - kw, b + m, kw, ph, 1.5 * u)
-	local row = kicking and ph or bh -- (how tall the bottom row is)
+	-- or, kicking: the game's pad, laid out as the game lays it out
+	self.touch:layout(W, H, { inset_left = l, inset_right = r, inset_top = t, inset_bottom = b }, u)
+	self.touch_view:layout(self.touch)
+	local row = bh -- (how tall the bottom row is)
 	-- the name: between the bottom corners' buttons, or over them where a narrow window leaves no room
 	local x0, x1 = l + m + 64 * u + gap, W - r - m - 64 * u - gap
-	if kicking then
-		x0, x1 = l + m + 2 * sw + 2 * gap, W - r - m - kw - gap
-	end
 	local ny = b + m + (row - bh) / 2
 	if x1 - x0 < 170 * u then
 		x0, x1, ny = l + m, W - r - m, b + m + row + gap
 	end
+	if kicking then -- (the pad has the bottom: the name goes to the top, beside MENU)
+		x0, x1, ny = l + m, W - r - m - 84 * u - gap, H - t - m - 40 * u - (bh - 40 * u) / 2
+		row = 0
+	end
 	local nw = math.max(1, math.min(240 * u, x1 - x0))
+	if kicking then
+		x1 = x0 + nw
+	end
 	gui.set_position(self.name, vmath.vector3((x0 + x1) / 2, ny + bh / 2, 0))
 	gui.set_scale(self.name, vmath.vector3(1.5 * u, 1.5 * u, 1))
 	gui.set_position(self.name_box, vmath.vector3((x0 + x1 - nw) / 2, ny, 0))
@@ -158,7 +167,11 @@ local function layout(self, force)
 	end
 	ids[#ids + 1] = "zoom"
 	ids[#ids + 1] = "camera"
-	local per = math.max(1, math.floor((top - (b + m + row + gap) + gap) / (ih + gap)))
+	local floor_y = b + m + row + gap
+	if kicking then -- (clear of FIRE)
+		floor_y = self.touch.buttons.kick.y + self.touch.buttons.kick.r + gap
+	end
+	local per = math.max(1, math.floor((top - floor_y + gap) / (ih + gap)))
 	for i, id in ipairs(ids) do
 		local x = W - r - m - mw - math.floor((i - 1) / per) * (mw + gap)
 		local y = top - ((i - 1) % per + 1) * (ih + gap)
@@ -180,9 +193,12 @@ function init(self)
 	self.on, self.seen = {}, {} -- the button each pointer is on, and the frame it was last heard of
 	button(self, "prev", "<", { kicking = false })
 	button(self, "next", ">", { kicking = false })
-	button(self, "left", "<", { kicking = true, pad = true })
-	button(self, "right", ">", { kicking = true, pad = true })
-	button(self, "shoot", "KICK", { kicking = true, pad = true })
+	self.touch = touch.new(pad_config.touch)
+	self.touch_view = touch_view.new(pad_config)
+	self.touch.on_button = function(_, down)
+		msg.post(MAIN, "pad", { kick = down })
+	end
+	self.stick_x, self.stick_y, self.multi_frame = 0, 0, -100
 	button(self, "menu", "MENU")
 	button(self, "play", "PLAY", { menu = true, flag = "auto" })
 	button(self, "run", "RUN", { menu = true, flag = "running" })
@@ -212,8 +228,6 @@ local function down(self, ptr, b)
 		b.held_s = 0
 		if b.id == "menu" then
 			self.open = not self.open
-		elseif b.pad then
-			msg.post(MAIN, "pad", { id = b.id, down = true })
 		else
 			msg.post(MAIN, "cmd", { id = b.id })
 		end
@@ -227,15 +241,27 @@ local function up(self, ptr)
 	self.on[ptr], self.seen[ptr] = nil, nil
 	if b then
 		b.n = math.max(0, b.n - 1)
-		if b.n == 0 and b.pad then
-			msg.post(MAIN, "pad", { id = b.id, down = false })
-		end
 		style(self)
 	end
 end
 
+-- the pad's stick to the viewer, when it has moved
+local function stick(self)
+	local x, y = self.touch:stick_vector()
+	if x ~= self.stick_x or y ~= self.stick_y then
+		self.stick_x, self.stick_y = x, y
+		msg.post(MAIN, "pad", { x = x, y = y })
+	end
+end
+
+function final(self)
+	self.touch_view:destroy()
+end
+
 function update(self, dt)
 	self.frame = self.frame + 1
+	self.touch_view:draw(self.touch, self.state.kick == true and not self.hidden)
+	stick(self)
 	if self.frame % POLL_FRAMES == 0 then
 		layout(self) -- (a phone turned on its side changes the insets, and sometimes only those)
 	end
@@ -263,10 +289,13 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		if was ~= message.kick then
-			-- (the pad's buttons come or go: nothing is left held on one that has gone)
+			-- (the pad comes or goes: nothing is left held on it)
 			for ptr in pairs(self.on) do
 				up(self, ptr)
 			end
+			self.touch:release_all()
+			stick(self)
+			self.pad_touch = false
 			layout(self, true)
 		end
 		style(self)
@@ -292,7 +321,9 @@ function on_input(self, action_id, action)
 	if self.hidden then
 		return false
 	end
+	local T = self.state.kick and self.touch or nil -- the game's pad, while he is kicking
 	if action_id == hash("touch") then
+		local fingers = self.frame - self.multi_frame <= MULTI_FRAMES
 		if action.pressed then
 			layout(self)
 			local b = hit(self, action.screen_x, action.screen_y)
@@ -300,14 +331,44 @@ function on_input(self, action_id, action)
 				down(self, "mouse", b)
 				return true
 			end
+			-- a press on the pad is the pad's until it lifts, and never the camera's
+			local k = T and T.buttons.kick
+			self.pad_touch = T ~= nil and (T:in_zone(action.screen_x, action.screen_y)
+				or (action.screen_x - k.x) ^ 2 + (action.screen_y - k.y) ^ 2 <= k.hit_r ^ 2)
+			if T and not fingers then
+				T:press("mouse", action.screen_x, action.screen_y)
+			end
 		elseif self.on.mouse then
 			if action.released then
 				up(self, "mouse")
 			end
 			return true
 		end
+		if self.pad_touch then
+			if T and T.owner.mouse then
+				-- (a mouse, or a finger where fingers are not told apart)
+				if fingers then
+					T:release("mouse") -- (the same finger is coming through "multi")
+				else
+					T:move("mouse", action.screen_x, action.screen_y)
+					if action.released then
+						T:release("mouse")
+					end
+				end
+				stick(self)
+			end
+			if action.released then
+				self.pad_touch = false
+			end
+			return true
+		end
 	elseif action_id == hash("multi") and action.touch then
 		local here, mine = {}, false
+		if T then
+			self.multi_frame = self.frame
+			T:release("mouse")
+		end
+		local list = {}
 		for _, t in ipairs(action.touch) do
 			local ptr = "finger" .. tostring(t.id)
 			here[ptr] = true
@@ -316,6 +377,9 @@ function on_input(self, action_id, action)
 				if b then
 					down(self, ptr, b)
 				end
+			end
+			if T and not self.on[ptr] then -- (a finger not on one of the viewer's buttons may be the pad's)
+				list[#list + 1] = { id = t.id, x = t.screen_x, y = t.screen_y, pressed = t.pressed, released = t.released }
 			end
 			if self.on[ptr] then
 				mine = true
@@ -329,6 +393,12 @@ function on_input(self, action_id, action)
 			if ptr ~= "mouse" and not here[ptr] then
 				up(self, ptr)
 			end
+		end
+		if T then
+			if T:multi(list) then
+				mine = true
+			end
+			stick(self)
 		end
 		return mine or self.on.mouse ~= nil
 	end
