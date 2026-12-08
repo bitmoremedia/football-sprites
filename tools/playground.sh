@@ -124,38 +124,37 @@ case "$cmd" in
 			--output build/web-build --bundle-output "$staging/bundle" resolve build bundle >&2
 		index="$(find "$staging" -maxdepth 3 -name index.html -print | head -n 1)"
 		[[ -n "$index" ]] || fail "bob finished but left no index.html"
-		# A phone keeps a page it has seen and may not ask the server for it again for a good
-		# while (python's server sends no caching rules). So every build is stamped: each file
-		# the page loads is asked for by an address with the stamp in it, and the page asks
-		# the server what the latest stamp is each time it opens, and moves to it if it is old.
+		# The page is opened by its plain address, often from a phone's home screen, where it is
+		# kept running and brought back as it was. So every build is stamped (build.txt), and
+		# the page asks for the latest stamp when it opens and whenever it is brought back, and
+		# loads itself again if its own is older. (The server tells browsers to keep no copy:
+		# tools/serve_web.py. Nothing is ever put in the address.)
 		stamp="$(date +%s)"
 		web="$(dirname "$index")"
 		printf '%s\n' "$stamp" > "$web/build.txt"
 		STAMP="$stamp" perl -0pi -e '
 			my $s = $ENV{STAMP};
-			s/var suffix = "";/var suffix = "?b=$s";/ or die "dmloader.js: no archive suffix to stamp\n";
-			s/(_pthread\.wasm|_pthread_wasm\.js|(?<=\x27)\.wasm|(?<=\x27)_wasm\.js)\x27;/$1?b=$s\x27;/g;
-			s/("[A-Za-z0-9_]+\.wasm)";/$1?b=$s";/g;
-		' "$web/dmloader.js"
-		grep -q "_wasm.js?b=$stamp" "$web/dmloader.js" || fail "dmloader.js: the engine's address was not stamped"
-		STAMP="$stamp" perl -0pi -e '
-			my $s = $ENV{STAMP};
 			my $check = qq{<script>
 		// is this the latest build? (see tools/playground.sh)
 		(function () {
-			var build = "$s";
-			fetch("build.txt?" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
-				t = t.trim();
-				var u = new URL(location.href);
-				if (/^[0-9]+\$/.test(t) && t !== build && u.searchParams.get("b") !== t) {
-					u.searchParams.set("b", t);
-					location.replace(u.toString());
-				}
-			}).catch(function () {});
+			var build = "$s", asking = false;
+			function ask() {
+				if (asking || document.visibilityState === "hidden") { return; }
+				asking = true;
+				fetch("build.txt", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+					asking = false;
+					t = t.trim();
+					if (/^[0-9]+\$/.test(t) && t !== build) { location.reload(); }
+				}).catch(function () { asking = false; });
+			}
+			document.addEventListener("visibilitychange", ask);
+			window.addEventListener("pageshow", ask);
+			window.addEventListener("focus", ask);
+			setInterval(ask, 15000);
 		})();
 	</script>
 	};
-			s/(<script id=\x27engine-loader\x27[^>]*src=")dmloader\.js"/$check$1dmloader.js?b=$s"/ or die "index.html: no loader to stamp\n";
+			s/(<script id=\x27engine-loader\x27)/$check$1/ or die "index.html: nowhere to put the build check\n";
 		' "$index"
 		rm -rf "$PROJECT/build/web"
 		mv "$web" "$PROJECT/build/web"
@@ -165,7 +164,7 @@ case "$cmd" in
 		if ((serve)); then
 			ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo localhost)"
 			echo "playground.sh: open http://$ip:$port/ (this network only; Ctrl+C stops it)" >&2
-			exec python3 -m http.server "$port" --directory "$PROJECT/build/web"
+			exec python3 "$REPO/tools/serve_web.py" "$port" "$PROJECT/build/web"
 		fi
 		;;
 	*)
