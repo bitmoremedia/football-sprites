@@ -17,6 +17,11 @@ shoulder a ball, as elbows and knees already are) and writes:
   playground/doll/poses.lua      poses.py's poses
   test/rig_fixtures.lua          where rig.py puts every bone in every pose (test/rig_spec.lua)
 
+and, for every other body plan in rig.PLANS (proportions to try beside his own):
+
+  playground/doll/doll_<plan>.glb    its standing figure
+  playground/doll/body_<plan>.lua    what of rig_data.lua is different for it
+
 The engine (playground/doll/rig.lua, the same maths as rig.solve) then moves every
 vertex by its bone: p' = q (p - rest) + now, with q the bone's turn from standing.
 
@@ -72,10 +77,10 @@ def read_parts(path):
     return out, colours
 
 
-def standing():
+def standing(name="rigid_stand"):
     """The rigid standing figure as arrays: positions, normals (rig coordinates, not dropped
     to the ground), triangles, each vertex's bone and colour slot; and the colours."""
-    rep = rig.build("rigid_stand", rig.pose(), OUT / "engine", rigid=True)
+    rep = rig.build(name, rig.pose(), OUT / "engine", rigid=True)
     assert rep["ok"] and rep["watertight"] and not rep["notes"], rep
     parts, colours = read_parts(rep["glb"])
     P, N, F, B, S, at = [], [], [], [], [], 0
@@ -270,6 +275,17 @@ def export():
                           "bones": {b: {"R": now[b][0].reshape(-1), "at": now[b][1]} for b in rig.BONES}}
     write_lua(ROOT / "test/rig_fixtures.lua", "Where rig.py puts every bone in every pose, not dropped to the ground.", fixtures)
     print(f"{DOLL / 'doll.glb'}: {len(P)} vertices, {len(F)} triangles, {sum(len(q) for q in probe)} probes")
+    for plan in rig.PLANS:
+        if plan != "ours":
+            rig.use(plan)
+            p2, n2, f2, b2, s2, _ = standing(f"rigid_stand_{plan}")
+            write_glb(DOLL / f"doll_{plan}.glb", p2, n2, f2, b2, s2)
+            write_lua(DOLL / f"body_{plan}.lua", f"The body plan \"{plan}\" (models/player_sculta/rig.py PLANS): what of rig_data.lua is different for it.", {
+                "NECK": rig.NECK, "SHOULDER": rig.SHOULDER,
+                "probes": {b: [list(map(float, q)) for q in pts] for b, pts in zip(rig.BONES, probes(p2, b2))},
+            })
+            print(f"{DOLL / f'doll_{plan}.glb'}: {len(p2)} vertices, {len(f2)} triangles")
+            rig.use("ours")
     return P, N, F, B, S, colours, rest, probe
 
 

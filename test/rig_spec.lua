@@ -64,5 +64,32 @@ for i = 1, #keys do
 	near(anim.cycle(keys, (i - 1) / #keys).leg_l.flex, keys[i].leg_l.flex, "cycle key " .. i)
 end
 
+-- another body to try beside his own: it stands on the ground too, its legs are his, and his own comes back as it was
+do
+	local data = require("doll.rig_data")
+	local stand = rig.pose()
+	local ours = rig.transforms(stand)
+	local own_low, own_neck = rig.lowest(rig.transforms(stand, false)), data.NECK[3]
+	rig.body("golden")
+	local T = rig.transforms(stand)
+	near(rig.lowest(T), 0, "golden: stands on the ground")
+	near(rig.lowest(rig.transforms(stand, false)), own_low, "golden: on the feet he had")
+	checks = checks + 1
+	if not (data.NECK[3] < own_neck - 0.01) then
+		fails = fails + 1
+		print("FAIL golden: the head sits lower on a shorter shirt")
+	end
+	for _, name in ipairs(poses.ORDER) do
+		local t = rig.transforms(poses.POSES[name])
+		near(rig.lowest(t), poses.POSES[name].root.lift or 0, "golden " .. name .. ": rests on the ground")
+	end
+	rig.body("ours")
+	local back = rig.transforms(stand)
+	for i = 1, #ours do
+		near(back[i].z, ours[i].z, "his own body back: bone " .. i)
+	end
+	near(data.NECK[3], own_neck, "his own body back: the neck")
+end
+
 print(("%d checks, %d failed, largest difference %.2e"):format(checks, fails, worst))
 os.exit(fails == 0 and 0 or 1)

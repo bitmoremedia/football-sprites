@@ -110,6 +110,18 @@ local function here(self)
 	return p
 end
 
+-- Which body he has: "ours", or "golden" (the proportions of a reference sheet, to compare)
+local function body(self, name)
+	for _, url in ipairs(self.puppet.urls) do
+		msg.post(url, "disable")
+	end
+	self.body, self.puppet = name, self.puppets[name]
+	rig.body(name)
+	for _, url in ipairs(self.puppet.urls) do
+		msg.post(url, "enable")
+	end
+end
+
 -- Kicking's camera: the game's view, fixed (on), or the free one from behind him that can
 -- be turned (off). The free one is put back where it was left.
 local function game_view(self, on)
@@ -316,12 +328,12 @@ local function hud(self)
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
 	local cam = camera_name(self)
-	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
+	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any) .. self.body
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, body = self.body, demo = self.demo_name })
 	end
 end
 
@@ -365,6 +377,8 @@ local function command(self, id, amount)
 		if self.kick then
 			self.kick.punt = self.punt
 		end
+	elseif id == "body" then
+		body(self, self.body == "ours" and "golden" or "ours")
 	elseif id == "stick" then
 		self.any = not self.any
 		if self.kick then
@@ -396,7 +410,15 @@ function init(self)
 	msg.post(".", "acquire_input_focus")
 	msg.post("/hud", "acquire_input_focus") -- (after this object: the buttons get a touch first)
 	local cfg = settings()
-	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
+	-- his body, and another to try beside it (BODY under MENU): each its own mesh
+	self.puppets = { ours = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow")),
+		golden = puppet.new(msg.url("/doll_golden#model"), msg.url("/doll_golden#shadow")) }
+	self.puppet, self.body = self.puppets.ours, "ours"
+	msg.post("/doll_golden#model", "disable")
+	msg.post("/doll_golden#shadow", "disable")
+	if cfg("body", "") == "golden" then -- (for tools/shot.mjs)
+		body(self, "golden")
+	end
 	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
 	-- football-game's pitch, at this world's scale, for the grass to draw (render/ground.fp)
 	local P, k = kick.game.pitch, kick.scale()

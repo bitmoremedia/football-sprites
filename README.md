@@ -144,6 +144,20 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera is behind him, so up the pitch is up the screen as in the game.
 
+**Another body to compare.** `BODY` under `MENU` changes between his own
+body (`OURS`) and `GOLDEN`: the same figure refitted to a reference sheet's
+proportions, counted in heads. Standing, from the top: the head (to the top of
+the shirt at the neck) 1, the shirt and shorts 1.618, the legs from the hem of
+the shorts to the ground 1, so 3.618 heads tall; arms 0.45 to 0.55 of the
+shirt's width; a boot 0.75 to 0.85 of a head long. His own are 1 : 1.79 : 1.06
+(3.85 heads), arms 0.33, boot 0.85. `GOLDEN` is as tall, on the same legs and
+in the same shorts, with a head 7% bigger, a shirt 17 mm shorter under it, and
+arms 44% thicker, hung lower and wider, with bigger hands: 1 : 1.62 : 1.00
+(3.61 heads), arms 0.48, boot 0.80. It is a body plan in
+`models/player_sculta/rig.py` (`PLANS`); `tools/proportions.py` measures a
+plan's figure, and `tools/export_engine.py` writes each plan's mesh for the
+engine. Every pose, the keepie-uppies and the kicking play on either.
+
 **A spike: any way at all.** football-game's stick is snapped to 8 ways.
 `STICK` under `MENU` changes between that (`8 WAYS`) and a stick that is not
 snapped (`ANY WAY`, which it opens with while the spike is on): he faces and

@@ -171,7 +171,7 @@ local function layout(self, force)
 		ids[#ids + 1] = "stick"
 		ids[#ids + 1] = "demo"
 	end
-	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
+	for _, id in ipairs({ "keepy", "play", "run", "snap", "body" }) do
 		ids[#ids + 1] = id
 	end
 	ids[#ids + 1] = "zoom"
@@ -212,6 +212,7 @@ function init(self)
 	button(self, "play", "SHOW POSES", { menu = true, flag = "auto" })
 	button(self, "run", "RUN CYCLE", { menu = true, flag = "running" })
 	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
+	button(self, "body", "BODY: OURS", { menu = true })
 	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
@@ -301,6 +302,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
+		gui.set_text(self.by_id.body.text, "BODY: " .. (message.body or "ours"):upper())
 		gui.set_text(self.by_id.stick.text, message.any and "STICK: ANY WAY" or "STICK: 8 WAYS")
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		if was ~= message.kick then
