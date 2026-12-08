@@ -146,20 +146,32 @@ the camera is behind him, so up the pitch is up the screen as in the game.
 
 He is on football-game's pitch, drawn to this world's scale (its lines are in
 `render/ground.fp`, from the copy of that game's numbers in `play/kick.lua`),
-and kicking opens in the **game's view** (`CAMERA: GAME`). football-game puts
-its pitch on the screen as long up it as it is wide across it, and draws a
-height straight up the screen at 0.75 of its length. That is a camera looking
-53 degrees down with the picture stretched 1.25 times up the screen, and
-everything here is drawn by that one rule: a metre of running covers the same
-screen in all 8 ways (from a plain camera at 42 degrees, running up the
-screen covered two thirds of what running across it did), and a boot that is
-on the ball is drawn on it. He is drawn a quarter taller than he is for it;
-the ball alone is kept round. The view is fixed, and as near as the game
-opens, which on a phone is small: `ZOOM` steps it, between the game's own
-nearest and furthest. `CAMERA` changes it for the `FREE` camera, from behind
-him at 42 degrees, which can be turned and slid about: for a close look, and
-for replays, since his pose is worked out from the game's state alone and can
-be drawn from anywhere.
+and kicking opens in the **game's view** (`CAMERA: GAME`,
+`play/gameview.lua`). football-game draws its pitch flat, as a map: a metre
+up the screen is as long as a metre across it, and a height is drawn straight
+up the screen at 0.75 of its length. Its players are pictures stood on that
+map. So it is here: the grass is the map, and he is drawn as a camera 41
+degrees down sees him (where a height is 0.75 of its length), unstretched,
+stood on the map where the game has him. A metre of running covers the same
+screen in all 8 ways. (From one plain camera at 42 degrees, running up the
+screen covered two thirds of what running across it did; and one camera made
+to draw the map stretches him a quarter taller.)
+
+What that costs is within his reach. A step up or down the screen is drawn
+at two thirds of its length, as his camera sees it, and the map has it whole;
+so a ball at his feet is drawn where he is drawn to have it, in his picture
+and not on the map. That moves it up or down the screen by a third of its
+distance from him: 0.13 m at the furthest of a dribble, never more than
+0.19 m, nothing to either side, and nothing at all once it is 1.3 m from
+him. Running up or down the screen his feet also cover less grass than he
+does. `test/view_spec.lua` holds the view to all of this.
+
+The view is fixed, and as near as the game opens, which on a phone is small:
+`ZOOM` steps it, between the game's own nearest and furthest. `CAMERA`
+changes it for the `FREE` camera, one plain camera from behind him at 42
+degrees, which can be turned and slid about: for a close look, and for
+replays, since his pose is worked out from the game's state alone and can be
+drawn from anywhere.
 `HOLD` under `MENU` says what a held kick is: the shot, or the punt of his own
 half. `FOOT` says which foot he kicks with, his right or his left: his own
 ball is kicked with it, prodded on with it as he runs and stopped with it (a
@@ -239,6 +251,7 @@ Checks:
 luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
+luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py

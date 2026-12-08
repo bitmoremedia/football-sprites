@@ -18,9 +18,9 @@
 -- is: the SHOT, or the PUNT of his own half; and DEMO has the pad play by itself (a RUN
 -- with a pass and a shot, TURNS through the 8 ways, a standing PASS, SHOT or VOLLEY, over
 -- and over) until the pad is touched.
--- Kicking is seen in the GAME's view, on football-game's pitch: fixed, as that game puts
--- its pitch on the screen (see GAME_PITCH below), and as near as that game opens (ZOOM
--- steps it). CAMERA changes it for the FREE one, from behind him, which can be turned
+-- Kicking is seen in the GAME's view, on football-game's pitch: fixed, the grass as that
+-- game's map of its pitch and him stood on it as a camera sees him (play/gameview.lua),
+-- and as near as that game opens (ZOOM steps it). CAMERA changes it for the FREE one, from behind him, which can be turned
 -- and slid about as the poses' camera can: for looking closely, and for replays.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
@@ -50,6 +50,7 @@ local puppet = require("doll.puppet")
 local poses = require("doll.poses")
 local keepy = require("play.keepy")
 local kick = require("play.kick")
+local gameview = require("play.gameview")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -58,14 +59,10 @@ local CENTRE = { 0, 0, 0.5 }
 local CAMERAS = { { "MATCH", poses.VIEW_YAW, -14 }, { "SHEET", poses.VIEW_YAW, poses.VIEW_PITCH }, { "FRONT", 0, -10 } }
 local GROUND = "/ground#model"
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
--- The game's view. football-game puts its pitch on the screen as long up it as it is wide
--- across it, and draws a height straight up the screen at sizes.height_k (0.75) of its
--- length. That is a camera looking down at atan(1 / 0.75), 53 degrees, with the picture
--- stretched up the screen by 1 / sin of that, 1.25. Everything is drawn by that one rule
--- here, so running covers the same screen whichever way he goes, and a boot that is on
--- the ball is drawn on it. (The ball alone is kept round: doll/puppet.lua ball_shape.)
-local GAME_PITCH = math.deg(math.atan(1 / kick.game.view.height_k))
-local GAME_STRETCH = 1 / math.sin(math.rad(GAME_PITCH))
+-- The game's view (play/gameview.lua): the grass as football-game's map of its pitch, as
+-- long up the screen as it is wide across it, and him stood on it unstretched, as seen
+-- from 41 degrees down. The grass's camera is 53 degrees down with its picture stretched.
+local GAME_PITCH, GAME_STRETCH = gameview.pitch, gameview.stretch
 local LOOK_AHEAD_S = 0.3   -- kicking: the camera aims this many seconds of his running ahead of him
 local FOLLOW_RATE = 5.0    -- 1/s, and closes on that this quickly (football-game's camera.follow_rate)
 local STICK_KEEP = math.cos(math.rad(22.5 + require("pad.config").hysteresis_deg)) -- (football-game's mapper.resolve)
@@ -571,10 +568,22 @@ function update(self, dt)
 	end
 	if S or K then
 		puppet.pose(self.puppet, self.cur, false) -- (his feet are put on the ground by the legs' reach)
-		puppet.ball_at(self.ball, bx, by, bz, bq)
+		if K and self.game then
+			-- the game's view: him as he is seen, stood where the game has him, and a ball at his feet with him
+			local hx, hy = kick.place(K, self.kick_part)
+			local x, y, z = gameview.ball(bx, by, bz, hx, hy)
+			puppet.shape(self.puppet, hx, hy, 0, gameview.depth, gameview.tall, gameview.tilt)
+			puppet.shape(self.ball, x, y, z, gameview.depth, gameview.tall, gameview.tilt)
+			puppet.ball_at(self.ball, x, y, z, bq)
+		else
+			puppet.shape(self.puppet)
+			puppet.shape(self.ball)
+			puppet.ball_at(self.ball, bx, by, bz, bq)
+		end
 		self.drop = 0
 	else
 		self.drop = puppet.pose(self.puppet, self.cur).drop
+		puppet.shape(self.puppet)
 		puppet.ball_at(self.ball)
 	end
 	if self.crowd then
@@ -643,14 +652,12 @@ function update(self, dt)
 		local v, W, H = kick.game.view, window.get_size()
 		local z = (self.game_zoom or 1) * kick.scale()
 		local view = view_matrix(self.yaw, self.pitch, 0, 0, self.cx, self.cy, 0)
-		puppet.ball_shape(self.ball, 1 / GAME_STRETCH)
 		if H > W then
 			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = GAME_STRETCH })
 		else
 			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = GAME_STRETCH })
 		end
 	else
-		puppet.ball_shape(self.ball, 1)
 		msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, self.up),
 			span = self.span * self.widen })
 	end

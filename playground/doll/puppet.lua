@@ -57,12 +57,19 @@ function M.ball(model, shadow)
 	return c
 end
 
---- How tall the ball is drawn, as a share of how tall the camera has it (1 / the view's
--- stretch keeps it round in a stretched view)
-function M.ball_shape(c, tall)
-	if tall ~= c.tall then
-		c.tall = tall
-		go.set(c.model, "shape", V4(tall, 0, 0, 0))
+--- The figure or the ball as the game's view has it (play/gameview.lua): stood at x, y, z,
+-- and about there drawn that deep and that tall, of what it is, its surfaces turned by
+-- tilt (cos, sin). With no place: as it is.
+function M.shape(c, x, y, z, deep, tall, tilt)
+	if not x and not c.shaped then
+		return
+	end
+	c.shaped = x ~= nil
+	local stand = V4(x or 0, y or 0, z or 0, 0)
+	local shape = x and V4(deep, tall, tilt[1], tilt[2]) or V4(1, 1, 1, 0)
+	for j = 1, #c.urls do
+		go.set(c.urls[j], "stand", stand)
+		go.set(c.urls[j], "shape", shape)
 	end
 end
 
