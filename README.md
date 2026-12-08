@@ -96,6 +96,12 @@ tools/playground.sh run                     # the viewer, in a window
 tools/playground.sh web                     # the same in a browser: open the address it prints on a phone
 ```
 
+A phone keeps a page it has seen and may not ask for it again for the best
+part of an hour, so every web build is stamped: the page asks the server for
+the latest stamp each time it opens and moves on to that build if its own is
+older. Rebuild with `tools/playground.sh web --no-serve` while it is being
+served, and reload the page.
+
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
 `<` and `>` step through the poses, and `MENU` opens `CONTROL HIM` (the pad: run him about and kick, called kicking
 below), `KEEPIE-UPPIES`, `SHOW POSES` (through every

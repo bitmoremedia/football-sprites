@@ -124,8 +124,41 @@ case "$cmd" in
 			--output build/web-build --bundle-output "$staging/bundle" resolve build bundle >&2
 		index="$(find "$staging" -maxdepth 3 -name index.html -print | head -n 1)"
 		[[ -n "$index" ]] || fail "bob finished but left no index.html"
+		# A phone keeps a page it has seen and may not ask the server for it again for a good
+		# while (python's server sends no caching rules). So every build is stamped: each file
+		# the page loads is asked for by an address with the stamp in it, and the page asks
+		# the server what the latest stamp is each time it opens, and moves to it if it is old.
+		stamp="$(date +%s)"
+		web="$(dirname "$index")"
+		printf '%s\n' "$stamp" > "$web/build.txt"
+		STAMP="$stamp" perl -0pi -e '
+			my $s = $ENV{STAMP};
+			s/var suffix = "";/var suffix = "?b=$s";/ or die "dmloader.js: no archive suffix to stamp\n";
+			s/(_pthread\.wasm|_pthread_wasm\.js|(?<=\x27)\.wasm|(?<=\x27)_wasm\.js)\x27;/$1?b=$s\x27;/g;
+			s/("[A-Za-z0-9_]+\.wasm)";/$1?b=$s";/g;
+		' "$web/dmloader.js"
+		grep -q "_wasm.js?b=$stamp" "$web/dmloader.js" || fail "dmloader.js: the engine's address was not stamped"
+		STAMP="$stamp" perl -0pi -e '
+			my $s = $ENV{STAMP};
+			my $check = qq{<script>
+		// is this the latest build? (see tools/playground.sh)
+		(function () {
+			var build = "$s";
+			fetch("build.txt?" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
+				t = t.trim();
+				var u = new URL(location.href);
+				if (/^[0-9]+\$/.test(t) && t !== build && u.searchParams.get("b") !== t) {
+					u.searchParams.set("b", t);
+					location.replace(u.toString());
+				}
+			}).catch(function () {});
+		})();
+	</script>
+	};
+			s/(<script id=\x27engine-loader\x27[^>]*src=")dmloader\.js"/$check$1dmloader.js?b=$s"/ or die "index.html: no loader to stamp\n";
+		' "$index"
 		rm -rf "$PROJECT/build/web"
-		mv "$(dirname "$index")" "$PROJECT/build/web"
+		mv "$web" "$PROJECT/build/web"
 		rm -rf "$staging"
 		trap - EXIT
 		echo "playground.sh: the page is in playground/build/web/" >&2
