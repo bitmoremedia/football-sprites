@@ -17,12 +17,17 @@
 --     now stand.
 --   * The head watches the ball, the knees dip before a touch, the trunk leans away from
 --     the lifted leg and the arms swing against it.
+--   * Now and then a touch sends it up to be met higher: on a knee (he leans back, out of
+--     its way, and the knee comes up under it) or on his head (he gets under it, dips, and comes up through it,
+--     off the ground for a moment, his head tipped back). Sometimes a few of those
+--     running, knee to knee or header after header, then back down to a foot.
 --   * A ball that gets away drops and rolls. He slumps, walks to it and flicks it up again.
 --
 -- M.new(seed) makes a session; M.update(S, dt) moves it on; M.pose(S) is his pose for
 -- doll/rig.lua (to be shown with ground = false: the feet are already on the ground);
 -- S.ball has x, y, z and its turn q (x, y, z, w). S.count is the touches of this spell,
--- S.best the most so far.
+-- S.best the most so far; S.headers and S.kneed how many of all his touches were with
+-- his head and with a knee.
 local rig = require("doll.rig")
 local data = require("doll.rig_data")
 
@@ -46,6 +51,23 @@ M.tune = {
 	loose = { 0.11, chance = 0.14 },
 	away = { 0.50, 0.75, chance = 0.045 }, -- a touch that gets away from him
 	same_foot = 0.2,      -- the chance the next touch is the same foot again
+	head = {
+		chance = 0.10,      -- the chance a touch sends it up to be headed
+		again = 0.55,       -- and that a header is followed by another
+		most = 4,           -- but no more than this many running
+		rise = { 0.20, 0.64 }, -- how far over his head it goes: a cushioned one, or one sent well up
+		dip = { 0.025, 0.055 }, -- his knees bend this much before he comes up to it
+		hop = { 0.0, 0.06 }, -- and he meets it this far above where he stands tall (the more, the more the dip)
+	},
+	knee = {
+		chance = 0.15,      -- the chance a touch sends it to a knee
+		again = 0.6,        -- and that a knee is followed by a knee
+		most = 5,
+		rise = { 0.16, 0.30 }, -- how far over the knee it goes
+		lean = 11,          -- he leans back this far (degrees), so that it goes up past his face and not through it
+		lift_s = 0.2,       -- the foot leaves the ground this long before, and is down this long after
+		land_s = 0.17,
+	},
 	reach = { 0.10, 0.45 }, -- he gets to a ball this far away plus this far a second
 	spring = 60,          -- how hard the hips are pulled to where they should be
 	bounce = 0.55,
@@ -56,6 +78,56 @@ M.tune = {
 local R = data.ball.radius
 local HIP_X, HIP_Z = data.HIP[1], data.HIP[3]
 local LEG = (data.THIGH + data.SHIN) * 0.985
+
+-- the top of a piece of him in pose p: its highest point, however it is turned (x, y, z).
+-- i is the piece's place in rig.BONES: 2 his head, 9 and 10 his left and right thighs.
+function M.top(p, i)
+	local t, pts = rig.transforms(p, false)[i], data.probes[data.BONES[i]]
+	local m, hx, hy, hz = t.m, 0, 0, -math.huge
+	for j = 1, #pts do
+		local q = pts[j]
+		local x, y, z = rig.mulv(m, q[1], q[2], q[3])
+		if z + t.z > hz then
+			hx, hy, hz = x + t.x, y + t.y, z + t.z
+		end
+	end
+	return hx, hy, hz
+end
+
+-- Where a ball sits on a knee: on the knee itself and the hem of his shorts behind it (his
+-- thigh is as thick as it is long, so further up would be in his lap). This is the ball's
+-- middle as he stands, for his left leg; it goes round with the thigh.
+local ON_KNEE = { 0.106, -0.15, 0.211 }
+
+--- The middle of a ball sitting on the knee of leg s (1 left, -1 right) in pose p
+function M.on_knee(p, s)
+	local t = rig.transforms(p, false)[s == 1 and 9 or 10]
+	local x, y, z = rig.mulv(t.m, ON_KNEE[1] * s, ON_KNEE[2], ON_KNEE[3])
+	return x + t.x, y + t.y, z + t.z
+end
+
+-- Where the top of his head is as he stands to head a ball, looking up at it: how high,
+-- and how far in front of his hips. And where a ball sits on a knee brought up under it
+-- as he leans back out of its way (his left: the right is its mirror), with where the
+-- ankle then hangs from there.
+local HEAD_Z, HEAD_FWD
+local KNEE = {}
+do
+	local p = rig.pose({})
+	p.root.pitch, p.root.lift, p.head.nod = -7, -0.014, -34
+	local _, y, z = M.top(p, 2)
+	HEAD_Z, HEAD_FWD = z, -y
+	p = rig.pose({})
+	p.root.pitch, p.root.lift = -2 - M.tune.knee.lean, -0.02
+	local hip = rig.bones(p)[9]
+	local ax, ay, az = hip.x, hip.y - 0.15, hip.z - 0.14 -- (the thigh level, the shin hanging from the knee)
+	rig.reach(p, "leg_l", ax, ay, az, 24)
+	local x
+	x, y, z = M.on_knee(p, 1)
+	KNEE.fwd, KNEE.side, KNEE.z = -y, x, z -- the ball's middle from the hips' middle, and its height
+	KNEE.ankle = { y - ay, ax - x, az - z } -- the ankle from there: forward, to his left, up
+end
+M.spots = { head_z = HEAD_Z, head_fwd = HEAD_FWD, knee = KNEE } -- (for the tests)
 
 local function clamp(v, lo, hi)
 	return v < lo and lo or (v > hi and hi or v)
@@ -96,8 +168,8 @@ function M.new(seed)
 		seed = (seed or 1) % 2147483648, t = 0,
 		x = 0, y = 0, vx = 0, vy = 0, yaw = 0, crouch = 0.014,
 		feet = {}, kick = nil, next = nil, foot = -1, mode = "loose", slump_until = 0, slump = 0,
-		count = 0, best = 0, touches = 0, drops = 0,
-		head = { nod = 0, turn = 0 }, swing = 0, swing_side = 1, high = 0,
+		count = 0, best = 0, touches = 0, drops = 0, heads = 0, knees = 0, headers = 0, kneed = 0,
+		head = { nod = 0, turn = 0 }, swing = 0, swing_side = 1, high = 0, lean = 0,
 		ball = { x = 0, y = -0.34, z = R, vx = 0, vy = 0, vz = 0, flying = false, q = { 0, 0, 0, 1 }, wx = 0, wy = 0, wz = 0 },
 	}
 	for _, s in ipairs({ 1, -1 }) do
@@ -170,6 +242,11 @@ end
 local function hips_for(S, k)
 	local T = M.tune
 	local fx, fy, lx, ly = axes(S.yaw)
+	if k.head then -- (straight under it)
+		return k.bx - fx * HEAD_FWD, k.by - fy * HEAD_FWD
+	elseif k.knee then
+		return k.bx - fx * KNEE.fwd - lx * k.s * KNEE.side, k.by - fy * KNEE.fwd - ly * k.s * KNEE.side
+	end
 	local fwd = k.flick and 0.29 or T.kick_fwd
 	local side = k.s * (HIP_X + T.lean_away)
 	return k.bx - fx * fwd - lx * side, k.by - fy * fwd - ly * side
@@ -187,15 +264,48 @@ local function strike(S, k)
 	if S.on_touch then
 		S.on_touch(S, k)
 	end
-	local s2 = rnd(S) < T.same_foot and k.s or -k.s
-	local zc = T.kick_z + R
-	local apex = rnd(S) < T.high.chance and between(S, T.high) or between(S, T.apex)
-	local vz = sqrt(2 * g * (apex + zc - b.z))
-	local time = (vz + sqrt(math.max(0, vz * vz - 2 * g * (zc - b.z)))) / g
-	-- he aims at where that foot would like it, from where he is now
+	local from = k.head and S.foot or k.s
+	local s2 = rnd(S) < T.same_foot and from or -from
+	-- What next? A foot, mostly. A knee or his head now and then, and from one of those the
+	-- same again a few times running.
+	local with, r = "foot", rnd(S)
+	if k.head then
+		S.heads, S.knees, S.headers = S.heads + 1, 0, S.headers + 1
+		with = (S.heads < T.head.most and r < T.head.again) and "head" or (r > 0.85 and "knee" or "foot")
+	elseif k.knee then
+		S.knees, S.heads, S.kneed = S.knees + 1, 0, S.kneed + 1
+		with = (S.knees < T.knee.most and r < T.knee.again) and "knee" or "foot" -- (not his head: it would go up through his face)
+	else
+		S.heads, S.knees = 0, 0
+		if not k.flick and S.count >= 2 then
+			with = r < T.head.chance and "head" or (r < T.head.chance + T.knee.chance and "knee" or "foot")
+		end
+	end
+	-- how high it goes, and when it is back down to where it will be met
+	local zc, rise = T.kick_z + R, nil
+	local hop
+	if with == "head" then
+		hop = rnd(S)
+		zc, rise = HEAD_Z + T.head.hop[1] + (T.head.hop[2] - T.head.hop[1]) * hop + R, between(S, T.head.rise)
+	elseif with == "knee" then
+		zc, rise = KNEE.z, between(S, T.knee.rise)
+	elseif k.head or k.knee then
+		rise = between(S, T.head.rise) * 0.6
+	else
+		rise = rnd(S) < T.high.chance and between(S, T.high) or between(S, T.apex)
+	end
+	local peak = math.max(b.z, zc) + rise
+	local vz = sqrt(2 * g * (peak - b.z))
+	local time = (vz + sqrt(2 * g * (peak - zc))) / g
+	-- he aims at where that foot would like it (or that knee, or his head), from where he is now
 	local fx, fy, lx, ly = axes(S.yaw)
 	local tx = S.x + fx * T.kick_fwd + lx * s2 * (HIP_X + T.lean_away)
 	local ty = S.y + fy * T.kick_fwd + ly * s2 * (HIP_X + T.lean_away)
+	if with == "head" then
+		tx, ty = S.x + fx * HEAD_FWD, S.y + fy * HEAD_FWD
+	elseif with == "knee" then
+		tx, ty = S.x + fx * KNEE.fwd + lx * s2 * KNEE.side, S.y + fy * KNEE.fwd + ly * s2 * KNEE.side
+	end
 	local chance, err, ang = rnd(S), T.aim, rnd(S) * 2 * pi
 	if chance < T.away.chance and S.count > 2 then
 		err = between(S, T.away)
@@ -207,14 +317,18 @@ local function strike(S, k)
 	end
 	tx, ty = tx + cos(ang) * err, ty + sin(ang) * err
 	launch(S, (tx - b.x) / time, (ty - b.y) / time, vz)
-	-- backspin, and a little of whatever the touch gave it
-	b.wx, b.wy, b.wz = -lx * 7 + spread(S) * 2, -ly * 7 + spread(S) * 2, spread(S) * 2
+	-- backspin (a boot's: a head or a thigh gives it little), and a little of whatever the touch gave it
+	local spin = (k.head or k.knee) and 2 or 7
+	b.wx, b.wy, b.wz = -lx * spin + spread(S) * 2, -ly * spin + spread(S) * 2, spread(S) * 2
 	-- can he get there? (if not, there is no next touch and the ball drops)
-	local n = { s = s2, tc = S.t + time, bx = tx, by = ty, bz = zc }
+	local n = { s = with == "head" and 0 or s2, head = with == "head", knee = with == "knee", tc = S.t + time, bx = tx, by = ty, bz = zc }
+	if hop then
+		n.dip = T.head.dip[1] + (T.head.dip[2] - T.head.dip[1]) * hop
+	end
 	local hx, hy = hips_for(S, n)
 	local far = sqrt((hx - S.x) ^ 2 + (hy - S.y) ^ 2)
 	if far <= T.reach[1] + T.reach[2] * time then
-		n.t0, n.t1 = n.tc - T.lift_s, n.tc + T.land_s
+		n.t0, n.t1 = n.tc - (n.knee and T.knee.lift_s or T.lift_s), n.tc + (n.knee and T.knee.land_s or T.land_s)
 		S.next = n
 	else
 		S.next = nil
@@ -225,10 +339,13 @@ end
 -- the ankle of the kicking foot at time t of touch k
 local function kick_path(S, k, t)
 	local T = M.tune
-	local fx, fy = axes(S.yaw)
+	local fx, fy, lx, ly = axes(S.yaw)
 	-- the ankle when the boot meets the ball
 	local cx, cy, cz
-	if k.flick then -- the toe goes under a ball on the ground
+	if k.knee then -- the thigh comes up level under it, and the ankle hangs below the knee
+		local a = KNEE.ankle
+		cx, cy, cz = k.bx + fx * a[1] + lx * k.s * a[2], k.by + fy * a[1] + ly * k.s * a[2], k.bz + a[3]
+	elseif k.flick then -- the toe goes under a ball on the ground
 		cx, cy, cz = k.bx - fx * (R + 0.045), k.by - fy * (R + 0.045), T.ankle_z + 0.012
 	else
 		cx, cy, cz = k.bx - fx * T.instep, k.by - fy * T.instep, k.bz - R
@@ -239,6 +356,9 @@ local function kick_path(S, k, t)
 		u = u * (0.55 + 0.45 * u) -- (slow away from the ground, quick into the ball)
 		-- back and low first, then up through the ball
 		local back, low = k.flick and 0.10 or 0.07, k.flick and 0.0 or 0.085
+		if k.knee then
+			back, low = 0.05, 0.11
+		end
 		local mx, my, mz = cx - fx * back, cy - fy * back, math.max(T.ankle_z + 0.02, cz - low)
 		local a, b, c = (1 - u) * (1 - u), 2 * u * (1 - u), u * u
 		return a * k.from.x + b * mx + c * cx, a * k.from.y + b * my + c * cy, a * k.from.z + b * mz + c * cz
@@ -247,6 +367,9 @@ local function kick_path(S, k, t)
 	u = 1 - (1 - u) * (1 - u)
 	local ex, ey = ideal(S, k.s)
 	local up, on = k.flick and 0.07 or 0.05, k.flick and 0.07 or 0.025
+	if k.knee then
+		up, on = 0.02, 0
+	end
 	local mx, my, mz = cx + fx * on, cy + fy * on, cz + up
 	local a, b, c = (1 - u) * (1 - u), 2 * u * (1 - u), u * u
 	return a * cx + b * mx + c * ex, a * cy + b * my + c * ey, a * cz + b * mz + c * T.ankle_z
@@ -257,14 +380,19 @@ local function body_update(S, dt)
 	local T, b = M.tune, S.ball
 	-- the next touch takes over when its foot should leave the ground
 	if S.next and not S.kick and S.t >= S.next.t0 then
-		local f = S.feet[S.next.s]
 		S.kick, S.next = S.next, nil
-		S.kick.from = { x = f.x, y = f.y, z = f.z }
-		f.step = nil
+		if not S.kick.head then
+			local f = S.feet[S.kick.s]
+			S.kick.from = { x = f.x, y = f.y, z = f.z }
+			f.step = nil
+		end
 	end
 	local k = S.kick
 	if k and not k.struck and S.t >= k.tc then
 		strike(S, k)
+	end
+	if k and k.head and S.t >= k.t1 then -- (a header is over: no foot to wait for)
+		S.kick, k = nil, nil
 	end
 	local pending = (k and not k.struck) and k or S.next
 
@@ -355,13 +483,17 @@ local function body_update(S, dt)
 	-- the knees dip before a touch and straighten through it
 	local dip = 0.014
 	if pending then
-		dip = dip + 0.02 * bump(S.t - (pending.tc - 0.15), 0.11)
+		dip = dip + (pending.dip or 0.02) * bump(S.t - (pending.tc - 0.15), 0.11)
 	end
 	if S.t < S.slump_until then
 		dip = dip + 0.012
 	end
 	S.crouch = S.crouch + (dip - S.crouch) * math.min(1, 16 * dt)
 	S.slump = S.slump + ((S.t < S.slump_until and 1 or 0) - S.slump) * math.min(1, 7 * dt)
+
+	-- he leans back while it is a knee's ball
+	local back = ((k and k.knee) or (pending and pending.knee)) and 1 or 0
+	S.lean = S.lean + (back - S.lean) * math.min(1, 7 * dt)
 
 	-- how high the ball is over him: 0 at his knees, 1 well over his head (his arms go out to it)
 	S.high = S.high + (clamp((b.z - 0.4) / 0.7, 0, 1) - S.high) * math.min(1, 8 * dt)
@@ -393,7 +525,8 @@ function M.pose(S)
 	local w, s, slump = S.swing, S.swing_side, S.slump
 	local sway = sin(S.t * 2.1) * 2
 	local function arm(side)
-		local mine = side == s and 1 or -1 -- (the arm on the kicking side goes back, the other forward)
+		-- (the arm on the kicking side goes back, the other forward; for a header both go back a little)
+		local mine = s == 0 and 0.5 or (side == s and 1 or -1)
 		return { -- (out from his sides for balance; hanging when he has lost it)
 			flex = (-4 - 26 * w * mine) * (1 - slump) + sway * side,
 			abd = (46 + 16 * w + 8 * S.high) * (1 - slump) + 20 * slump,
@@ -405,7 +538,7 @@ function M.pose(S)
 	local p = rig.pose({ arm_l = arm(1), arm_r = arm(-1) })
 	local r = p.root
 	r.x, r.y, r.yaw = S.x, S.y, math.deg(S.yaw)
-	r.pitch = -2 - 5 * w + 7 * slump + S.head.nod * 0.08
+	r.pitch = -2 - 5 * w * (1 - S.lean) + 7 * slump + S.head.nod * 0.08 * (1 - S.lean) - T.knee.lean * S.lean
 	r.roll = -s * 4.5 * w
 	p.head.nod, p.head.turn = S.head.nod - r.pitch * 0.5, S.head.turn
 	-- the hips as low as the knees want, and lower if a foot on the ground is far off
@@ -420,16 +553,63 @@ function M.pose(S)
 	end
 	r.lift = -crouch
 	local k = S.kick
+	local feet = {}
 	for _, side in ipairs({ 1, -1 }) do
 		local f = S.feet[side]
 		local toe = 0
 		if k and k.s == side then
-			toe = (k.flick and 16 or -14) * bump(S.t - k.tc, 0.12)
+			toe = (k.flick and 16 or (k.knee and 24 or -14)) * bump(S.t - k.tc, k.knee and 0.2 or 0.12)
 		end
-		if not rig.reach(p, side == 1 and "leg_l" or "leg_r", f.x, f.y, f.z, toe) then
-			S.strained = (S.strained or 0) + 1 -- (a foot he could not quite reach: counted for the tests)
+		feet[side] = { x = f.x, y = f.y, z = f.z, toe = toe }
+	end
+	local function legs(count, at)
+		for _, side in ipairs({ 1, -1 }) do
+			local f = (at and k.s == side) and at or feet[side]
+			local z, toe = f.z, f.toe
+			if not (k and k.s == side) then
+				-- (a foot his hips have risen away from leaves the ground with them, toes last)
+				local dx, dy = f.x - (r.x + lx * side * HIP_X), f.y - (r.y + ly * side * HIP_X)
+				local gap = HIP_Z + r.lift - z - sqrt(math.max(0, LEG * LEG - dx * dx - dy * dy))
+				if gap > 0 then
+					z, toe = z + gap, toe + math.min(28, gap * 900)
+				end
+			end
+			if not rig.reach(p, side == 1 and "leg_l" or "leg_r", f.x, f.y, z, toe) and count then
+				S.strained = (S.strained or 0) + 1 -- (a foot he could not quite reach: counted for the tests)
+			end
 		end
 	end
+	-- A header: he comes up so that the top of his head is right under the ball as it gets
+	-- there. A knee: the little that his hips are out by, with the leg as it will be at
+	-- the touch (measured with the leg where it is now, he would bob up to the ball and
+	-- down again either side of every touch).
+	if k and (k.head or k.knee) then
+		local near = bump(S.t - k.tc, 0.075)
+		if k.knee then -- (in from when the foot leaves the ground, and out by when it is down again)
+			near = S.t < k.tc and (S.t - k.t0) / (k.tc - k.t0) or 1 - (S.t - k.tc) / (k.t1 - k.tc)
+			near = clamp(near, 0, 1)
+			near = near * near * (3 - 2 * near)
+		end
+		if near > 0.003 then
+			local x, y, z
+			if k.head then
+				legs(false)
+				x, y, z = M.top(p, 2)
+				z = z + R
+			else
+				local cx, cy, cz = kick_path(S, k, k.tc)
+				legs(false, { x = cx, y = cy, z = cz, toe = 24 })
+				x, y, z = M.on_knee(p, k.s)
+			end
+			local dx, dy, dz = (k.bx - x) * near, (k.by - y) * near, (k.bz - z) * near
+			r.x, r.y, r.lift = r.x + dx, r.y + dy, r.lift + dz
+			if k.knee then -- (the lifted leg goes with him)
+				local f = feet[k.s]
+				f.x, f.y, f.z = f.x + dx, f.y + dy, f.z + dz
+			end
+		end
+	end
+	legs(true)
 	return p
 end
 

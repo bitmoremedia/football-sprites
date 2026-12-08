@@ -114,7 +114,12 @@ as `?pose=kick_2&still=1`; they are listed at the top of
 foot. The ball is a real one (gravity, bounce, roll, spin). He plans each
 touch when the one before is made, glides his hips under it, steps a foot that
 is left behind, and bends each leg to where its foot must be
-(`rig.reach`), so the boot meets the ball where and when it comes down. Most
+(`rig.reach`), so the boot meets the ball where and when it comes down. Now
+and then a touch sends it higher, to a knee or to his head, sometimes a few of
+those running: for a knee he leans back out of the ball's way and brings the
+knee up under it; for a header he gets under it, dips, and comes up through it
+with his head tipped back, sending it anywhere from just over his head to well
+above it (the top of the picture goes up with a high ball). Most
 touches are good, some are loose or high, and now and then one gets away: the
 ball drops, he sags, walks to it and flicks it up again. The name bar counts
 the touches. It is plain Lua with its own random numbers, so a `seed` always
@@ -172,7 +177,7 @@ Checks:
 
 ```bash
 luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
-luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot on the ball, nothing under the ground
+luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's kicking rules, the boot on the ball at the strike, a rewind drawn the same
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies and a kick, no errors in its log
@@ -184,7 +189,7 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | --- | --- |
 | `playground/doll/rig.lua`, `anim.lua`, `puppet.lua` | the skeleton, the in-betweens, and the hand-off to the shaders |
 | `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua`, `playground/render/ground.glb` | written by `tools/export_engine.py`; do not edit |
-| `playground/play/keepy.lua` | keepie-uppies: the ball, the touches, his body |
+| `playground/play/keepy.lua` | keepie-uppies: the ball, the touches (feet, knees, head), his body |
 | `playground/play/kick.lua` | kicking: the game's button, ball and aftertouch, and his pose from them |
 | `playground/render/ground.*` | the mown grass under the kicking |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |

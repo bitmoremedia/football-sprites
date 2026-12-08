@@ -73,9 +73,9 @@ local function view_turn(yaw, pitch)
 	return rig.mul(rig.mul(rig.rx(-pitch), rig.ry(-yaw)), { 1, 0, 0, 0, 0, 1, 0, -1, 0 })
 end
 
-local function view_matrix(yaw, pitch, pan_x, pan_y, cx, cy)
+local function view_matrix(yaw, pitch, pan_x, pan_y, cx, cy, up)
 	local R = view_turn(yaw, pitch)
-	local x, y, z = rig.mulv(R, CENTRE[1] + cx, CENTRE[2] + cy, CENTRE[3])
+	local x, y, z = rig.mulv(R, CENTRE[1] + cx, CENTRE[2] + cy, CENTRE[3] + (up or 0))
 	local m = vmath.matrix4()
 	m.c0 = vmath.vector4(R[1], R[4], R[7], 0)
 	m.c1 = vmath.vector4(R[2], R[5], R[8], 0)
@@ -465,6 +465,23 @@ function update(self, dt)
 	-- the camera goes with him, a little behind; kicking, it leans out after the ball and draws back
 	local k = math.min(1, 2.5 * dt)
 	local wx, wy, wide = S and S.x or 0, S and S.y or 0, 1
+	local up = 0
+	if S then
+		-- Keepie-uppies: a ball sent well over his head stays in the picture. The picture's
+		-- foot stays where it is and its top goes up to the ball: quickly out, slowly in again.
+		local W, H = window.get_size()
+		local half = math.max(self.span / 2, 0.4 * self.span * H / math.max(W, 1)) -- (as the render script fits the window)
+		half = half / math.max(0.3, math.cos(math.rad(self.pitch)))
+		local top = math.max(CENTRE[3] + half, bz + 0.25)
+		wide, up = (top - CENTRE[3] + half) / (2 * half), (top - CENTRE[3] - half) / 2
+		k = self.fixed_t and 1 or math.min(1, (wide > (self.widen or 1) and 5 or 0.7) * dt)
+		self.widen = (self.widen or wide) + (wide - (self.widen or wide)) * k
+		self.up = (self.up or up) + (up - (self.up or up)) * k
+		wide, k = self.widen, math.min(1, 2.5 * dt)
+	end
+	if not S then
+		self.up = (self.up or 0) * (1 - k)
+	end
 	if K then
 		local dx, dy = bx - K.x, by - K.y
 		local far = math.sqrt(dx * dx + dy * dy)
@@ -478,7 +495,7 @@ function update(self, dt)
 	self.cy = (self.cy or wy) + (wy - (self.cy or wy)) * k
 	self.widen = (self.widen or wide) + (wide - (self.widen or wide)) * k
 
-	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy),
+	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, self.up),
 		span = self.span * self.widen })
 	hud(self)
 	-- (tools/shot.mjs waits for this before it takes its picture; with a crowd, until its cost is known)
