@@ -167,6 +167,7 @@ local function layout(self, force)
 	local ids = { "kick" }
 	if kicking then
 		ids[#ids + 1] = "half"
+		ids[#ids + 1] = "foot"
 		ids[#ids + 1] = "demo"
 	end
 	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
@@ -213,6 +214,7 @@ function init(self)
 	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
+	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
@@ -296,6 +298,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
+		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		if was ~= message.kick then
 			-- (the pad comes or goes: nothing is left held on it)

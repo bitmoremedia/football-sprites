@@ -144,7 +144,12 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera opens behind him, so up the pitch is up the screen as in the game.
 `HOLD` under `MENU` says what a held kick is: the shot, or the punt of his own
-half. After a kick he can run after the ball and take it again; one that has
+half. `FOOT` says which foot he kicks with, his right or his left: his own
+ball is kicked with it, prodded on with it as he runs and stopped with it (a
+loose ball on the other side of him is kicked with the other), and a
+left-footed kick is a right-footed one in a mirror. The kicking leg comes
+across him: drawn back a little out to its own side, down through the ball,
+and up across the front of him. After a kick he can run after the ball and take it again; one that has
 gone is replaced by a ball served to his feet, rolled in or dropped in on the
 bounce.
 

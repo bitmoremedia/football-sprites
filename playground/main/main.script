@@ -132,7 +132,7 @@ local function kicking(self, on)
 	if on then
 		self.from = here(self)
 		self.seed = self.seed + 1
-		self.kick = kick.new({ seed = self.seed, punt = self.punt, serve = self.first_serve })
+		self.kick = kick.new({ seed = self.seed, punt = self.punt, foot = self.left and 1 or -1, serve = self.first_serve })
 		self.kick_part = 1
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable") -- (mown squares, to see the ball move over)
@@ -277,12 +277,12 @@ local function hud(self)
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
 	local cam = camera_name(self)
-	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt)
+	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, demo = self.demo_name })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, demo = self.demo_name })
 	end
 end
 
@@ -319,6 +319,11 @@ local function command(self, id, amount)
 		self.punt = not self.punt
 		if self.kick then
 			self.kick.punt = self.punt
+		end
+	elseif id == "foot" then
+		self.left = not self.left
+		if self.kick then
+			self.kick.foot = self.left and 1 or -1
 		end
 	elseif id == "run" then
 		run(self, not self.running)
@@ -384,6 +389,7 @@ function init(self)
 		self.cx, self.cy = self.keepy.x, self.keepy.y
 	end
 	self.punt = cfg("punt", 0) == 1
+	self.left = cfg("left", 0) == 1
 	self.follow = cfg("follow", 1) == 1
 	self.widen = 1
 	kick.tune.shooting = cfg("shooting", kick.tune.shooting)

@@ -555,6 +555,80 @@ do -- the stick let go: the ball stops in front of his feet as he does, and his 
 	check(#kicks_of(ev) == 1 and Sk.ball.vy < -5, "a pass asked for with his foot on the ball leaves on the tick the button comes up")
 end
 
+do -- the foot he kicks with, and the leg coming across him
+	local hold = G.kick.hold_ticks
+	local function shot(foot, n)
+		return play({ foot = foot }, function(S)
+			return { kick = S.tick >= 10 and S.tick < 10 + hold + 2, mx = 0, my = 0 }
+		end, n)
+	end
+	-- right-footed by default; his own ball is kicked with the foot he kicks with
+	check(kick.new().foot == -1 and kick.new({ foot = 1 }).foot == 1, "he is right-footed unless told he is left-footed")
+	check(shot(-1, 12).act.s == -1 and shot(1, 12).act.s == 1, "a ball at his feet is kicked with the foot he kicks with")
+	-- a left-footed kick is a right-footed one in a mirror, all the way through
+	local worst = 0
+	for _, n in ipairs({ 12, 10 + hold - 1, 10 + hold, 10 + hold + 3, 10 + hold + 7, 10 + hold + 20 }) do
+		local Sr, Sl = shot(-1, n), shot(1, n)
+		local Br, Bl = rig.bones((kick.pose(Sr, 1))), rig.bones((kick.pose(Sl, 1)))
+		for _, pair in ipairs({ { 1, 1 }, { 9, 10 }, { 11, 12 }, { 13, 14 }, { 10, 9 }, { 12, 11 }, { 14, 13 } }) do
+			local a, b = Br[pair[1]], Bl[pair[2]]
+			worst = math.max(worst, math.abs(a.x + b.x), math.abs(a.y - b.y), math.abs(a.z - b.z))
+		end
+		worst = math.max(worst, math.abs(Sr.ball.x + Sl.ball.x), math.abs(Sr.ball.y - Sl.ball.y))
+	end
+	check(worst < 0.004, "a left-footed shot is a right-footed one seen in a mirror")
+	-- the leg comes across him: back and out to its own side, then through and up across his front
+	for _, foot in ipairs({ -1, 1 }) do
+		local name = foot == 1 and "left" or "right"
+		local i = foot == 1 and 13 or 14
+		local Sb = shot(foot, 10 + math.floor(T.cock_by * (hold - 1) + 0.5))
+		local B = rig.bones((kick.pose(Sb, 1)))
+		check((B[i].x - Sb.x) * foot > T.stance and Sb.y - B[i].y < -0.1, name .. " foot: drawn back, out to its own side")
+		local Sf = shot(foot, 10 + hold + 7)
+		B = rig.bones((kick.pose(Sf, 1)))
+		check((B[i].x - Sf.x) * foot < -0.03 and Sf.y - B[i].y > 0.2 and B[i].z > 0.2, name .. " foot: its follow-through is up across the front of him")
+	end
+	-- left-footed, it is his left that prods the ball on and stops it
+	local Sl = play({ foot = 1 }, plan_pad({ { 0, 0 }, { 5, 1 } }), 5)
+	local Sr = play({ foot = -1 }, plan_pad({ { 0, 0 }, { 5, 1 } }), 5)
+	local tl, tr
+	for _ = 1, 40 do
+		kick.tick(Sl, { kick = false, mx = 1, my = 0 })
+		kick.tick(Sr, { kick = false, mx = 1, my = 0 })
+		for _, e in ipairs(Sl.events) do
+			tl = tl or (e.name == "touch" and Sl.tick)
+		end
+		for _, e in ipairs(Sr.events) do
+			tr = tr or (e.name == "touch" and Sr.tick)
+		end
+	end
+	check(tl and tl == tr, "left-footed he sets off on his left, and his first touch comes as soon")
+	local Bl, Br = rig.bones((kick.pose(Sl, 1))), rig.bones((kick.pose(Sr, 1)))
+	check(near(Bl[13].x - Sl.x, -(Br[14].x - Sr.x), 0.004) and near(Bl[13].y - Sl.y, Br[14].y - Sr.y, 0.004) and near(Bl[13].z, Br[14].z, 0.004), "his run is the right-footer's in a mirror")
+	for _ = 1, T.trap_on + 3 do
+		kick.tick(Sl, { kick = false, mx = 0, my = 0 })
+	end
+	local B = rig.bones((kick.pose(Sl, 1)))
+	check(Sl.trap and Sl.trap.s == 1 and near(B[13].x - Sl.x, T.trap_side, 0.012) and near(B[13].z, T.trap_up, 0.012), "and it is his left foot that goes up onto the ball")
+	-- the foot can be changed while he plays, and a kick on the run with his own ball uses it
+	local Sc = play(nil, plan_pad({ { 0, 0 }, { 5, 1 } }), 40)
+	Sc.foot = 1
+	local seen = {}
+	for i = 1, 60 do
+		kick.tick(Sc, { kick = i % 30 >= 28, mx = 1, my = 0 })
+		if Sc.act then
+			seen[Sc.act.s] = true
+		end
+	end
+	check(seen[1] and not seen[-1], "told he is left-footed as he runs, his kicks are left-footed from then")
+	-- a loose ball on the other side of him is kicked with the other foot
+	local So = kick.new({ serve = "none" })
+	So.ball.x, So.ball.y, So.ball.z, So.ball.px, So.ball.py, So.ball.pz = 0.08, -0.3, R, 0.08, -0.3, R
+	So.cool = 999
+	kick.tick(So, { kick = true, mx = 0, my = 0 })
+	check(So.act and So.act.s == 1, "a loose ball in front of his other foot is kicked with that one")
+end
+
 do -- the button locks the run, and the kick goes the way he was facing
 	-- running up the pitch; the button down; the stick then pulled left through the hold
 	local plan = { { 0, 0 }, { 5, 1 }, { 30, 1, true }, { 32, 3, true }, { 60, 3 } }

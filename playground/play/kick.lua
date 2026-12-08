@@ -69,7 +69,13 @@
 --     about his place or his facing is smoothed. Only his pose eases: his legs take a
 --     few ticks to get from standing into the run (M.tune.run_in), and he leans forward
 --     a little as they do, and back as he slows.
---   * The stick let go with the ball at his feet: as he stops his right foot goes up
+--   * He has a foot he kicks with (S.foot: his right, or his left). His own ball he
+--     kicks with it, prods on with it and stops with it; a loose ball that is on the
+--     other side of him he kicks with the other. A left-footed kick is a right-footed
+--     one seen in a mirror.
+--   * The kicking leg comes across him: drawn back a little out to its own side, down
+--     through the ball, and up across the front of him on the other.
+--   * The stick let go with the ball at his feet: as he stops his kicking foot goes up
 --     onto the ball, rests there, and comes back down (M.tune.trap_*). It rests on the
 --     ball's shoulder, on the foot's own side, toes up: the ball is half the height of
 --     his leg, and a foot put on the top of it folds the leg up and brings it across
@@ -128,7 +134,7 @@ M.tune = {
 	carry = 0.27,
 	fetch = 4.0,         -- a ball he has kicked further than this from him is given up, and another served
 	push = 0.14,         -- running, each touch knocks the ball this much further ahead of the carry spot before he catches it up (the game's dribble.push_distance, scaled, is 0.12). 0 = pinned to his feet
-	touch_at = 0.66,     -- how far through the run cycle his right boot comes to the ball: that is when it is touched
+	touch_at = 0.66,     -- how far through the run cycle his right boot comes to the ball: that is when it is touched (his left: half a cycle on)
 	-- running
 	stride = 2.1,        -- the ground he covers in one turn of the run cycle (both steps): the game's 5.7 m, scaled. DOWN: quicker legs
 	bob = 0.15,          -- 0 to 1, how much of the run cycle's rise and fall his hips keep. 0 = dead level
@@ -152,9 +158,9 @@ M.tune = {
 	side_back = 0.04,    -- and this far when the side of the boot does
 	hip_behind = 0.10,   -- the hips come to this far behind the ankle
 	lunge = 0.16,        -- but no further forward than this
-	side_share = 0.6,    -- how much of the way the kicking hip moves in behind the ball
+	side_share = 0.5,    -- how much of the way the kicking hip moves in behind the ball. DOWN: the leg comes further across him to it
 	side_most = 0.09,
-	cock = { -0.19, 0.012, 0.30 }, -- the ankle at the top of the back-swing: from the hip back, out, and its height
+	cock = { -0.19, 0.04, 0.30 }, -- the ankle at the top of the back-swing: from the hip back, out, and its height
 	-- when, as shares of the time a full hold takes
 	cock_by = 0.58,      -- the leg is drawn back by now, and comes down from here
 	snap_ticks = 2,      -- a boot that could not see the strike coming gets to the ball in this long
@@ -604,21 +610,26 @@ local function aftertouch(S, way, side)
 	b.at_ticks = b.at_ticks - 1
 end
 
--- which foot: running, the one that is behind him and coming through; standing, the one
--- the ball is in front of, his right when it is neither's
+-- which foot (1 his left, -1 his right): his own ball, the one he kicks with. A loose
+-- ball: running, the one that is behind him and coming through; standing, his other
+-- foot if the ball is in front of that one, and the one he kicks with if not.
 local function foot(S)
 	local b = S.ball
+	if S.own then
+		return S.foot
+	end
 	if S.speed > 0 then
 		local phase = (S.dist / M.tune.stride) % 1
 		return (phase >= 0.55 or phase < 0.05) and 1 or -1
 	end
 	local n = S.c.hold_ticks - 1
 	local a, l = ball_local(S, b.x + b.vx * n * S.c.dt, b.y + b.vy * n * S.c.dt)
-	if in_zone(S.c, a, l, R) and l > 0.015 then
-		return 1
+	if in_zone(S.c, a, l, R) and l * S.foot < -0.015 then
+		return -S.foot
 	end
-	return -1
+	return S.foot
 end
+
 
 -- The view's, stepped with the game's tick and kept in S (as legs is): the stick let go
 -- with the ball at his feet, his right foot goes onto it as he stops. S.trap says since
@@ -639,7 +650,7 @@ local function trap(S)
 		S.from = S.dist
 	end
 	if S.own and S.settle == 0 and S.move_dir == 0 and S.moved and not S.act and S.dist - S.from > 0.4 * T.stride then
-		S.trap = { t = S.tick, s = -1 }
+		S.trap = { t = S.tick, s = S.foot }
 	end
 	S.moved = S.move_dir ~= 0
 end
@@ -651,6 +662,7 @@ function M.new(opts)
 	local S = {
 		c = c, seed = (opts.seed or 1) % 2147483648, tick = 0,
 		punt = opts.punt and true or false,
+		foot = opts.foot == 1 and 1 or -1, -- the foot he kicks with: 1 his left, -1 his right (may be set at any time)
 		-- his run: the way he faces (1 to 8; yaw, the same in radians) and is running (0 = not),
 		-- his speed, where he is, the ground he has covered
 		dir = 1, yaw = 0, move_dir = 0, speed = 0, pspeed = 0, watch = 0,
@@ -697,9 +709,9 @@ local function move(S, way)
 			end
 		end
 		if S.speed == 0 and S.runs < 0.05 then
-			-- From standing he always sets off on the same foot: his right is the first to
-			-- come through, and to the ball if he has it. (S.dist is only ever his stride.)
-			S.dist = (T.touch_at - 0.22) * T.stride
+			-- From standing he always sets off on the same foot: the one he kicks with is the
+			-- first to come through, and to the ball if he has it. (S.dist is only ever his stride.)
+			S.dist = (T.touch_at + (S.foot == 1 and 0.5 or 0) - 0.22) * T.stride
 			S.pdist, S.t0, S.from = S.dist, S.dist, S.dist
 		end
 		S.move_dir, S.speed = way, c.run_speed -- one pace only, and at once
@@ -750,9 +762,10 @@ local function dribble(S)
 	else
 		local was = S.lead
 		if S.move_dir ~= 0 then
-			-- has his right boot come to it in this tick's ground? (Not with a kick on its way.)
-			local now = (S.dist / T.stride - T.touch_at) % 1
-			if now < (S.pdist / T.stride - T.touch_at) % 1 and S.dist > S.pdist and not (S.hold or S.swing or S.act) then
+			-- has his boot come to it in this tick's ground? (Not with a kick on its way.)
+			local at = T.touch_at + (S.foot == 1 and 0.5 or 0)
+			local now = (S.dist / T.stride - at) % 1
+			if now < (S.pdist / T.stride - at) % 1 and S.dist > S.pdist and not (S.hold or S.swing or S.act) then
 				S.t0, S.L0, S.bump = S.dist - now * T.stride, S.lead, T.push
 				emit(S, "touch")
 			end
@@ -901,19 +914,20 @@ local function meet(s, a, l, z, side_foot)
 end
 
 -- What a kick looks like at the strike (X) and at the top of its follow-through (F), and
--- when. F's foot is the ankle then: ahead of the hips, across, and its height. Degrees; twist (+ = the trunk turned to the kicking side) and roll (- = leaning away
+-- when. F's foot is the ankle then: ahead of the hips, across (- = over to the side of the
+-- leg he stands on: the leg comes across him), and its height. Degrees; twist (+ = the trunk turned to the kicking side) and roll (- = leaning away
 -- from the kicking leg) are for a left foot, and turned over for a right. o is the arm
 -- across from the kicking leg, k the one on its side: f forward, a out to the side.
 local LOOK = {
 	pass = { reach = 3.5, hold = 4.5, down = 11, carry = 0.015, turn = 65,
 		X = { pitch = 4, twist = -3, roll = -4, toe = 0, of = 22, oa = 44, kf = -20, ka = 34 },
-		F = { pitch = 3, twist = -9, roll = -3, toe = 0, of = 26, oa = 36, kf = -22, ka = 38, foot = { 0.20, 0.0, 0.16 } } },
+		F = { pitch = 3, twist = -9, roll = -3, toe = 0, of = 26, oa = 36, kf = -22, ka = 38, foot = { 0.18, -0.05, 0.16 } } },
 	shot = { reach = 5, hold = 7, down = 17.5, carry = 0.035, turn = 0,
 		X = { pitch = 9, twist = -4, roll = -8, toe = 38, of = 30, oa = 62, kf = -32, ka = 44 },
-		F = { pitch = 4, twist = -22, roll = -4, toe = 30, of = 44, oa = 40, kf = -40, ka = 56, foot = { 0.27, -0.04, 0.29 } } },
+		F = { pitch = 4, twist = -22, roll = -4, toe = 30, of = 44, oa = 40, kf = -40, ka = 56, foot = { 0.235, -0.10, 0.29 } } },
 	punt = { reach = 5, hold = 7, down = 17.5, carry = 0.03, turn = 0,
 		X = { pitch = -6, twist = -4, roll = -8, toe = 30, of = 26, oa = 66, kf = -30, ka = 48 },
-		F = { pitch = -13, twist = -18, roll = -4, toe = 24, of = 36, oa = 52, kf = -38, ka = 60, foot = { 0.26, -0.03, 0.44 } } },
+		F = { pitch = -13, twist = -18, roll = -4, toe = 24, of = 36, oa = 52, kf = -38, ka = 60, foot = { 0.235, -0.09, 0.44 } } },
 }
 -- the top of the back-swing, and standing
 local COCK = { pitch = -4, twist = 14, roll = -3, toe = 25, of = -12, oa = 48, kf = 14, ka = 32 }
