@@ -9,7 +9,8 @@
 -- (pad/touch.lua and its pictures, brought over from the game): a floating stick, which
 -- starts wherever a thumb comes down in the bottom left part of the screen, and FIRE on
 -- the right, one finger each. What the last kick was is at the top, and MENU has HOLD,
--- which says what a held kick is (the shot, or the punt).
+-- which says what a held kick is (the shot, or the punt), and DEMO, which has the pad
+-- play by itself (each press the next demo, and after the last, none).
 --
 -- Everything is laid out in window pixels inside the safe area: the part of the window
 -- clear of a phone's notch, rounded corners and home bar. In a browser that comes from the
@@ -164,6 +165,7 @@ local function layout(self, force)
 	local ids = { "play", "run", "snap", "keepy", "kick" }
 	if kicking then
 		ids[#ids + 1] = "half"
+		ids[#ids + 1] = "demo"
 	end
 	ids[#ids + 1] = "zoom"
 	ids[#ids + 1] = "camera"
@@ -206,6 +208,7 @@ function init(self)
 	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
 	button(self, "kick", "KICKING", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
+	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
 	button(self, "camera", "CAMERA", { menu = true })
@@ -288,6 +291,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
+		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		if was ~= message.kick then
 			-- (the pad comes or goes: nothing is left held on it)
 			for ptr in pairs(self.on) do

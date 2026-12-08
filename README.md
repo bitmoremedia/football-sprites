@@ -169,10 +169,12 @@ bounce.
   standing foot down for the strike.
 
 The grass is mown in squares while he kicks, and the camera goes out after the
-ball, so that its pace and its bend can be seen. `?kick=1&demo=shot&curl=1`
-plays a standing kick by itself (`pass`, `shot`, `volley`, `miss`), and
-`?kick=1&demo=run` or `demo=turns` plays the stick too: a run, a pass in stride
-and a shot on the run, or a turn through each of the 8 ways.
+ball, so that its pace and its bend can be seen. `DEMO` under `MENU` has the
+pad play by itself, each press the next: `RUN` (a run, a pass in stride and a
+shot on the run), `TURNS` (through each of the 8 ways), then a standing `PASS`,
+`SHOT` and `VOLLEY`, over and over; touching the pad takes him back. The same
+are `?kick=1&demo=run` and so on in the address (with `miss` too, and `curl`
+for the stick after a standing kick).
 
 **How many can a phone carry?** `?dolls=22` (or
 `--config=playground.dolls=22`) stands 21 more round him in two teams, every

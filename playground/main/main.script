@@ -15,7 +15,9 @@
 -- 8 ways, which runs him about and bends a ball he has just kicked; and FIRE on the right
 -- (X or space: tap to pass, hold to shoot). The stick is the screen's: up is up the
 -- screen, wherever the camera has been turned to. Under MENU, HOLD says what a held kick
--- is: the SHOT, or the PUNT of his own half.
+-- is: the SHOT, or the PUNT of his own half; and DEMO has the pad play by itself (a RUN
+-- with a pass and a shot, TURNS through the 8 ways, a standing PASS, SHOT or VOLLEY, over
+-- and over) until the pad is touched.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -105,6 +107,7 @@ local function leave(self)
 		self.cur = here(self)
 		self.cur.root.x, self.cur.root.y = nil, nil -- (back to the middle, by a cut)
 		self.keepy, self.kick, self.demo, self.drop = nil, nil, nil, 0
+		self.demo_name, self.demo_loop = nil, nil
 		self.from = anim.copy(self.cur)
 	end
 	self.u, self.tween, self.held = 0, TWEEN_S, 0
@@ -136,6 +139,26 @@ local function kicking(self, on)
 			self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
 		end
 	end
+end
+
+-- A demo: kicking begun afresh with the pad playing by itself (no name: back to the pad).
+-- The standing ones are a kick each: loop has them begun again when it is over.
+local DEMOS = { "run", "turns", "pass", "shot", "volley" }
+local function demo(self, name, loop)
+	local was = self.kick and { self.yaw, self.pitch, self.pan_x, self.pan_y }
+	self.first_serve = name == "volley" and "lob" or nil
+	kicking(self, true)
+	self.first_serve = nil
+	if was then -- (the camera stays where it has been put)
+		self.yaw, self.pitch, self.pan_x, self.pan_y = was[1], was[2], was[3], was[4]
+	end
+	self.demo_name, self.demo_loop, self.demo_over = name, loop, 0
+	self.demo = name and kick.demo(name, name == "shot" and 1 or 0) or nil
+end
+
+-- the pad has been touched: it is the player's again, from where he stands
+local function take_over(self)
+	self.demo, self.demo_name, self.demo_loop = nil, nil, nil
 end
 
 -- What the pad says this tick: the button, and the stick as the game takes it (up the
@@ -253,11 +276,11 @@ local function hud(self)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt)
-		.. tostring(self.kick ~= nil)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, demo = self.demo_name })
 	end
 end
 
@@ -281,6 +304,15 @@ local function command(self, id, amount)
 		juggle(self, not self.keepy)
 	elseif id == "kick" then
 		kicking(self, not self.kick)
+	elseif id == "demo" then
+		-- (the next of them, and after the last, none)
+		local i = 0
+		for n, name in ipairs(DEMOS) do
+			if name == self.demo_name then
+				i = n
+			end
+		end
+		demo(self, DEMOS[i + 1], true)
 	elseif id == "half" then
 		self.punt = not self.punt
 		if self.kick then
@@ -359,7 +391,8 @@ function init(self)
 		self.first_serve = nil
 		self.u = 1
 		if cfg("demo", nil) then
-			self.demo = kick.demo(cfg("demo", nil), cfg("curl", 0))
+			self.demo_name = cfg("demo", nil)
+			self.demo = kick.demo(self.demo_name, cfg("curl", 0))
 		end
 		for _ = 1, math.floor((self.fixed_t or 0) * kick.game.ticks + 0.5) do
 			kick.tick(self.kick, pad_now(self))
@@ -440,6 +473,14 @@ function update(self, dt)
 				self.kick_part, n = self.kick_part - 1, n + 1
 			end
 			self.kick_part = math.min(self.kick_part, 1) -- (a long frame is not caught up on)
+			-- (a standing demo is one kick: a few seconds to see it go, and it is begun again)
+			if self.demo_loop and self.demo_name ~= "run" and self.demo_name ~= "turns" and K.kicks + K.misses > 0 then
+				self.demo_over = self.demo_over + dt
+				if self.demo_over > 3.5 then
+					demo(self, self.demo_name, true)
+					K = self.kick
+				end
+			end
 		end
 		target = kick.pose(K, self.kick_part)
 		bx, by, bz, bq = kick.ball(K, self.kick_part)
@@ -551,6 +592,9 @@ function on_message(self, message_id, message)
 		if message.x then
 			self.pad.x, self.pad.y = message.x, message.y
 		end
+		if self.demo and (message.kick or (message.x and (message.x ~= 0 or message.y ~= 0))) then
+			take_over(self)
+		end
 	end
 end
 
@@ -608,6 +652,9 @@ function on_input(self, action_id, action)
 	if self.kick and PAD[action_id] then
 		if action.pressed or action.released then
 			self.pad[PAD[action_id]] = action.pressed and true or false
+			if action.pressed and self.demo then
+				take_over(self)
+			end
 		end
 		return
 	end
