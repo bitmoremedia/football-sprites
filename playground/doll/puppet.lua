@@ -57,6 +57,15 @@ function M.ball(model, shadow)
 	return c
 end
 
+--- How tall the ball is drawn, as a share of how tall the camera has it (1 / the view's
+-- stretch keeps it round in a stretched view)
+function M.ball_shape(c, tall)
+	if tall ~= c.tall then
+		c.tall = tall
+		go.set(c.model, "shape", V4(tall, 0, 0, 0))
+	end
+end
+
 --- Put the ball at x, y, z turned by the quaternion q (x, y, z, w), or hide it (x = nil)
 function M.ball_at(c, x, y, z, q)
 	local shown = x ~= nil

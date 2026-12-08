@@ -142,7 +142,24 @@ stick, which starts wherever a thumb comes down in the bottom left part of the
 screen, snapped to 8 ways; and `FIRE` (tap to pass, hold to shoot). On a
 keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
-the camera opens behind him, so up the pitch is up the screen as in the game.
+the camera is behind him, so up the pitch is up the screen as in the game.
+
+He is on football-game's pitch, drawn to this world's scale (its lines are in
+`render/ground.fp`, from the copy of that game's numbers in `play/kick.lua`),
+and kicking opens in the **game's view** (`CAMERA: GAME`). football-game puts
+its pitch on the screen as long up it as it is wide across it, and draws a
+height straight up the screen at 0.75 of its length. That is a camera looking
+53 degrees down with the picture stretched 1.25 times up the screen, and
+everything here is drawn by that one rule: a metre of running covers the same
+screen in all 8 ways (from a plain camera at 42 degrees, running up the
+screen covered two thirds of what running across it did), and a boot that is
+on the ball is drawn on it. He is drawn a quarter taller than he is for it;
+the ball alone is kept round. The view is fixed, and as near as the game
+opens, which on a phone is small: `ZOOM` steps it, between the game's own
+nearest and furthest. `CAMERA` changes it for the `FREE` camera, from behind
+him at 42 degrees, which can be turned and slid about: for a close look, and
+for replays, since his pose is worked out from the game's state alone and can
+be drawn from anywhere.
 `HOLD` under `MENU` says what a held kick is: the shot, or the punt of his own
 half. `FOOT` says which foot he kicks with, his right or his left: his own
 ball is kicked with it, prodded on with it as he runs and stopped with it (a

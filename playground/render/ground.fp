@@ -1,7 +1,10 @@
 #version 140
 
 // Grass mown in squares, two tones of the playground's green: something for the eye to
-// measure a moving ball against. mow.w is the side of a square in metres.
+// measure a moving ball against. mow.w is the side of a square in metres. Over it, the
+// lines of football-game's pitch at this world's scale (main/main.script sets them from
+// play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
+// it runs along y.
 
 in highp vec2 var_at;
 
@@ -11,7 +14,55 @@ uniform fs_uniforms
 {
     mediump vec4 grass;
     mediump vec4 mow;
+    highp vec4 pitch_a;   // half its length, half its width, half a line's width, 1 = draw the lines
+    highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
+    highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
+    highp vec4 pitch_d;   // goal: half width, depth; corner arc radius
 };
+
+// how much of a line's paint is here, d from its middle
+float paint(float d)
+{
+    float w = max(fwidth(d), 1e-5);
+    return 1.0 - smoothstep(pitch_a.z - w, pitch_a.z + w, abs(d));
+}
+
+// the sides of a box: half its width across, from y0 to y1 along
+float box(vec2 p, float hw, float y0, float y1)
+{
+    float inx = step(abs(p.x), hw + pitch_a.z);
+    float iny = step(y0 - pitch_a.z, p.y) * step(p.y, y1 + pitch_a.z);
+    float sides = paint(abs(p.x) - hw) * iny;
+    float ends = max(paint(p.y - y0), paint(p.y - y1)) * inx;
+    return max(sides, ends);
+}
+
+// an oval line of radius r across (r times the ovals' share along), about c
+float oval(vec2 p, vec2 c, float r)
+{
+    vec2 q = vec2(p.x - c.x, (p.y - c.y) / pitch_c.w);
+    return paint(length(q) - r);
+}
+
+float lines(vec2 at)
+{
+    float L = pitch_a.x, W = pitch_a.y;
+    // (both halves are the same: the far one is this one turned round)
+    vec2 p = vec2(abs(at.x), -abs(at.y)); // the goal line at y = -L
+    float k = box(at, W, -L, L);                                  // touchlines and goal lines
+    k = max(k, paint(at.y) * step(abs(at.x), W));                 // halfway
+    k = max(k, oval(at, vec2(0.0), pitch_c.z));                   // centre circle
+    k = max(k, 1.0 - smoothstep(0.0, 1.0, (length(at) - 2.0 * pitch_a.z) / max(fwidth(at.x), 1e-5)));  // centre spot
+    k = max(k, box(p, pitch_b.y, -L, -L + pitch_b.x));            // penalty area
+    k = max(k, box(p, pitch_b.w, -L, -L + pitch_b.z));            // goal area
+    k = max(k, box(p, pitch_d.x, -L - pitch_d.y, -L));            // the goal
+    vec2 spot = vec2(0.0, -L + pitch_c.x);
+    k = max(k, 1.0 - smoothstep(0.0, 1.0, (length(p - spot) - 2.0 * pitch_a.z) / max(fwidth(at.x), 1e-5)));
+    k = max(k, oval(p, spot, pitch_c.y) * step(-L + pitch_b.x, p.y)); // the arc, outside the area
+    float inside = step(p.x, W) * step(-L, p.y);
+    k = max(k, oval(p, vec2(W, -L), pitch_d.z) * inside);          // corner arcs
+    return k;
+}
 
 // 0 in one band and 1 in the next, along one direction, soft over about a pixel
 float bands(float t)
@@ -26,5 +77,7 @@ void main()
     float a = bands(var_at.x / mow.w);
     float b = bands(var_at.y / mow.w);
     float k = a + b - 2.0 * a * b;
-    out_fragColor = vec4(mix(grass.rgb, mow.rgb, k), 1.0);
+    vec3 green = mix(grass.rgb, mow.rgb, k);
+    float white = pitch_a.w > 0.5 ? lines(var_at) : 0.0;
+    out_fragColor = vec4(mix(green, vec3(0.93, 0.96, 0.9), white * 0.9), 1.0);
 }

@@ -6,7 +6,10 @@
 -- window pixels.
 --
 -- The world is in metres with z up. The camera is orthographic: main/main.script posts
--- "camera" with its view matrix and how many metres of the world fill the window's height.
+-- "camera" with its view matrix and how many metres of the world fill the window's height
+-- (span), or its width (across, the game's view in an upright window). stretch draws it
+-- that many times taller: the game's view, whose ground is as long up the screen as it is
+-- wide across it.
 
 local GRASS = vmath.vector4(90 / 255, 160 / 255, 63 / 255, 1)
 
@@ -23,6 +26,8 @@ function on_message(self, message_id, message)
 	if message_id == hash("camera") then
 		self.view = message.view
 		self.span = message.span
+		self.across = message.across
+		self.stretch = message.stretch or 1
 	end
 end
 
@@ -41,9 +46,13 @@ function update(self)
 	-- the world
 	local h = self.span / 2
 	local w = h * W / H
-	if w < 0.8 * h then -- (an upright window: wide enough for him to lie down in)
+	if self.across then
+		w = self.across / 2
+		h = w * H / W
+	elseif w < 0.8 * h then -- (an upright window: wide enough for him to lie down in)
 		w, h = 0.8 * h, 0.8 * h * H / W
 	end
+	h = h / (self.stretch or 1)
 	render.set_view(self.view)
 	render.disable_state(graphics.STATE_BLEND)
 	render.disable_state(graphics.STATE_CULL_FACE)

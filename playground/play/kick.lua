@@ -108,6 +108,14 @@ local min, max, floor = math.min, math.max, math.floor
 -- football-game's own numbers (match/config/defaults.lua): its metres, its ticks
 M.game = {
 	ticks = 60,
+	-- (match/view/config.lua, camera and sizes: how its pitch is put on the screen)
+	view = { portrait_span_m = 26.0, landscape_span_m = 19.5, zoom_min_m = 7.5, zoom_max_m = 90, height_k = 0.75 },
+	-- (its pitch: lengths along it are 0.75 of real football's, so its circles are ovals)
+	pitch = {
+		length = 90.0, width = 68.0, line_width = 0.12, goal_width = 11.0, goal_depth = 0.9,
+		penalty_area_depth = 12.375, penalty_area_width = 40.32, goal_area_depth = 4.125, goal_area_width = 18.32,
+		penalty_spot = 8.25, penalty_arc_radius = 9.15, centre_circle_radius = 9.15, corner_arc_radius = 1.0, oval_along = 0.75,
+	},
 	kick = {
 		hold_ticks = 10, swing_window_ticks = 10, watch_ticks = 24, cooldown_ticks = 14,
 		reach = 1.85, reach_back = 0.55, max_contact_height = 0.8,
@@ -653,6 +661,12 @@ local function trap(S)
 		S.trap = { t = S.tick, s = S.foot }
 	end
 	S.moved = S.move_dir ~= 0
+end
+
+--- How many of this playground's metres one of football-game's is (the ball's size here
+-- over its size there): its pitch and its camera's spans, times this, are this world's.
+function M.scale()
+	return R / M.game.ball.radius
 end
 
 function M.new(opts)

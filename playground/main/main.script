@@ -18,6 +18,10 @@
 -- is: the SHOT, or the PUNT of his own half; and DEMO has the pad play by itself (a RUN
 -- with a pass and a shot, TURNS through the 8 ways, a standing PASS, SHOT or VOLLEY, over
 -- and over) until the pad is touched.
+-- Kicking is seen in the GAME's view, on football-game's pitch: fixed, as that game puts
+-- its pitch on the screen (see GAME_PITCH below), and as near as that game opens (ZOOM
+-- steps it). CAMERA changes it for the FREE one, from behind him, which can be turned
+-- and slid about as the poses' camera can: for looking closely, and for replays.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -53,7 +57,15 @@ local RUN_S = 0.62        -- one stride of the run: both steps
 local CENTRE = { 0, 0, 0.5 }
 local CAMERAS = { { "MATCH", poses.VIEW_YAW, -14 }, { "SHEET", poses.VIEW_YAW, poses.VIEW_PITCH }, { "FRONT", 0, -10 } }
 local GROUND = "/ground#model"
-local KICK_CAMERA = { 180, -42 } -- kicking opens seen from behind him, as the game is: up the pitch is up the screen
+local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
+-- The game's view. football-game puts its pitch on the screen as long up it as it is wide
+-- across it, and draws a height straight up the screen at sizes.height_k (0.75) of its
+-- length. That is a camera looking down at atan(1 / 0.75), 53 degrees, with the picture
+-- stretched up the screen by 1 / sin of that, 1.25. Everything is drawn by that one rule
+-- here, so running covers the same screen whichever way he goes, and a boot that is on
+-- the ball is drawn on it. (The ball alone is kept round: doll/puppet.lua ball_shape.)
+local GAME_PITCH = math.deg(math.atan(1 / kick.game.view.height_k))
+local GAME_STRETCH = 1 / math.sin(math.rad(GAME_PITCH))
 local LOOK_AHEAD_S = 0.3   -- kicking: the camera aims this many seconds of his running ahead of him
 local FOLLOW_RATE = 5.0    -- 1/s, and closes on that this quickly (football-game's camera.follow_rate)
 local STICK_KEEP = math.cos(math.rad(22.5 + require("pad.config").hysteresis_deg)) -- (football-game's mapper.resolve)
@@ -100,10 +112,29 @@ local function here(self)
 	return p
 end
 
+-- Kicking's camera: the game's view, fixed (on), or the free one from behind him that can
+-- be turned (off). The free one is put back where it was left.
+local function game_view(self, on)
+	if on and not self.game then
+		self.free = { self.yaw, self.pitch, self.pan_x, self.pan_y }
+		self.yaw, self.pitch, self.pan_x, self.pan_y = 180, -GAME_PITCH, 0, 0
+	elseif self.game and not on then
+		local f = self.free or { KICK_CAMERA[1], KICK_CAMERA[2], 0, 0 }
+		self.yaw, self.pitch, self.pan_x, self.pan_y = f[1], f[2], f[3], f[4]
+	end
+	self.game = on and true or false
+	self.cx, self.cy, self.widen = nil, nil, nil
+end
+
 -- out of keepie-uppies or kicking, back to the poses
 local function leave(self)
 	if self.kick then
 		msg.post(GROUND, "disable")
+		if self.game then -- (the poses are not seen in the game's view: as the pose sheet has them)
+			local c = CAMERAS[2]
+			self.game, self.free = false, nil
+			self.yaw, self.pitch, self.pan_x, self.pan_y = c[2], c[3], 0, 0
+		end
 	end
 	if self.keepy or self.kick then
 		self.cur = here(self)
@@ -138,7 +169,9 @@ local function kicking(self, on)
 		msg.post(GROUND, "enable") -- (mown squares, to see the ball move over)
 		self.running, self.auto = false, false
 		if not self.still then
+			-- (the game's view; CAMERA changes it for the free one, from behind him)
 			self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
+			game_view(self, true)
 		end
 	end
 end
@@ -147,12 +180,12 @@ end
 -- The standing ones are a kick each: loop has them begun again when it is over.
 local DEMOS = { "run", "turns", "pass", "shot", "volley" }
 local function demo(self, name, loop)
-	local was = self.kick and { self.yaw, self.pitch, self.pan_x, self.pan_y }
+	local was = self.kick and { self.yaw, self.pitch, self.pan_x, self.pan_y, self.game, self.free, self.game_zoom }
 	self.first_serve = name == "volley" and "lob" or nil
 	kicking(self, true)
 	self.first_serve = nil
 	if was then -- (the camera stays where it has been put)
-		self.yaw, self.pitch, self.pan_x, self.pan_y = was[1], was[2], was[3], was[4]
+		self.yaw, self.pitch, self.pan_x, self.pan_y, self.game, self.free, self.game_zoom = was[1], was[2], was[3], was[4], was[5], was[6], was[7]
 	end
 	self.demo_name, self.demo_loop, self.demo_over = name, loop, 0
 	self.demo = name and kick.demo(name, name == "shot" and 1 or 0) or nil
@@ -254,6 +287,9 @@ local function run(self, on)
 end
 
 local function camera_name(self)
+	if self.kick then
+		return self.game and "GAME" or "FREE", 0
+	end
 	for i, c in ipairs(CAMERAS) do
 		if self.yaw == c[2] and self.pitch == c[3] and self.pan_x == 0 and self.pan_y == 0 then
 			return c[1], i
@@ -287,6 +323,12 @@ local function hud(self)
 end
 
 local function zoom(self, k)
+	if self.game then
+		-- (the game's view: between the game's own nearest and furthest)
+		local v = kick.game.view
+		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(v.zoom_max_m / v.landscape_span_m, (self.game_zoom or 1) * k))
+		return
+	end
 	self.span = math.max(0.5, math.min(6, self.span * k))
 end
 
@@ -333,6 +375,8 @@ local function command(self, id, amount)
 		zoom(self, 1 / (1 + (amount or 0.12)))
 	elseif id == "zoom_out" then
 		zoom(self, 1 + (amount or 0.12))
+	elseif id == "camera" and self.kick then
+		game_view(self, not self.game)
 	elseif id == "camera" then
 		local _, i = camera_name(self)
 		local c = CAMERAS[i % #CAMERAS + 1]
@@ -346,6 +390,12 @@ function init(self)
 	local cfg = settings()
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
 	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
+	-- football-game's pitch, at this world's scale, for the grass to draw (render/ground.fp)
+	local P, k = kick.game.pitch, kick.scale()
+	go.set(GROUND, "pitch_a", vmath.vector4(P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k, 1))
+	go.set(GROUND, "pitch_b", vmath.vector4(P.penalty_area_depth * k, P.penalty_area_width / 2 * k, P.goal_area_depth * k, P.goal_area_width / 2 * k))
+	go.set(GROUND, "pitch_c", vmath.vector4(P.penalty_spot * k, P.penalty_arc_radius * k, P.centre_circle_radius * k, P.oval_along))
+	go.set(GROUND, "pitch_d", vmath.vector4(P.goal_width / 2 * k, P.goal_depth * k, P.corner_arc_radius * k, 0))
 	self.cx, self.cy, self.drop = 0, 0, 0
 	msg.post(GROUND, "disable")
 	self.keys = {}
@@ -390,6 +440,7 @@ function init(self)
 	end
 	self.punt = cfg("punt", 0) == 1
 	self.left = cfg("left", 0) == 1
+	self.game_zoom = cfg("gz", nil) -- (for tools/shot.mjs: how near the game's view is, 1 = as the game opens)
 	self.follow = cfg("follow", 1) == 1
 	self.widen = 1
 	kick.tune.shooting = cfg("shooting", kick.tune.shooting)
@@ -575,6 +626,9 @@ function update(self, dt)
 		-- (a picture held at one moment has no easing to trail by: it aims where the eased camera would be)
 		local look = self.fixed_t and LOOK_AHEAD_S - 1 / FOLLOW_RATE or LOOK_AHEAD_S
 		wx, wy, wide = hx + dx * out + hvx * look, hy + dy * out + hvy * look, 2 + 0.3 * near
+		if self.game then
+			wide = 1 -- (the game's view is as near as it is set: ZOOM)
+		end
 		k = 1 - math.exp(-FOLLOW_RATE * dt)
 		if self.fixed_t then
 			k = 1
@@ -584,8 +638,22 @@ function update(self, dt)
 	self.cy = (self.cy or wy) + (wy - (self.cy or wy)) * k
 	self.widen = (self.widen or wide) + (wide - (self.widen or wide)) * k
 
-	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, self.up),
-		span = self.span * self.widen })
+	if self.game and K then
+		-- football-game's own nearness: so much of the pitch up a window on its side, so much across an upright one
+		local v, W, H = kick.game.view, window.get_size()
+		local z = (self.game_zoom or 1) * kick.scale()
+		local view = view_matrix(self.yaw, self.pitch, 0, 0, self.cx, self.cy, 0)
+		puppet.ball_shape(self.ball, 1 / GAME_STRETCH)
+		if H > W then
+			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = GAME_STRETCH })
+		else
+			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = GAME_STRETCH })
+		end
+	else
+		puppet.ball_shape(self.ball, 1)
+		msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, self.up),
+			span = self.span * self.widen })
+	end
 	hud(self)
 	-- (tools/shot.mjs waits for this before it takes its picture; with a crowd, until its cost is known)
 	if html5 and self.frame == (self.crowd and 120 or 12) then
@@ -629,6 +697,11 @@ function on_input(self, action_id, action)
 		if self.pinch and d > 1 then
 			-- two fingers: apart or together zooms, moved together slides the view
 			zoom(self, self.pinch / d)
+			if self.game then -- (the game's view does not slide off him)
+				self.pinch, self.pinch_x, self.pinch_y = d, mx, my
+				self.drag = nil
+				return true
+			end
 			local W, H = window.get_size()
 			local span = self.span * (self.widen or 1)
 			local m_per_px = math.max(span / H, 0.8 * span / W) -- (as the render script fits the window)
@@ -646,7 +719,7 @@ function on_input(self, action_id, action)
 			self.drag = { x = action.screen_x, y = action.screen_y }
 		elseif action.released then
 			self.drag = nil
-		elseif self.drag then
+		elseif self.drag and not self.game then -- (the game's view is fixed)
 			local W = window.get_size()
 			local dx, dy = action.screen_x - self.drag.x, action.screen_y - self.drag.y
 			self.drag.x, self.drag.y = action.screen_x, action.screen_y
@@ -677,7 +750,7 @@ function on_input(self, action_id, action)
 		command(self, KEYS[action_id])
 	else
 		for i, cam in ipairs(CAMERAS) do
-			if action_id == hash("key_" .. i) then
+			if action_id == hash("key_" .. i) and not self.kick then
 				self.yaw, self.pitch, self.pan_x, self.pan_y = cam[2], cam[3], 0, 0
 			end
 		end
