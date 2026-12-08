@@ -23,6 +23,8 @@
 --   * He cannot kick again for cooldown_ticks, or watch_ticks after a power kick.
 -- And of its player.lua and dribble.lua (as the game ships them: dribble.sticky and
 -- dribble.pivot both 1):
+--   * (A spike, opts.any: the stick not snapped, and he faces and runs any way at all.
+--     All else is as below, a way being any number from 1 to under 9.)
 --   * The stick is snapped to 8 ways. Pushed, he faces that way and runs at his one pace,
 --     both on that tick: no speeding up, no turning circle, no speed lost in a turn
 --     (that game's rule, and kept here). Let go, he slows to a stop.
@@ -227,6 +229,20 @@ local function snap8(mx, my, deadzone)
 		return my > 0 and 2 or 8
 	end
 	return my > 0 and 4 or 6
+end
+
+-- A SPIKE, not football-game's: the stick as any way at all. The same numbering, 1 up the
+-- pitch and round to his left in eighths of a turn, with everything between (1 to under 9).
+local function any_way(mx, my, deadzone)
+	if not (mx == mx and my == my) or mx * mx + my * my <= deadzone * deadzone then
+		return 0
+	end
+	return 1 + (atan2(my, mx) / (pi / 4)) % 8
+end
+
+-- the nearest of the 8 ways to a way (itself, when it is one of them)
+local function eighth(way)
+	return (floor(way + 0.5) - 1) % 8 + 1
 end
 
 -- trig.turn_signed: eighths of a turn from way a to way b, + to the left, 4 for straight back
@@ -565,7 +581,7 @@ local function strike(S, kind)
 	b.vx, b.vy, b.vz, b.spin, b.lift = fx * vh, fy * vh, vz, 0, lift
 	b.at_ticks, b.at_curl, b.at_before = c.window, 0, 0
 	-- (kick.aftertouch_limits: a kick struck on a diagonal can be given less curl)
-	b.at_dir, b.at_max = S.dir, c.curl_max * (S.dir % 2 == 0 and c.diagonal_curl or 1)
+	b.at_dir, b.at_max = S.dir, c.curl_max * (eighth(S.dir) % 2 == 0 and c.diagonal_curl or 1)
 	b.struck, b.rest = S.tick, nil
 	S.busy = BUSY[kind]
 	S.kicks = S.kicks + 1
@@ -596,6 +612,10 @@ local function aftertouch(S, way, side)
 	if side == nil then
 		-- the stick against the kick: square to it or on a diagonal bends it, along it or back does not
 		local turn = way ~= 0 and turn_signed(b.at_dir, way) or 0
+		if S.any then -- (any way: as the nearest eighth of a turn from the kick)
+			turn = floor(turn + 0.5)
+			turn = turn == -4 and 4 or turn
+		end
 		side = (turn == 2 and 1) or (turn == -2 and -1) or 0
 		if turn == 1 or turn == 3 then
 			side = c.diagonal_stick
@@ -676,7 +696,8 @@ function M.new(opts)
 	local S = {
 		c = c, seed = (opts.seed or 1) % 2147483648, tick = 0,
 		punt = opts.punt and true or false,
-		foot = opts.foot == 1 and 1 or -1, -- the foot he kicks with: 1 his left, -1 his right (may be set at any time)
+		foot = opts.foot == 1 and 1 or -1,
+		any = opts.any and true or false, -- (the spike: the stick is not snapped to 8 ways) -- the foot he kicks with: 1 his left, -1 his right (may be set at any time)
 		-- his run: the way he faces (1 to 8; yaw, the same in radians) and is running (0 = not),
 		-- his speed, where he is, the ground he has covered
 		dir = 1, yaw = 0, move_dir = 0, speed = 0, pspeed = 0, watch = 0,
@@ -700,7 +721,7 @@ function M.new(opts)
 end
 
 -- ------------------------------------------------------------------ the game's run
--- player.move: one tick toward way (1 to 8), or slowing to a stop (0)
+-- player.move: one tick toward way (1 to 8; with S.any, anything from 1 to under 9), or slowing to a stop (0)
 local function move(S, way)
 	local c, T, b = S.c, M.tune, S.ball
 	if S.watch > 0 then -- (standing on the spot, watching his shot: no step and no turn)
@@ -813,7 +834,7 @@ function M.tick(S, pad)
 	if S.act and S.act.done and S.tick >= S.act.done then
 		S.act = nil
 	end
-	local way = pad.side == nil and snap8(pad.mx or 0, pad.my or 0, c.deadzone) or 0
+	local way = pad.side == nil and (S.any and any_way or snap8)(pad.mx or 0, pad.my or 0, c.deadzone) or 0
 	aftertouch(S, way, pad.side)
 	-- The button locks the run (player.step): from the tick after the press until that
 	-- press's kick has gone, or the button is let go, he carries on as he was.

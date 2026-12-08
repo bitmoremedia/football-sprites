@@ -854,6 +854,71 @@ do -- minutes of running about with the ball: sense, and nothing that jumps
 	check(same, "a running moment wound back to is drawn the same")
 end
 
+do -- the spike: a stick that is not snapped to 8 ways
+	local c = kick.new().c
+	-- the stick at an angle (degrees round to the left of up the pitch) from tick a, let go at tick z
+	local function at(deg, a, z, kicks)
+		return function(S)
+			local r = math.rad(type(deg) == "function" and deg(S) or deg)
+			local on = S.tick >= a and S.tick < (z or 1e9)
+			return { kick = kicks and kicks(S) or false, mx = on and math.cos(r) or 0, my = on and math.sin(r) or 0 }
+		end
+	end
+	-- snapped, as the game is, a stick at 37 degrees is the diagonal
+	local S8 = play(nil, at(37, 5), 20)
+	check(S8.dir == 2 and near(S8.yaw, math.pi / 4), "8 ways: a stick at 37 degrees runs him on the diagonal")
+	for _, deg in ipairs({ 0, 10, 37, 45, 80, 133, 180, 200, 271, 359 }) do
+		local r = math.rad(deg)
+		local fx, fy = math.sin(r), -math.cos(r)
+		local S = play({ any = true, serve = "none" }, at(deg, 5), 6)
+		check(near(S.yaw, r, 1e-9) and near(S.speed, c.run_speed), deg .. " degrees: on the tick the stick is pushed he faces it and is at his pace")
+		check(near(S.x, fx * c.run_speed / 60, 1e-9) and near(S.y, fy * c.run_speed / 60, 1e-9), deg .. " degrees: and has gone a tick of it")
+		S = play({ any = true }, at(deg, 5), 60)
+		local b = S.ball
+		local ahead, aside = (b.x - S.x) * fx + (b.y - S.y) * fy, (b.x - S.x) * fy - (b.y - S.y) * fx
+		check(S.own and near(aside, 0, 1e-9) and ahead >= T.carry - 1e-9 and ahead <= T.carry + T.push + 1e-9, deg .. " degrees: his ball is in front of him")
+	end
+	-- a stick swept round: he faces it every tick, at his one pace, the ball always at his front, prodded as on a straight run
+	local touches, worst, pace = 0, 0, true
+	play({ any = true }, at(function(S) return S.tick * 1.5 end, 5), 400, function(S)
+		if S.tick > 6 then
+			local r = math.rad((S.tick - 1) * 1.5)
+			local fx, fy = math.sin(r), -math.cos(r)
+			local b = S.ball
+			worst = math.max(worst, math.abs((b.x - S.x) * fy - (b.y - S.y) * fx))
+			pace = pace and near(S.speed, c.run_speed) and near(S.vx, fx * c.run_speed, 1e-9) and near(S.vy, fy * c.run_speed, 1e-9)
+		end
+		for _, e in ipairs(S.events) do
+			touches = touches + (e.name == "touch" and 1 or 0)
+		end
+	end)
+	check(pace, "a stick swept round: he goes the way it points on every tick, at his pace")
+	check(worst < 1e-9, "and the ball is at his front all the way round")
+	local strides = 395 * c.run_speed / 60 / T.stride
+	check(math.abs(touches - strides) <= 1.5, ("and he prods it once a stride (%d in %.1f)"):format(touches, strides))
+	-- a pass leaves the way he faces
+	local S, events = play({ any = true }, at(110, 5, nil, function(S) return S.tick >= 40 and S.tick < 43 end), 50)
+	local k
+	for _, e in ipairs(events) do
+		k = e.name == "kick" and e or k
+	end
+	local b = S.ball
+	local r = math.rad(110)
+	local along, across = b.vx * math.sin(r) - b.vy * math.cos(r), b.vx * -math.cos(r) - b.vy * math.sin(r)
+	check(k ~= nil and along > 1 and math.abs(across) < 1e-6 * along, "a pass on the run at 110 degrees leaves at 110 degrees")
+	-- the stick square to a standing kick bends it, along it does not (as the nearest of the 8 ways would)
+	for _, try in ipairs({ { 20, 0 }, { 110, 1 }, { 290, -1 }, { 100, 1 }, { 30, 1 }, { 15, 0 }, { 170, 0 } }) do
+		local S2 = play({ any = true }, function(S)
+			local on = S.tick >= 12 and S.tick < 30
+			local a = math.rad(try[1])
+			return { kick = S.tick >= 5 and S.tick < 8, mx = on and math.cos(a) or 0, my = on and math.sin(a) or 0 }
+		end, 40)
+		local spin = S2.ball.at_curl
+		check(S2.kicks == 1 and ((try[2] == 0 and spin == 0) or (try[2] ~= 0 and spin * try[2] > 0)),
+			("the stick at %d degrees to a kick up the pitch bends it %s"):format(try[1], try[2] == 0 and "not at all" or (try[2] > 0 and "left" or "right")))
+	end
+end
+
 print(("%d checks, %d failed"):format(checks, fails))
 print(fails == 0 and "kick: all good" or ("kick: " .. fails .. " failed"))
 os.exit(fails == 0 and 0 or 1)

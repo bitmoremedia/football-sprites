@@ -14,7 +14,8 @@
 -- KICKING has the game's pad: its floating stick on the left (the arrow keys), snapped to
 -- 8 ways, which runs him about and bends a ball he has just kicked; and FIRE on the right
 -- (X or space: tap to pass, hold to shoot). The stick is the screen's: up is up the
--- screen, wherever the camera has been turned to. Under MENU, HOLD says what a held kick
+-- screen, wherever the camera has been turned to. (STICK under MENU: snapped to the 8
+-- ways, as the game's is, or any way at all, a spike.) Under MENU, HOLD says what a held kick
 -- is: the SHOT, or the PUNT of his own half; and DEMO has the pad play by itself (a RUN
 -- with a pass and a shot, TURNS through the 8 ways, a standing PASS, SHOT or VOLLEY, over
 -- and over) until the pad is touched.
@@ -160,7 +161,7 @@ local function kicking(self, on)
 	if on then
 		self.from = here(self)
 		self.seed = self.seed + 1
-		self.kick = kick.new({ seed = self.seed, punt = self.punt, foot = self.left and 1 or -1, serve = self.first_serve })
+		self.kick = kick.new({ seed = self.seed, punt = self.punt, foot = self.left and 1 or -1, any = self.any, serve = self.first_serve })
 		self.kick_part = 1
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable") -- (mown squares, to see the ball move over)
@@ -223,6 +224,11 @@ local function pad_now(self)
 		return { kick = P.kick, mx = 0, my = 0 }
 	end
 	mx, my = mx / n, my / n
+	if self.any and kx == 0 and ky == 0 then -- (the keys are 8 ways whatever)
+		P.way = nil
+		len = math.min(1, len)
+		return { kick = P.kick, mx = mx * len, my = my * len }
+	end
 	if P.way and mx * P.way[1] + my * P.way[2] >= STICK_KEEP then
 		mx, my = P.way[1], P.way[2]
 	else
@@ -310,12 +316,12 @@ local function hud(self)
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
 	local cam = camera_name(self)
-	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left)
+	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, demo = self.demo_name })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name })
 	end
 end
 
@@ -358,6 +364,11 @@ local function command(self, id, amount)
 		self.punt = not self.punt
 		if self.kick then
 			self.kick.punt = self.punt
+		end
+	elseif id == "stick" then
+		self.any = not self.any
+		if self.kick then
+			self.kick.any = self.any
 		end
 	elseif id == "foot" then
 		self.left = not self.left
@@ -437,6 +448,8 @@ function init(self)
 	end
 	self.punt = cfg("punt", 0) == 1
 	self.left = cfg("left", 0) == 1
+	-- A SPIKE: the stick runs him any way at all (MENU, STICK). football-game's is snapped to 8.
+	self.any = cfg("any", 1) == 1
 	self.game_zoom = cfg("gz", nil) -- (for tools/shot.mjs: how near the game's view is, 1 = as the game opens)
 	self.follow = cfg("follow", 1) == 1
 	self.widen = 1

@@ -144,6 +144,15 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera is behind him, so up the pitch is up the screen as in the game.
 
+**A spike: any way at all.** football-game's stick is snapped to 8 ways.
+`STICK` under `MENU` changes between that (`8 WAYS`) and a stick that is not
+snapped (`ANY WAY`, which it opens with while the spike is on): he faces and
+runs exactly where the thumb points, still at his one pace and still turning
+at once, the ball at his front, and a kick leaves the way he faces. The curl
+after a kick is still worked out as the game does, from the nearest of the 8
+ways to the stick. The arrow keys are 8 ways whatever. In the rules it is
+`any = true` to `kick.new`.
+
 He is on football-game's pitch, drawn to this world's scale (its lines are in
 `render/ground.fp`, from the copy of that game's numbers in `play/kick.lua`),
 and kicking opens in the **game's view** (`CAMERA: GAME`,
