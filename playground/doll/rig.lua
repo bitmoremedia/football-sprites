@@ -182,29 +182,6 @@ for i, name in ipairs(data.BONES) do
 	PROBES[i] = data.probes[name]
 end
 
--- Other bodies to try beside his own (rig.py PLANS, written out by tools/export_engine.py):
--- each has its own mesh, and its own of these
-local BODIES = {
-	ours = { NECK = data.NECK, SHOULDER = data.SHOULDER, probes = data.probes },
-	golden = require("doll.body_golden"),
-}
-M.body_name = "ours"
-
---- Make another body the one that is posed: "ours" or "golden". (The mesh is the
--- caller's to change with it.) The legs are the same in each.
-function M.body(name)
-	local b = assert(BODIES[name], name)
-	M.body_name = name
-	data.NECK, data.SHOULDER, data.probes = b.NECK, b.SHOULDER, b.probes
-	REST = M.bones(M.pose())
-	for _, r in ipairs(REST) do
-		r.Rt = transpose(r.R)
-	end
-	for i, bone in ipairs(data.BONES) do
-		PROBES[i] = data.probes[bone]
-	end
-end
-
 --- The height of the lowest point of the figure moved by T (a list as M.transforms gives)
 function M.lowest(T)
 	local low = math.huge

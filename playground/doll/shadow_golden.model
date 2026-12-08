@@ -1,9 +1,0 @@
-mesh: "/doll/doll_golden.glb"
-materials {
-  name: "doll"
-  material: "/doll/shadow.material"
-}
-skeleton: ""
-animations: ""
-default_animation: ""
-name: "shadow"

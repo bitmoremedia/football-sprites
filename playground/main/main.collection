@@ -9,10 +9,6 @@ instances {
   prototype: "/doll/doll.go"
 }
 instances {
-  id: "doll_golden"
-  prototype: "/doll/doll_golden.go"
-}
-instances {
   id: "ball"
   prototype: "/doll/ball.go"
 }
