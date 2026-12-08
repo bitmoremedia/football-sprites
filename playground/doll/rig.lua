@@ -123,9 +123,11 @@ end
 --- Bend a leg of pose p ("leg_l" or "leg_r") so that its ankle is at x, y, z (the world's),
 -- the knee pointing to his front: sets that leg's flex, abd, twist and bend, and its ankle
 -- so that the boot is level with the ground, with toe degrees added (+ toes down).
+-- turn (degrees) points the knee and the toes that far out to his side instead of to his
+-- front: the side of the boot then leads, as for a side-foot pass.
 -- The root of p must already be where it will be. A point out of reach is reached
 -- towards; returns false then.
-function M.reach(p, part, x, y, z, toe)
+function M.reach(p, part, x, y, z, toe, turn)
 	local s = part == "leg_l" and 1 or -1
 	local r = p.root
 	local R0 = mul(mul(rz(r.yaw), ry(r.roll)), rx(r.pitch))
@@ -145,9 +147,11 @@ function M.reach(p, part, x, y, z, toe)
 	local bend = math.acos(cb < -1 and -1 or (cb > 1 and 1 or cb))
 	local ca = (a * a + L * L - c * c) / (2 * a * L)
 	local alpha = math.acos(ca < -1 and -1 or (ca > 1 and 1 or ca))
-	-- the knee's hinge: square to the leg and to his front (front x leg), so the knee folds forward
-	local ax, ay, az = -dz, 0, dx -- (0, -1, 0) x d
-	local n = sqrt(ax * ax + az * az)
+	-- the knee's hinge: square to the leg and to the way the knee points (that way x leg),
+	-- so the knee folds that way: his front (0, -1, 0), or turned out from it
+	local kx, ky = s * sin(rad(turn or 0)), -cos(rad(turn or 0))
+	local ax, ay, az = ky * dz, -kx * dz, kx * dy - ky * dx
+	local n = sqrt(ax * ax + ay * ay + az * az)
 	if n < 1e-6 then
 		ax, ay, az, n = 1, 0, 0, 1
 	end

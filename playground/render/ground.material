@@ -1,0 +1,29 @@
+name: "ground"
+tags: "ground"
+vertex_program: "/render/ground.vp"
+fragment_program: "/render/ground.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "view_proj"
+  type: CONSTANT_TYPE_VIEWPROJ
+}
+fragment_constants {
+  name: "grass"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.3529
+    y: 0.6275
+    z: 0.2471
+    w: 1.0
+  }
+}
+fragment_constants {
+  name: "mow"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.3725
+    y: 0.651
+    z: 0.2627
+    w: 1.2
+  }
+}

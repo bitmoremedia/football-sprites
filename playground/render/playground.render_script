@@ -1,7 +1,9 @@
 -- The playground's render script.
 --
--- Every frame: the grass; the figures' shadows flat on the ground; the figures, with depth
--- so that their pieces hide one another; then the buttons (the GUI) in window pixels.
+-- Every frame: the grass (one green, and over it the mown squares of render/ground.* while
+-- main/main.script has them switched on); the figures' shadows flat on the ground; the
+-- figures, with depth so that their pieces hide one another; then the buttons (the GUI) in
+-- window pixels.
 --
 -- The world is in metres with z up. The camera is orthographic: main/main.script posts
 -- "camera" with its view matrix and how many metres of the world fill the window's height.
@@ -11,6 +13,7 @@ local GRASS = vmath.vector4(90 / 255, 160 / 255, 63 / 255, 1)
 function init(self)
 	self.doll = render.predicate({ "doll" })
 	self.shadow = render.predicate({ "doll_shadow" })
+	self.ground = render.predicate({ "ground" })
 	self.gui = render.predicate({ "gui" })
 	self.view = vmath.matrix4()
 	self.span = 1.7
@@ -42,11 +45,14 @@ function update(self)
 		w, h = 0.8 * h, 0.8 * h * H / W
 	end
 	render.set_view(self.view)
-	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -4, 4))
 	render.disable_state(graphics.STATE_BLEND)
 	render.disable_state(graphics.STATE_CULL_FACE)
 	render.disable_state(graphics.STATE_DEPTH_TEST)
 	render.set_depth_mask(false)
+	-- (the grass runs a long way off under a low camera: it is not cut off where the figures would be)
+	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -500, 500))
+	render.draw(self.ground)
+	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -24, 24))
 	render.draw(self.shadow)
 
 	render.set_depth_mask(true)

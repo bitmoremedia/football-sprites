@@ -3,11 +3,17 @@
 -- Its buttons are main/hud.gui_script's (they post "cmd" here): the pose before and after,
 -- and under MENU: PLAY (through every pose by itself), RUN (the run cycle, round and
 -- round), STEPPED (cut from pose to pose as sprite frames would, instead of gliding),
--- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), ZOOM and CAMERA (the
--- pose sheet's, the match's at 14 degrees down, straight on).
+-- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), KICKING (balls are
+-- served to him and he kicks them by football-game's rules: play/kick.lua), ZOOM and
+-- CAMERA (the pose sheet's, the match's at 14 degrees down, straight on).
 -- A drag anywhere else turns the camera; a pinch or the wheel zooms; two fingers moved
 -- together slide the view (CAMERA puts it back).
--- Keys: left / right, space (play), R, S, K (keepie-uppies), up / down (zoom), 1 2 3 (cameras).
+-- Keys: left / right, space (play), R, S, K (keepie-uppies), F (kicking), up / down (zoom),
+-- 1 2 3 (cameras).
+--
+-- KICKING has the game's pad: KICK (tap to pass, hold to shoot; X or space) and < > (the
+-- stick, for aftertouch: left / right), read across the kick as the screen shows it. Under
+-- MENU, HOLD says what a held kick is: the SHOT, or the PUNT of his own half.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -23,17 +29,26 @@
 --          costs: for finding out what a phone can carry (dolls=22 is a match's worth)
 --   ground = 0   with dolls: do not look for the ground under each (to see what that costs)
 --   menu = 1   open with the menu open (for pictures of it)
+--   kick = 1   open on kicking                 punt = 1     a held kick is the punt
+--   demo   with kick = 1: the pad plays by itself: pass, shot, volley or miss
+--   curl   with demo: the stick after the strike (1 left of the kick, -1 right)
+--   serve  with kick = 1: the first ball: feet (lying there), roll, cross, lob or none
+--   shooting   his shooting, 5 to 10 (5)       t also holds kicking at that many seconds in
+--   follow = 0   kicking: the camera stays on him instead of going out after the ball
 local rig = require("doll.rig")
 local anim = require("doll.anim")
 local puppet = require("doll.puppet")
 local poses = require("doll.poses")
 local keepy = require("play.keepy")
+local kick = require("play.kick")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
 local RUN_S = 0.62        -- one stride of the run: both steps
 local CENTRE = { 0, 0, 0.5 }
 local CAMERAS = { { "MATCH", poses.VIEW_YAW, -14 }, { "SHEET", poses.VIEW_YAW, poses.VIEW_PITCH }, { "FRONT", 0, -10 } }
+local GROUND = "/ground#model"
+local KICK_CAMERA = { -135, -26 } -- kicking opens seen from behind him and to one side: the ball goes up the screen
 
 local function settings()
 	local q = {}
@@ -52,11 +67,14 @@ local function settings()
 	end
 end
 
--- the camera's view matrix: the rig's axes (x his left, -y his front, z up) to the screen's
+-- the camera's turn: the rig's axes (x his left, -y his front, z up) to the screen's
 -- (x right, y up, z towards the viewer), as tools/sprite.py turns its camera
+local function view_turn(yaw, pitch)
+	return rig.mul(rig.mul(rig.rx(-pitch), rig.ry(-yaw)), { 1, 0, 0, 0, 0, 1, 0, -1, 0 })
+end
+
 local function view_matrix(yaw, pitch, pan_x, pan_y, cx, cy)
-	local to_y_up = { 1, 0, 0, 0, 0, 1, 0, -1, 0 }
-	local R = rig.mul(rig.mul(rig.rx(-pitch), rig.ry(-yaw)), to_y_up)
+	local R = view_turn(yaw, pitch)
 	local x, y, z = rig.mulv(R, CENTRE[1] + cx, CENTRE[2] + cy, CENTRE[3])
 	local m = vmath.matrix4()
 	m.c0 = vmath.vector4(R[1], R[4], R[7], 0)
@@ -74,20 +92,60 @@ local function here(self)
 	return p
 end
 
+-- out of keepie-uppies or kicking, back to the poses
+local function leave(self)
+	if self.kick then
+		msg.post(GROUND, "disable")
+	end
+	if self.keepy or self.kick then
+		self.cur = here(self)
+		self.cur.root.x, self.cur.root.y = nil, nil -- (back to the middle, by a cut)
+		self.keepy, self.kick, self.demo, self.drop = nil, nil, nil, 0
+		self.from = anim.copy(self.cur)
+	end
+	self.u, self.tween, self.held = 0, TWEEN_S, 0
+end
+
 -- keepie-uppies on or off
 local function juggle(self, on)
+	leave(self)
 	if on then
 		self.from = here(self)
 		self.seed = self.seed + 1
 		self.keepy = keepy.new(self.seed)
 		self.running, self.auto = false, false
-	elseif self.keepy then
-		self.cur = here(self)
-		self.cur.root.x, self.cur.root.y = nil, nil -- (back to the middle, by a cut)
-		self.keepy, self.drop = nil, 0
-		self.from = anim.copy(self.cur)
 	end
-	self.u, self.tween, self.held = 0, TWEEN_S, 0
+end
+
+-- kicking on or off
+local function kicking(self, on)
+	leave(self)
+	if on then
+		self.from = here(self)
+		self.seed = self.seed + 1
+		self.kick = kick.new({ seed = self.seed, punt = self.punt, serve = self.first_serve })
+		self.kick_part, self.pad = 1, { kick = false, left = false, right = false }
+		msg.post(GROUND, "enable") -- (mown squares, to see the ball move over)
+		self.running, self.auto = false, false
+		if not self.still then
+			self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
+		end
+	end
+end
+
+-- what the pad says this tick: the button, and the stick across the kick (1 = to its left)
+local function pad_now(self)
+	if self.demo then
+		return self.demo(self.kick)
+	end
+	local side = (self.pad.right and 1 or 0) - (self.pad.left and 1 or 0)
+	if side ~= 0 then
+		-- (the stick is the screen's: which way his left is there depends on where the camera is)
+		local R = view_turn(self.yaw, self.pitch)
+		local across = R[1] * math.cos(self.kick.yaw) + R[2] * math.sin(self.kick.yaw)
+		side = across >= 0 and side or -side
+	end
+	return { kick = self.pad.kick, side = side }
 end
 
 -- more footballers round him, each posed every frame like him
@@ -117,8 +175,8 @@ local function now()
 end
 
 local function show(self, index)
-	if self.keepy then
-		juggle(self, false)
+	if self.keepy or self.kick then
+		leave(self)
 		index = self.index
 	end
 	local n = #poses.ORDER
@@ -131,9 +189,7 @@ local function show(self, index)
 end
 
 local function run(self, on)
-	if self.keepy then
-		juggle(self, false)
-	end
+	leave(self)
 	self.running = on
 	self.from = anim.copy(self.cur)
 	self.u = self.snap and 1 or 0
@@ -158,16 +214,19 @@ local function hud(self)
 	local name = self.running and "run" or ("%s  %d/%d"):format(poses.ORDER[self.index], self.index, #poses.ORDER)
 	if self.keepy then
 		name = ("%d   best %d"):format(self.keepy.count, self.keepy.best)
+	elseif self.kick then
+		name = kick.label(self.kick)
 	end
 	if self.crowd then
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
 	local cam = camera_name(self)
-	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap)
+	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt)
+		.. tostring(self.kick ~= nil)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt })
 	end
 end
 
@@ -182,13 +241,20 @@ local function command(self, id, amount)
 	elseif id == "next" then
 		show(self, self.index + 1)
 	elseif id == "play" then
-		if self.keepy then
+		if self.keepy or self.kick then
 			show(self, self.index)
 		end
 		self.auto = not self.auto
 		self.held = 0
 	elseif id == "keepy" then
 		juggle(self, not self.keepy)
+	elseif id == "kick" then
+		kicking(self, not self.kick)
+	elseif id == "half" then
+		self.punt = not self.punt
+		if self.kick then
+			self.kick.punt = self.punt
+		end
 	elseif id == "run" then
 		run(self, not self.running)
 	elseif id == "snap" then
@@ -211,6 +277,7 @@ function init(self)
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
 	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
 	self.cx, self.cy, self.drop = 0, 0, 0
+	msg.post(GROUND, "disable")
 	self.keys = {}
 	for i, n in ipairs(poses.RUN) do
 		self.keys[i] = poses.POSES[n]
@@ -251,6 +318,23 @@ function init(self)
 		end
 		self.cx, self.cy = self.keepy.x, self.keepy.y
 	end
+	self.punt = cfg("punt", 0) == 1
+	self.follow = cfg("follow", 1) == 1
+	self.widen = 1
+	kick.tune.shooting = cfg("shooting", kick.tune.shooting)
+	if cfg("kick", 0) == 1 then
+		self.first_serve = cfg("serve", nil)
+		kicking(self, true)
+		self.first_serve = nil
+		self.u = 1
+		if cfg("demo", nil) then
+			self.demo = kick.demo(cfg("demo", nil), cfg("curl", 0))
+		end
+		for _ = 1, math.floor((self.fixed_t or 0) * kick.game.ticks + 0.5) do
+			kick.tick(self.kick, pad_now(self))
+		end
+		self.cx, self.cy, self.widen = nil, nil, nil -- (the camera starts where it would have got to)
+	end
 	if self.still then
 		msg.post("/hud#hud", "hide")
 	end
@@ -264,18 +348,28 @@ function update(self, dt)
 	if self.smoke > 0 then
 		-- every pose, then the run, then stepped, in the frames there are
 		local part = self.frame / self.smoke
-		if part > 0.8 then
+		if part > 0.9 then
+			if not self.kick then
+				kicking(self, true)
+				self.demo = kick.demo("shot", 1)
+			end
+			for _ = 1, 3 do -- (a held kick and its aftertouch, in these few frames)
+				kick.tick(self.kick, pad_now(self))
+			end
+			self.smoke_kicks = self.kick.kicks
+		elseif part > 0.8 then
 			if not self.keepy then
 				juggle(self, true)
 			end
 			for _ = 1, 4 do -- (well on in it: seconds of it in these few frames)
 				keepy.update(self.keepy, 0.05)
 			end
+			self.smoke_touches = self.keepy.touches
 		elseif part > 0.7 then
 			self.snap = true
 		end
 		if part > 0.8 then
-			self.smoke_touches = self.keepy.touches
+			-- (keepie-uppies, then kicking: above)
 		elseif part > 0.6 then
 			if not self.running then
 				run(self, true)
@@ -285,8 +379,8 @@ function update(self, dt)
 			self.seen = (self.seen or 1) + 1
 		end
 		if self.frame >= self.smoke then
-			print(("SMOKE OK frames=%d poses=%d keepy_touches=%d"):format(self.frame, math.min(self.seen or 1, #poses.ORDER),
-				self.smoke_touches or 0))
+			print(("SMOKE OK frames=%d poses=%d keepy_touches=%d kicks=%d"):format(self.frame,
+				math.min(self.seen or 1, #poses.ORDER), self.smoke_touches or 0, self.smoke_kicks or 0))
 			if self.crowd then
 				print(("CROWD dolls=%d posing_ms=%.2f frames_a_second=%.0f"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0))
 			end
@@ -297,12 +391,27 @@ function update(self, dt)
 	local began = now()
 	-- where he is going: the keepie-uppies' pose, a pose, or the run's pose at this moment
 	local target
-	local S = self.keepy
+	local S, K = self.keepy, self.kick
+	local bx, by, bz, bq
 	if S then
 		if not self.fixed_t then
 			keepy.update(S, dt)
 		end
 		target = keepy.pose(S)
+		bx, by, bz, bq = S.ball.x, S.ball.y, S.ball.z, S.ball.q
+	elseif K then
+		-- the game's ticks, as many as this frame's time holds; drawn part way through the latest
+		if not self.fixed_t then
+			self.kick_part = self.kick_part + dt * kick.game.ticks
+			local n = 0
+			while self.kick_part > 1 and n < 6 do
+				kick.tick(K, pad_now(self))
+				self.kick_part, n = self.kick_part - 1, n + 1
+			end
+			self.kick_part = math.min(self.kick_part, 1) -- (a long frame is not caught up on)
+		end
+		target = kick.pose(K, self.kick_part)
+		bx, by, bz, bq = kick.ball(K, self.kick_part)
 	elseif self.running then
 		self.phase = self.fixed_phase or (self.phase + dt / RUN_S) % 1
 		if self.snap then
@@ -329,9 +438,9 @@ function update(self, dt)
 	else
 		anim.mix(target, target, 0, self.cur)
 	end
-	if S then
+	if S or K then
 		puppet.pose(self.puppet, self.cur, false) -- (his feet are put on the ground by the legs' reach)
-		puppet.ball_at(self.ball, S.ball.x, S.ball.y, S.ball.z, S.ball.q)
+		puppet.ball_at(self.ball, bx, by, bz, bq)
 		self.drop = 0
 	else
 		self.drop = puppet.pose(self.puppet, self.cur).drop
@@ -353,13 +462,24 @@ function update(self, dt)
 			self.spent, self.spent_frames, self.spent_from = 0, 0, now()
 		end
 	end
-	-- the camera goes with him, a little behind
+	-- the camera goes with him, a little behind; kicking, it leans out after the ball and draws back
 	local k = math.min(1, 2.5 * dt)
-	self.cx = self.cx + ((S and S.x or 0) - self.cx) * k
-	self.cy = self.cy + ((S and S.y or 0) - self.cy) * k
+	local wx, wy, wide = S and S.x or 0, S and S.y or 0, 1
+	if K then
+		local dx, dy = bx - K.x, by - K.y
+		local far = math.sqrt(dx * dx + dy * dy)
+		-- (out as far as keeps him in the picture; and back to him once the ball is long gone)
+		local near = self.follow and math.min(far, 4) * (1 - anim.ease((far - 10) / 6)) or 0
+		local out = 0.3 * near / math.max(far, 1e-6)
+		wx, wy, wide = K.x + dx * out, K.y + dy * out, 1 + 0.3 * near
+		k = math.min(1, 3 * dt)
+	end
+	self.cx = (self.cx or wx) + (wx - (self.cx or wx)) * k
+	self.cy = (self.cy or wy) + (wy - (self.cy or wy)) * k
+	self.widen = (self.widen or wide) + (wide - (self.widen or wide)) * k
 
 	msg.post("@render:", "camera", { view = view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy),
-		span = self.span })
+		span = self.span * self.widen })
 	hud(self)
 	-- (tools/shot.mjs waits for this before it takes its picture; with a crowd, until its cost is known)
 	if html5 and self.frame == (self.crowd and 120 or 12) then
@@ -370,12 +490,21 @@ end
 function on_message(self, message_id, message)
 	if message_id == hash("cmd") then
 		command(self, message.id, message.amount)
+	elseif message_id == hash("pad") and self.pad then
+		-- the kicking buttons, down or up
+		self.pad[message.id == "shoot" and "kick" or message.id] = message.down
 	end
 end
 
 local KEYS = {}
-for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", key_r = "run", key_s = "snap", key_k = "keepy" }) do
+for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", key_r = "run", key_s = "snap", key_k = "keepy",
+	key_f = "kick" }) do
 	KEYS[hash(k)] = v
+end
+-- kicking: the keys that are its pad
+local PAD = {}
+for k, v in pairs({ key_x = "kick", key_space = "kick", key_left = "left", key_right = "right" }) do
+	PAD[hash(k)] = v
 end
 
 function on_input(self, action_id, action)
@@ -387,7 +516,8 @@ function on_input(self, action_id, action)
 			-- two fingers: apart or together zooms, moved together slides the view
 			zoom(self, self.pinch / d)
 			local W, H = window.get_size()
-			local m_per_px = math.max(self.span / H, 0.8 * self.span / W) -- (as the render script fits the window)
+			local span = self.span * (self.widen or 1)
+			local m_per_px = math.max(span / H, 0.8 * span / W) -- (as the render script fits the window)
 			self.pan_x = math.max(-3, math.min(3, self.pan_x + (mx - self.pinch_x) * m_per_px))
 			self.pan_y = math.max(-3, math.min(3, self.pan_y + (my - self.pinch_y) * m_per_px))
 		end
@@ -415,6 +545,12 @@ function on_input(self, action_id, action)
 		zoom(self, 1 / 1.08)
 	elseif action_id == hash("wheel_down") or (action_id == hash("key_down") and (action.pressed or action.repeated)) then
 		zoom(self, 1.08)
+	end
+	if self.kick and PAD[action_id] then
+		if action.pressed or action.released then
+			self.pad[PAD[action_id]] = action.pressed and true or false
+		end
+		return
 	end
 	if not action.pressed then
 		return

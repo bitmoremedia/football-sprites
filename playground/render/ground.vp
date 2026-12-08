@@ -1,0 +1,19 @@
+#version 140
+
+// The grass under the kicking: one big flat piece at z = 0. Where a fragment is on it goes
+// to ground.fp, which mows it.
+
+in highp vec4 position;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+};
+
+out highp vec2 var_at;
+
+void main()
+{
+    var_at = vec2(position.x, -position.z);
+    gl_Position = view_proj * vec4(var_at, 0.0, 1.0);
+}

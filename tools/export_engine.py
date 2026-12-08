@@ -10,6 +10,7 @@ shoulder a ball, as elbows and knees already are) and writes:
   playground/doll/doll.glb       the standing figure, one mesh. COLOR_0 of a vertex is
                                  (its bone / 16, its colour slot / 16, 0, 1).
   playground/doll/ball.glb       a football, made here: one bone, two colours
+  playground/render/ground.glb   a big flat square of grass for the ball to be kicked over
   playground/doll/rig_data.lua   the body plan, the standing pose, the bones' order, the
                                  colours, and a few points of each piece (probes) from which
                                  the engine finds the lowest point of a pose
@@ -222,6 +223,14 @@ def lua(x, ind=0):
     return repr(round(float(x), 10))
 
 
+def ground_mesh(half=120.0):
+    """A flat square at z = 0, half metres each way from the middle: the grass (render/ground.*)."""
+    P = np.array([[-half, -half, 0], [half, -half, 0], [half, half, 0], [-half, half, 0]], float)
+    N = np.tile([0.0, 0.0, 1.0], (4, 1))
+    F = np.array([[0, 1, 2], [0, 2, 3]])
+    return P, N, F, np.zeros(4), np.zeros(4)
+
+
 def write_lua(path, note, table):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(f"-- {note}\n-- Written by tools/export_engine.py. Do not edit: change the model or the poses and run it again.\n"
@@ -235,6 +244,7 @@ def export():
     probe = probes(P, B)
     write_glb(DOLL / "doll.glb", P, N, F, B, S)
     write_glb(DOLL / "ball.glb", *ball_mesh())
+    write_glb(DOLL.parent / "render" / "ground.glb", *ground_mesh())
     write_lua(DOLL / "rig_data.lua", "The footballer's body plan (models/player_sculta/rig.py) for playground/doll/rig.lua.", {
         "ROOT": rig.ROOT, "NECK": rig.NECK, "SHOULDER": rig.SHOULDER, "HIP": rig.HIP,
         "UPPER_ARM": rig.UPPER_ARM, "FOREARM": rig.FOREARM, "THIGH": rig.THIGH, "SHIN": rig.SHIN,

@@ -99,13 +99,14 @@ tools/playground.sh web                     # the same in a browser: open the ad
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
 `<` and `>` step through the poses, and `MENU` opens `PLAY` (through every
 pose by itself), `RUN` (the run cycle), `STEPPED` (cut between poses as sprite
-frames would, instead of gliding), `KEEPIE-UPPIES`, `ZOOM -` / `ZOOM +` (hold
-to keep going) and `CAMERA` (the pose sheet's, the match's, straight on). Drag
-to turn the camera, pinch to zoom, move two fingers together to slide the
-view. With a keyboard: left / right, space, `R`, `S`, `K`, up / down or the
-wheel, `1` `2` `3`. Settings (`pose`, `yaw`, `pitch`, `span`, `run`, `phase`,
-`snap`, `auto`, `still`, `keepy`, `seed`, `t`, `dolls`, `ground`, `menu`) go on
-the command line as `--config=playground.pose=kick_2` or in the page's address
+frames would, instead of gliding), `KEEPIE-UPPIES`, `KICKING`, `ZOOM -` /
+`ZOOM +` (hold to keep going) and `CAMERA` (the pose sheet's, the match's,
+straight on). Drag to turn the camera, pinch to zoom, move two fingers together
+to slide the view. With a keyboard: left / right, space, `R`, `S`, `K`, `F`,
+up / down or the wheel, `1` `2` `3`. Settings (`pose`, `yaw`, `pitch`, `span`,
+`run`, `phase`, `snap`, `auto`, `still`, `keepy`, `seed`, `t`, `dolls`,
+`ground`, `menu`, `kick`, `punt`, `demo`, `curl`, `serve`, `shooting`,
+`follow`) go on the command line as `--config=playground.pose=kick_2` or in the page's address
 as `?pose=kick_2&still=1`; they are listed at the top of
 `playground/main/main.script`.
 
@@ -118,6 +119,35 @@ touches are good, some are loose or high, and now and then one gets away: the
 ball drops, he sags, walks to it and flicks it up again. The name bar counts
 the touches. It is plain Lua with its own random numbers, so a `seed` always
 gives the same session.
+
+**Kicking** (`playground/play/kick.lua`): a test of how he would act out a
+kick that `football-game` has already decided. Balls are served to his feet,
+rolled in or dropped in on the bounce, and the bottom corners become that
+game's pad: `KICK` (tap to pass, hold to shoot; `X` or space) and `<` `>` (the
+stick, for aftertouch; left / right). `HOLD` under `MENU` says what a held kick
+is: the shot, or the punt of his own half.
+
+- The game's side is a small copy of its rules at its 60 ticks a second, with
+  its numbers (`M.game`, from its `match/config/defaults.lua`) scaled by this
+  ball's size over that one's: a tap is a pass struck as you let go; a button
+  still down after `hold_ticks` is the power kick, struck on that tick; a ball
+  not yet in his kick zone is struck the moment it arrives, or missed when the
+  swing's window runs out; for `window_ticks` after the strike the stick's
+  sideways part curls the ball; a shot's height is a flight plan; and the ball
+  drags, bounces and rolls as that game's does.
+- The view's side is his pose, worked out from the game's state alone (ticks
+  since the press, ticks since the strike, where the ball was struck, the kind
+  of kick, the curl so far), with nothing carried from frame to frame, so a
+  replay wound back draws the same thing. The leg draws back from the press,
+  further the longer the hold; a full hold comes down to meet the ball on the
+  tick it is struck; a tap's boot, which cannot see the strike coming, gets
+  there in the two ticks after; then the follow-through, and back to standing
+  inside the time the game keeps him from kicking again. He leans the way the
+  stick bends the ball.
+
+The grass is mown in squares while he kicks, and the camera goes out after the
+ball, so that its pace and its bend can be seen. `?kick=1&demo=shot&curl=1`
+plays a kick by itself (`pass`, `shot`, `volley`, `miss`).
 
 **How many can a phone carry?** `?dolls=22` (or
 `--config=playground.dolls=22`) stands 21 more round him in two teams, every
@@ -143,8 +173,9 @@ Checks:
 ```bash
 luajit test/rig_spec.lua                           # the Lua rig against rig.py, every bone of every pose
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot on the ball, nothing under the ground
+luajit test/kick_spec.lua                          # the game's kicking rules, the boot on the ball at the strike, a rewind drawn the same
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
-tools/playground.sh smoke                          # the engine through every pose and some keepie-uppies, no errors in its log
+tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies and a kick, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
 tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser build (headless Chrome)
 ```
@@ -152,8 +183,10 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | path | what |
 | --- | --- |
 | `playground/doll/rig.lua`, `anim.lua`, `puppet.lua` | the skeleton, the in-betweens, and the hand-off to the shaders |
-| `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua` | written by `tools/export_engine.py`; do not edit |
+| `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua`, `playground/render/ground.glb` | written by `tools/export_engine.py`; do not edit |
 | `playground/play/keepy.lua` | keepie-uppies: the ball, the touches, his body |
+| `playground/play/kick.lua` | kicking: the game's button, ball and aftertouch, and his pose from them |
+| `playground/render/ground.*` | the mown grass under the kicking |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
 | `playground/render/playground.render_script` | grass, shadows, figures, buttons |
 | `playground/web/page.css` | the browser page: canvas edge to edge, touches go to the viewer |

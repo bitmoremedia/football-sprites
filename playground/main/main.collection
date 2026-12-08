@@ -13,6 +13,10 @@ instances {
   prototype: "/doll/ball.go"
 }
 instances {
+  id: "ground"
+  prototype: "/render/ground.go"
+}
+instances {
   id: "hud"
   prototype: "/main/hud.go"
 }
