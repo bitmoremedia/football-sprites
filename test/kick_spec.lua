@@ -417,11 +417,11 @@ end
 do -- the ball at his feet
 	local S = play(nil, plan_pad({ { 0, 0 }, { 5, 1 } }), 40)
 	local b = S.ball
-	check(S.own and near(b.x, S.x, 1e-9) and near(b.y, S.y - T.carry, 1e-9) and b.z == R, "his ball goes with him, in front of his feet")
-	check(near(b.vy, -S.c.run_speed, 1e-9), "at his pace")
+	local ahead = S.y - b.y
+	check(S.own and near(b.x, S.x, 1e-9) and ahead >= T.carry - 1e-9 and ahead <= T.carry + T.push + 1e-9 and b.z == R, "his ball goes with him, in front of his feet")
 	-- a turn on the run: the ball is in front of him the new way on that tick
 	local S2 = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 30, 3 } }), 31)
-	check(S2.dir == 3 and near(S2.ball.x, S2.x + T.carry, 1e-9) and near(S2.ball.y, S2.y, 1e-9), "turning on the run, the ball is in front of him the new way at once")
+	check(S2.dir == 3 and near(S2.ball.x, S2.x + T.carry + S2.lead, 1e-9) and S2.lead >= 0 and S2.lead <= T.push and near(S2.ball.y, S2.y, 1e-9), "turning on the run, the ball is in front of him the new way at once")
 	-- from standing: the ball stays and he steps round it
 	local S0 = kick.new()
 	local bx, by = S0.ball.x, S0.ball.y
@@ -446,6 +446,108 @@ do -- the ball at his feet
 		end
 	end
 	check(at ~= nil, "a ball rolled to him is gathered")
+end
+
+do -- running, he prods the ball on: once a stride, as his right boot comes to it
+	local S = play(nil, plan_pad({ { 0, 0 }, { 5, 1 } }), 5)
+	local touches, most, least, slowest, at_touch, toe_off = {}, 0, math.huge, math.huge, 0, 0
+	for _ = 1, 200 do
+		kick.tick(S, { kick = false, mx = 1, my = 0 })
+		local ahead = S.y - S.ball.y
+		most, least, slowest = math.max(most, ahead), math.min(least, ahead), math.min(slowest, -S.ball.vy)
+		for _, e in ipairs(S.events) do
+			if e.name == "touch" then
+				touches[#touches + 1] = S.tick
+				at_touch = math.max(at_touch, S.L0) -- (how far ahead it still was when the boot came to it)
+				-- where his right boot's toe is, against the back of the ball
+				local p = kick.pose(S, 1)
+				local t = rig.transforms(p, false)[14]
+				local toe = -math.huge
+				for _, q in ipairs(data.probes[data.BONES[14]]) do
+					toe = math.max(toe, -(t.m[4] * q[1] + t.m[5] * q[2] + t.m[6] * q[3] + t.y - S.y))
+				end
+				toe_off = math.max(toe_off, math.abs(toe - (ahead - R)))
+			end
+		end
+	end
+	local per = T.stride / (S.c.run_speed * S.c.dt) -- ticks to a stride
+	check(#touches >= 7 and touches[1] - 5 < 10, "from standing his first touch comes within his first step")
+	local even = true
+	for i = 2, #touches do
+		even = even and math.abs(touches[i] - touches[i - 1] - per) <= 1
+	end
+	check(even, "and then one touch to a stride")
+	check(near(least, T.carry, 1e-9) and most > T.carry + 0.9 * T.push and most <= T.carry + T.push + 0.005, "each knocks the ball M.tune.push further ahead, and he catches it up")
+	check(at_touch < 0.012, "it is back at his feet as the next touch comes")
+	check(slowest > 0.7 * S.c.run_speed, "and it is always going his way, at something like his pace")
+	check(toe_off < 0.07, "his right boot's toe is at the back of the ball when it is touched")
+	-- with the button down for a kick there are no touches: the ball stays at his feet for it
+	local n = 0
+	for _ = 1, G.kick.hold_ticks - 1 do
+		kick.tick(S, { kick = true, mx = 1, my = 0 })
+		for _, e in ipairs(S.events) do
+			n = n + (e.name == "touch" and 1 or 0)
+		end
+	end
+	check(n == 0, "no touch while the button is down")
+	-- from standing he always sets off on the same foot
+	local Sa = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 40, 0 }, { 100, 3 } }), 103)
+	local Sb = play(nil, plan_pad({ { 0, 0 }, { 5, 5 }, { 71, 0 }, { 140, 3 } }), 143)
+	check(near(Sa.dist, Sb.dist, 1e-9), "from standing he always sets off on the same foot")
+end
+
+do -- the stick let go: the ball stops in front of his feet as he does, and his foot goes onto it
+	local S = play(nil, plan_pad({ { 0, 0 }, { 5, 1 } }), 50)
+	local back = 0
+	for i = 1, 13 do
+		kick.tick(S, { kick = false, mx = 0, my = 0 })
+		back = math.max(back, S.ball.vy) -- (he was going up the pitch: -y)
+		if i == 1 then
+			check(S.trap ~= nil and S.trap.s == -1, "the stick let go with the ball at his feet: his right foot is for the ball")
+		end
+	end
+	check(S.speed == 0 and near(S.y - S.ball.y, T.carry, 1e-9) and near(S.ball.vy, 0, 1e-9), "he has stopped, and the ball in front of his feet")
+	check(back < 0.1, "and it never came back at him")
+	local left_at
+	for i = 14, T.trap_on + T.trap_hold + T.trap_down + 4 do
+		kick.tick(S, { kick = false, mx = 0, my = 0 })
+		local B = rig.bones((kick.pose(S, 1)))
+		if i == T.trap_on + 3 then
+			check(near(S.y - B[14].y, T.carry - T.trap_back, 0.012) and near(B[14].x - S.x, 0, 0.012) and near(B[14].z, T.trap_up, 0.012), "his right foot is on top of the ball")
+			-- (the sole: no lower than the top of the ball where it is over it, and not floating)
+			local t, low = rig.transforms((kick.pose(S, 1)), false)[14], math.huge
+			for _, q in ipairs(data.probes[data.BONES[14]]) do
+				low = math.min(low, t.m[7] * q[1] + t.m[8] * q[2] + t.m[9] * q[3] + t.z)
+			end
+			check(low > 2 * R - 0.06 and low < 2 * R + 0.02, "its sole on the ball, not in it or over it")
+			left_at = { B[13].x, B[13].y, B[13].z }
+		elseif i == T.trap_on + T.trap_hold - 1 then
+			check(near(B[14].z, T.trap_up, 0.012) and near(B[13].x, left_at[1], 0.006) and near(B[13].y, left_at[2], 0.006) and near(B[13].z, left_at[3], 0.006), "it rests there, and the foot he stands on does not move")
+		end
+	end
+	local B = rig.bones((kick.pose(S, 1)))
+	check(near(B[14].z, T.ankle_z, 0.004) and near(B[14].x - S.x, -T.stance, 0.004) and near(S.y - S.ball.y, T.carry, 1e-9), "and then it is back on the ground, the ball where it was")
+	for _ = 1, 8 do
+		kick.tick(S, { kick = false, mx = 0, my = 0 })
+	end
+	check(S.trap == nil, "and that is the end of it")
+	-- a short push of the stick is not a run to stop from
+	local Sn = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 6, 0 } }), 8)
+	check(Sn.trap == nil, "a nudge of the stick is not a run to stop from")
+	-- without the ball there is nothing to put a foot on
+	local Sw = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 }, { 40, 0 } }), 45)
+	check(Sw.trap == nil, "without the ball he just stops")
+	-- the stick pushed again takes his foot off it, and he is away at once
+	local Sg = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 50, 0 }, { 50 + T.trap_on + 4, 7 } }), 50 + T.trap_on + 5)
+	check(Sg.trap and Sg.trap.off and Sg.speed == Sg.c.run_speed and Sg.dir == 7, "the stick pushed again: he is away on that tick, and his foot is coming off the ball")
+	for _ = 1, 8 do
+		kick.tick(Sg, { kick = false, mx = 0, my = -1 })
+	end
+	check(Sg.trap == nil and Sg.own, "and is off it, the ball still his")
+	-- the button with his foot on the ball: the kick is as quick as ever
+	local plan = { { 0, 0 }, { 5, 1 }, { 50, 0 }, { 50 + T.trap_on + 4, 0, true }, { 50 + T.trap_on + 6, 0 } }
+	local Sk, ev = play(nil, plan_pad(plan), 50 + T.trap_on + 7)
+	check(#kicks_of(ev) == 1 and Sk.ball.vy < -5, "a pass asked for with his foot on the ball leaves on the tick the button comes up")
 end
 
 do -- the button locks the run, and the kick goes the way he was facing
@@ -653,7 +755,8 @@ do -- minutes of running about with the ball: sense, and nothing that jumps
 		check(bad == 0, "roaming: a pose with a number that is not one")
 		check(low == 0, "roaming: some of him under the ground (" .. low .. " frames)")
 		check(S.kicks > 12 and running_kicks > 5 and S.gathers > 5, "roaming: too little happened")
-		check(jump_foot < 0.22 and jump_free < 0.45 and jump_root < 0.06 and jump_root_free < 0.1, "roaming: a foot or hips that jump")
+		-- (a pass in stride gets his boot to a ball that may be a touch ahead of him in two ticks)
+		check(jump_foot < 0.25 and jump_free < 0.45 and jump_root < 0.06 and jump_root_free < 0.1, "roaming: a foot or hips that jump")
 	end
 	-- and drawn the same from a copy of an earlier moment
 	local S = kick.new({ seed = 9 })

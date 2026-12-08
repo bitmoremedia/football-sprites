@@ -151,6 +151,17 @@ bounce.
   stays and he steps round behind it. The button locks his run from the press
   until the kick has gone, so the kick leaves the way he was facing; a power
   kick stops him dead and he watches it for `watch_ticks`.
+- Running with the ball he prods it on: once a stride, as his right foot comes
+  through, the ball is knocked a little further ahead (`push`, 14 cm) and he
+  has caught it up by the next touch. That is football-game's full dribble
+  (`dribble.sticky 0`, `push_distance`) rather than the pinned ball it ships
+  with, and the touch is timed by his stride so that a boot is there to make
+  it. It is the game's ball that moves, so it is drawn where it is. With the
+  button down for a kick there are no touches. When the stick is let go the
+  ball slows quicker than he does and has stopped in front of his feet when he
+  has; as he stops his right foot goes onto the ball, rests there, and comes
+  back down (`trap_*`). Pushing the stick or pressing the button takes it off
+  at once: neither waits for it.
 - Running: he is drawn where the game has him and facing as it has him, with
   nothing about his place or facing smoothed (a spec checks it). Only his pose
   eases: his legs take a few ticks to get from standing into the run cycle
