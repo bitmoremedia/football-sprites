@@ -167,8 +167,9 @@ bounce.
   it. It is the game's ball that moves, so it is drawn where it is. With the
   button down for a kick there are no touches. When the stick is let go the
   ball slows quicker than he does and has stopped in front of his feet when he
-  has; as he stops his right foot goes onto the ball, rests there, and comes
-  back down (`trap_*`). Pushing the stick or pressing the button takes it off
+  has; as he stops his right foot goes up onto the ball's shoulder, toes up and
+  his leg straight out in front of its hip, rests there, and comes back down
+  (`trap_*`). Pushing the stick or pressing the button takes it off
   at once: neither waits for it.
 - Running: he is drawn where the game has him and facing as it has him, with
   nothing about his place or facing smoothed (a spec checks it). Only his pose

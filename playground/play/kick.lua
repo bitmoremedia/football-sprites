@@ -69,9 +69,11 @@
 --     about his place or his facing is smoothed. Only his pose eases: his legs take a
 --     few ticks to get from standing into the run (M.tune.run_in), and he leans forward
 --     a little as they do, and back as he slows.
---   * The stick let go with the ball at his feet: as he stops his right foot goes onto
---     the ball, rests there, and comes back down (M.tune.trap_*). Pushing the stick or
---     pressing the button takes it off at once.
+--   * The stick let go with the ball at his feet: as he stops his right foot goes up
+--     onto the ball, rests there, and comes back down (M.tune.trap_*). It rests on the
+--     ball's shoulder, on the foot's own side, toes up: the ball is half the height of
+--     his leg, and a foot put on the top of it folds the leg up and brings it across
+--     him. Pushing the stick or pressing the button takes it off at once.
 --   * Running is the run cycle, as far through its stride as the ground he has covered,
 --     his hips kept nearly level (M.tune.bob) and his feet on the grass. A kick on
 --     the run is the same kick laid over the run: the kicking leg leaves the cycle at the
@@ -137,9 +139,10 @@ M.tune = {
 	trap_on = 13,        -- it is on the ball (he has stopped by 12)
 	trap_hold = 12,      -- it stays this long
 	trap_down = 10,      -- and is back on the ground this long after
-	trap_back = 0.10,    -- the ankle is this far behind the ball's middle
-	trap_up = 0.275,     -- and this high
-	trap_toe = -14,      -- the boot's tilt, degrees (- = toes up)
+	trap_side = 0.10,    -- the boot is this far to its own side of the ball's middle: on the ball's shoulder, so that the leg goes straight out in front of its hip and not across him
+	trap_back = 0.16,    -- the ankle is this far behind the ball's middle
+	trap_up = 0.185,     -- and this high: as low as rests the boot on the ball (the lower, the straighter his leg)
+	trap_toe = -30,      -- the boot's tilt, degrees (- = toes up)
 	-- how he stands
 	ankle_z = 0.10,      -- the ankle's height when the boot is flat on the ground
 	stance = 0.095,      -- each foot this far to its side of the hips' middle
@@ -1059,7 +1062,7 @@ local function trapping(S, t, a, l)
 	local over, up = w * w, 1 - (1 - w) * (1 - w)
 	v.foot = {
 		(a - T.trap_back) * over,
-		s * T.stance + (l - s * T.stance) * over,
+		s * T.stance + (l + s * T.trap_side - s * T.stance) * over,
 		T.ankle_z + (T.trap_up - T.ankle_z) * up + 0.03 * sin(pi * w),
 	}
 	v.toe = T.trap_toe * w

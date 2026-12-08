@@ -513,13 +513,18 @@ do -- the stick let go: the ball stops in front of his feet as he does, and his 
 		kick.tick(S, { kick = false, mx = 0, my = 0 })
 		local B = rig.bones((kick.pose(S, 1)))
 		if i == T.trap_on + 3 then
-			check(near(S.y - B[14].y, T.carry - T.trap_back, 0.012) and near(B[14].x - S.x, 0, 0.012) and near(B[14].z, T.trap_up, 0.012), "his right foot is on top of the ball")
-			-- (the sole: no lower than the top of the ball where it is over it, and not floating)
-			local t, low = rig.transforms((kick.pose(S, 1)), false)[14], math.huge
+			check(near(S.y - B[14].y, T.carry - T.trap_back, 0.012) and near(B[14].x - S.x, -T.trap_side, 0.012) and near(B[14].z, T.trap_up, 0.012), "his right foot is up on the ball's shoulder")
+			-- (the boot against the ball: touching it, not in it and not held over it)
+			local t, gap = rig.transforms((kick.pose(S, 1)), false)[14], math.huge
 			for _, q in ipairs(data.probes[data.BONES[14]]) do
-				low = math.min(low, t.m[7] * q[1] + t.m[8] * q[2] + t.m[9] * q[3] + t.z)
+				local x = t.m[1] * q[1] + t.m[2] * q[2] + t.m[3] * q[3] + t.x - S.ball.x
+				local y = t.m[4] * q[1] + t.m[5] * q[2] + t.m[6] * q[3] + t.y - S.ball.y
+				local z = t.m[7] * q[1] + t.m[8] * q[2] + t.m[9] * q[3] + t.z - S.ball.z
+				gap = math.min(gap, math.sqrt(x * x + y * y + z * z) - R)
 			end
-			check(low > 2 * R - 0.06 and low < 2 * R + 0.02, "its sole on the ball, not in it or over it")
+			check(gap > -0.005 and gap < 0.01, "the boot rests on the ball, not in it or over it")
+			-- (and the leg goes straight out in front of its hip, not across him)
+			check(math.abs(B[12].x - B[10].x) < 0.03 and math.abs(B[14].x - B[10].x) < 0.05, "his leg straight out in front of its hip")
 			left_at = { B[13].x, B[13].y, B[13].z }
 		elseif i == T.trap_on + T.trap_hold - 1 then
 			check(near(B[14].z, T.trap_up, 0.012) and near(B[13].x, left_at[1], 0.006) and near(B[13].y, left_at[2], 0.006) and near(B[13].z, left_at[3], 0.006), "it rests there, and the foot he stands on does not move")
