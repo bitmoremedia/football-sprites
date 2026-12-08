@@ -54,6 +54,8 @@ local CENTRE = { 0, 0, 0.5 }
 local CAMERAS = { { "MATCH", poses.VIEW_YAW, -14 }, { "SHEET", poses.VIEW_YAW, poses.VIEW_PITCH }, { "FRONT", 0, -10 } }
 local GROUND = "/ground#model"
 local KICK_CAMERA = { 180, -42 } -- kicking opens seen from behind him, as the game is: up the pitch is up the screen
+local LOOK_AHEAD_S = 0.3   -- kicking: the camera aims this many seconds of his running ahead of him
+local FOLLOW_RATE = 5.0    -- 1/s, and closes on that this quickly (football-game's camera.follow_rate)
 local STICK_KEEP = math.cos(math.rad(22.5 + require("pad.config").hysteresis_deg)) -- (football-game's mapper.resolve)
 
 local function settings()
@@ -555,15 +557,19 @@ function update(self, dt)
 		self.up = (self.up or 0) * (1 - k)
 	end
 	if K then
-		local hx, hy = kick.place(K, self.kick_part)
+		local hx, hy, _, hvx, hvy = kick.place(K, self.kick_part)
 		local dx, dy = bx - hx, by - hy
 		local far = math.sqrt(dx * dx + dy * dy)
 		-- (out as far as keeps him in the picture; and back to him once the ball is long gone)
 		local near = self.follow and math.min(far, 4) * (1 - anim.ease((far - 10) / 6)) or 0
 		local out = 0.3 * near / math.max(far, 1e-6)
-		-- (wider than the poses are seen: he has room to run into)
-		wx, wy, wide = hx + dx * out, hy + dy * out, 2 + 0.3 * near
-		k = math.min(1, 8 * dt)
+		-- (Wider than the poses are seen: he has room to run into. And as football-game's
+		-- camera does it: aimed a little ahead of where he is going, and closing on that
+		-- with an ease, so that it swings after him instead of being nailed to him.)
+		-- (a picture held at one moment has no easing to trail by: it aims where the eased camera would be)
+		local look = self.fixed_t and LOOK_AHEAD_S - 1 / FOLLOW_RATE or LOOK_AHEAD_S
+		wx, wy, wide = hx + dx * out + hvx * look, hy + dy * out + hvy * look, 2 + 0.3 * near
+		k = 1 - math.exp(-FOLLOW_RATE * dt)
 		if self.fixed_t then
 			k = 1
 		end

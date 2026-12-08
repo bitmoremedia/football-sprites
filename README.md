@@ -163,11 +163,20 @@ bounce.
   tick it is struck; a tap's boot, which cannot see the strike coming, gets
   there in the two ticks after; then the follow-through, and back to standing
   inside the time the game keeps him from kicking again. He leans the way the
-  stick bends the ball. Running is the run cycle taken by the ground he has
-  covered, so his feet keep pace with it; the game turns him in one tick and
-  the view takes a few over it, his ball swinging round to the front of him; a
-  pass in stride is the kicking leg laid over the run, and a shot brings his
-  standing foot down for the strike.
+  stick bends the ball.
+- The game moves him in one tick: full pace, a new facing, a dead stop. Drawn
+  like that he jerks, so the view glides after it: it keeps a place and a
+  facing of its own that go after the game's on springs that never overshoot
+  (`M.tune.glide`, `turn`). He gets up to pace over his first strides, sweeps
+  round a turn with his ball swinging to the front of him, slides to a stop,
+  and leans into each. That state is stepped with the game's tick and kept
+  with it, so a rewind still draws the same. Running is the run cycle taken by
+  the ground he has been drawn over, at the game's leg rhythm (`stride`), with
+  his hips held nearly level (`bob`; left to the cycle they bounced 6 cm with
+  every step) and his boots kept on the grass by bending the leg. A pass in
+  stride is the kicking leg laid over the run, and a shot brings his standing
+  foot down for the strike. The camera does as the game's does: it aims a
+  little ahead of where he is running and eases onto that.
 
 The grass is mown in squares while he kicks, and the camera goes out after the
 ball, so that its pace and its bend can be seen. `DEMO` under `MENU` has the

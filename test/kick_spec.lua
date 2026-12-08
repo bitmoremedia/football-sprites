@@ -497,18 +497,74 @@ do -- aftertouch is the stick against the kick's own way
 	check(S.ball.vx > 0.2, "and a ball bent to the left of a kick up the pitch is going left")
 end
 
-do -- the view: he is drawn where the game has him, turning to a new facing over a few ticks
-	local S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 }, { 40, 3 } }), 40)
+do -- the view glides after the game: up to pace, round a turn and to a stop, smoothly
+	local c = kick.new().c
+	local dt = 1 / 60
+	-- from standing: the game is at full pace on the first tick, he is drawn getting there
+	local S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 } }), 6)
+	local _, _, _, vx, vy = kick.place(S, 1)
+	check(S.speed == c.run_speed and math.sqrt(vx * vx + vy * vy) < 0.3 * c.run_speed, "the tick he sets off he is drawn hardly moving yet")
+	S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 } }), 5 + 15)
+	_, _, _, vx, vy = kick.place(S, 1)
+	local sp = math.sqrt(vx * vx + vy * vy)
+	check(sp > 0.85 * c.run_speed and sp <= c.run_speed * 1.001, "and a quarter of a second on, at nearly his pace, and never over it")
+	-- at his pace: on the game's line, a little behind its place, and no more
+	S = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 } }), 60)
 	local x, y, yaw = kick.place(S, 1)
-	check(near(x, S.x, 1e-9) and near(y, S.y, 1e-9) and near(yaw, 0, 1e-9), "running straight he is drawn where he is")
-	kick.tick(S, { kick = false, mx = 0, my = 1 })
-	local _, _, y1 = kick.place(S, 1)
-	check(S.dir == 3 and y1 > 0.01 and y1 < math.pi / 2 - 0.01, "the tick after a turn he is drawn part way round")
-	for _ = 1, T.turn_ticks do
+	local behind = y - S.y -- (up the pitch is -y)
+	check(near(x, S.x, 1e-9) and near(yaw, 0, 1e-9), "running straight he is drawn on the game's line, facing along it")
+	check(behind > 0.05 and behind < 0.45 and near(behind, (1 - T.glide_lead) * 2 * c.run_speed / T.glide, 0.05), "a little behind the game's place")
+	-- a turn: round to the new facing in a fifth of a second or so, without overshooting it
+	local most, speed_most, low_speed = 0, 0, math.huge
+	for i = 1, 30 do
 		kick.tick(S, { kick = false, mx = 0, my = 1 })
+		local _, _, a, ax, ay = kick.place(S, 1)
+		most = math.max(most, a)
+		speed_most, low_speed = math.max(speed_most, math.sqrt(ax * ax + ay * ay)), math.min(low_speed, math.sqrt(ax * ax + ay * ay))
+		if i == 1 then
+			check(S.dir == 3 and a > 0.005 and a < math.rad(30), "the tick after a turn he is drawn only starting round")
+		elseif i == 14 then
+			check(a > math.rad(75), "nearly round a quarter of a second on")
+		end
 	end
-	local _, _, y2 = kick.place(S, 1)
-	check(near(y2, math.pi / 2, 1e-9), "and facing it turn_ticks on")
+	check(most <= math.pi / 2 + 1e-9 and near(most, math.pi / 2, 0.01), "and round to it, never past it")
+	check(speed_most <= c.run_speed * 1.001 and low_speed > 0.6 * c.run_speed, "keeping most of his pace through it")
+	-- a stop: the game takes a fifth of a second, he slides in after it and stops where it has him
+	for _ = 1, 40 do
+		kick.tick(S, { kick = false, mx = 0, my = 0 })
+	end
+	x, y = kick.place(S, 1)
+	check(S.speed == 0 and near(x, S.x, 0.002) and near(y, S.y, 0.002), "stopped, he is drawn where the game has him")
+	-- a shot stops the game's man dead: drawn, he slides up to the place and not past it
+	local plan = { { 0, 0 }, { 5, 1 }, { 30, 1, true } }
+	local Sd = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks)
+	local past = 0
+	for _ = 1, 30 do
+		kick.tick(Sd, { kick = false, mx = 0, my = 0 })
+		local _, py = kick.place(Sd, 1)
+		past = math.max(past, Sd.y - py)
+	end
+	check(past < 1e-6, "a dead stop is not overrun")
+	-- his ball is drawn in front of where he is drawn, through a turn too
+	local Sb = play(nil, plan_pad({ { 0, 0 }, { 5, 1 }, { 40, 3 } }), 44)
+	local bx, by = kick.ball(Sb, 1)
+	local hx, hy, ha = kick.place(Sb, 1)
+	check(near(bx, hx + math.sin(ha) * T.carry, 1e-9) and near(by, hy - math.cos(ha) * T.carry, 1e-9), "his ball is drawn in front of him as he is drawn, part way round a turn")
+	-- his hips keep level as he runs
+	local Sr = play({ serve = "none" }, plan_pad({ { 0, 0 }, { 5, 1 } }), 60)
+	local lo, hi, under = math.huge, -math.huge, 0
+	for _ = 1, 120 do
+		kick.tick(Sr, { kick = false, mx = 1, my = 0 })
+		for _, u in ipairs({ 0.5, 1 }) do
+			local p = kick.pose(Sr, u)
+			local z = rig.bones(p)[1].z
+			lo, hi = math.min(lo, z), math.max(hi, z)
+			under = math.min(under, rig.lowest(rig.transforms(p, false)))
+		end
+	end
+	print(("running flat out his hips rise and fall %.0f mm; his lowest point is %.1f mm into the grass"):format((hi - lo) * 1000, -under * 1000))
+	check(hi - lo < 0.012, "his hips bob as he runs")
+	check(under > -0.008, "running, a boot under the grass")
 	-- a shot struck on the run: the boot is on the ball at the strike, as it is standing
 	local plan = { { 0, 0 }, { 5, 1 }, { 30, 1, true } }
 	local Sk = play(nil, plan_pad(plan), 30 + G.kick.hold_ticks)
@@ -566,7 +622,12 @@ do -- minutes of running about with the ball: sense, and nothing that jumps
 					end
 				end
 				local Tr = rig.transforms(p, false)
-				if S.speed > 0 and S.pspeed > 0 and rig.lowest(Tr) < -0.006 then -- (running: his studs are 5 mm into the grass, as when he stands)
+				-- (running: his studs are 5 mm into the grass, as when he stands. Not looked at
+				-- while a boot is swung at the ball: its toe goes through the grass under it.)
+				local a = S.act
+				local swung = a and (a.kick and a.kick.t or a.miss)
+				local swinging = a and not (swung and S.tick - swung > 5)
+				if S.speed > 0 and S.pspeed > 0 and not swinging and rig.lowest(Tr) < -0.008 then
 					low = low + 1
 				end
 				local B = rig.bones(p)
@@ -586,9 +647,11 @@ do -- minutes of running about with the ball: sense, and nothing that jumps
 					local jr = math.sqrt((B[1].x - last[1].x - dx) ^ 2 + (B[1].y - last[1].y - dy) ^ 2 + (B[1].z - last[1].z) ^ 2)
 					jump_root = math.max(jump_root, jr)
 					jump_yaw = math.max(jump_yaw, math.abs((yaw - lyaw + math.pi) % (2 * math.pi) - math.pi))
-					-- he is never drawn further from the game's place than a step round the ball
-					local off = math.sqrt((x - (S.px + (S.x - S.px) * u)) ^ 2 + (y - (S.py + (S.y - S.py) * u)) ^ 2)
-					check(off < 4 * T.carry or off ~= off, "drawn a long way from where the game has him")
+					-- he is never drawn far from the game's place
+					if u == 1 then
+						local off = math.sqrt((x - S.x) ^ 2 + (y - S.y) ^ 2)
+						check(off < 0.75 or off ~= off, "drawn a long way from where the game has him")
+					end
 				end
 				last, lx, ly, lyaw = B, x, y, yaw
 			end
