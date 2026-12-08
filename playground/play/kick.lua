@@ -23,21 +23,15 @@
 --   * He cannot kick again for cooldown_ticks, or watch_ticks after a power kick.
 -- And of its player.lua and dribble.lua (as the game ships them: dribble.sticky and
 -- dribble.pivot both 1):
---   * The stick is snapped to 8 ways. Pushed, that is at once the way he is going and the
---     way he will kick. Let go, he slows to a stop.
---   * HIS BODY GLIDES, AND THIS IS NOT FOOTBALL-GAME'S RULE. There he is at full pace and
---     facing the new way on the very tick (its config says: no acceleration, no speed
---     lost in a turn). Here the stick moves a point that goes just as that does, and his
---     body goes after it on a spring that never overshoots (M.tune.glide, turn): he
---     gets up to pace over his first strides, sweeps round a turn, slides to a stop. That
---     gliding place and facing ARE where the game has him: the ball at his feet, what
---     he can gather and what he can reach to kick are all worked from it, and he is
---     drawn exactly there. Nothing is drawn anywhere the game does not have it.
+--   * The stick is snapped to 8 ways. Pushed, he faces that way and runs at his one pace,
+--     both on that tick: no speeding up, no turning circle, no speed lost in a turn
+--     (that game's rule, and kept here). Let go, he slows to a stop.
 --   * A free ball within gather_radius of him, low enough, is his: it comes to the spot in
 --     front of his feet in settle_ticks and stays there, going where he goes. (Not while
 --     the button is down for a kick: that is this test's own, so a dropping ball can be
---     volleyed. The game only holds off while a swing is open.) As he turns it swings
---     round with him, staying in front of him as he faces (the game's dribble.pivot 0).
+--     volleyed. The game only holds off while a swing is open.) Turning on
+--     the run it is in front of him the new way at once; when he turns from standing
+--     the ball stays where it lies and he steps round behind it.
 --   * The button locks the run: from the tick after the press until that kick has gone
 --     he carries on as he was, so the kick leaves the way he was facing. After a power
 --     kick he stops dead and watches it for watch_ticks.
@@ -62,8 +56,10 @@
 --   * Then the follow-through, by the kind of kick, and back to standing within the time
 --     the game keeps him from kicking again.
 --   * While the stick curls the ball he leans the way it bends.
---   * He is drawn where the game has him and facing as it has him, always. He leans
---     into speeding up and into a turn, and back as he slows.
+--   * He is drawn where the game has him and facing as it has him, always: nothing
+--     about his place or his facing is smoothed. Only his pose eases: his legs take a
+--     few ticks to get from standing into the run (M.tune.run_in), and he leans forward
+--     a little as they do, and back as he slows.
 --   * Running is the run cycle, as far through its stride as the ground he has covered,
 --     his hips kept nearly level (M.tune.bob) and his feet on the grass. A kick on
 --     the run is the same kick laid over the run: the kicking leg leaves the cycle at the
@@ -87,7 +83,6 @@ local poses = require("doll.poses")
 local M = {}
 
 local sin, cos, sqrt, abs, atan2, pi = math.sin, math.cos, math.sqrt, math.abs, math.atan2, math.pi
-local exp = math.exp
 local min, max, floor = math.min, math.max, math.floor
 
 -- football-game's own numbers (match/config/defaults.lua): its metres, its ticks
@@ -120,14 +115,9 @@ M.tune = {
 	fetch = 4.0,         -- a ball he has kicked further than this from him is given up, and another served
 	-- running
 	stride = 2.1,        -- the ground he covers in one turn of the run cycle (both steps): the game's 5.7 m, scaled. DOWN: quicker legs
-	-- (the game's side, and not football-game's: see HIS BODY GLIDES at the top)
-	glide = 18,          -- 1/s, how quickly his body gets to the pace and the place the stick asks for. UP: snappier. DOWN: more of a glide
-	glide_lead = 0.25,   -- 0 to 0.5, the shape of it: 0 = he starts softly and is longest getting there, 0.5 = he starts sharply. Above 0.5 he would overrun a dead stop
-	turn = 20,           -- 1/s, how quickly his body comes round to a new facing
 	bob = 0.15,          -- 0 to 1, how much of the run cycle's rise and fall his hips keep. 0 = dead level
-	lean_go = 0.28,      -- degrees he leans forward for each m/s^2 he is speeding up by (and back, slowing)
-	lean_turn = 0.3,     -- and into a turn
-	lean_most = 8,       -- at most, degrees
+	run_in = 0.3,        -- 0 to 1, the share of the way from standing to the run cycle (and back) his pose goes each tick. 1 = at once. His place is never eased, only his pose
+	lean_go = 16,        -- degrees he would lean forward if his legs were a whole run behind his pace; in play about a third of it, setting off, and less back, slowing
 	-- how he stands
 	ankle_z = 0.10,      -- the ankle's height when the boot is flat on the ground
 	stance = 0.095,      -- each foot this far to its side of the hips' middle
@@ -419,7 +409,7 @@ end
 -- up there.
 local function serve(S, kind)
 	local c, T = S.c, M.tune
-	local fx, fy, lx, ly = axes(S.face)
+	local fx, fy, lx, ly = axes(S.yaw)
 	S.serves = S.serves + 1
 	local tx, ty = S.x + fx * T.carry, S.y + fy * T.carry
 	S.own, S.settle = kind == "feet", 0
@@ -458,42 +448,25 @@ local function serve(S, kind)
 	S.served_kind = kind
 end
 
--- ----------------------------------------------------------------- the game's glide
+-- --------------------------------------------------------------------- his legs
 local function turn_short(from, to)
 	return (to - from + pi) % (2 * pi) - pi
 end
 
--- one step of a spring that never overshoots: x (moving at v) going after target at rate w
-local function spring(x, v, target, w, dt)
-	local e = x - target
-	local n = (v + w * e) * dt
-	local k = exp(-w * dt)
-	return target + (e + n) * k, (v - w * n) * k
+-- The view's, stepped with the game's tick and kept in S so that a copy of S draws the
+-- same; no rule reads it. How much of his pose is the run cycle (S.runs: 0 standing, 1
+-- flat out) goes after his pace over a few ticks, and how far it is behind (S.lean) is
+-- what he leans by. His place and his facing are the game's, and are not eased.
+local function legs(S)
+	local T = M.tune
+	local want = ease(S.speed / (0.85 * S.c.run_speed))
+	S.runs = S.runs + (want - S.runs) * T.run_in
+	S.lean = S.lean + ((want - S.runs) - S.lean) * 0.35
 end
 
--- His body after the point the stick moves (S.ax, S.ay, going at S.avx, S.avy) and after
--- the way it points (S.yaw): where he is (S.x, S.y), how fast (S.vx, S.vy), how he faces
--- (S.face) and the ground he has covered (S.dist). Also how hard he is speeding up and
--- turning, in his own axes (S.go, S.side), which is what the view has him lean into.
-local function glide(S)
-	local c, T = S.c, M.tune
-	local dt = c.dt
-	S.px, S.py, S.pface, S.pdist = S.x, S.y, S.face, S.dist
-	S.pvx, S.pvy, S.pgo, S.pside = S.vx, S.vy, S.go, S.side
-	local ahead = T.glide_lead * 2 / T.glide
-	S.x, S.vx = spring(S.x, S.vx, S.ax + S.avx * ahead, T.glide, dt)
-	S.y, S.vy = spring(S.y, S.vy, S.ay + S.avy * ahead, T.glide, dt)
-	S.face, S.spin = spring(S.face, S.spin, S.face + turn_short(S.face, S.yaw), T.turn, dt)
-	S.dist = S.dist + sqrt(S.vx * S.vx + S.vy * S.vy) * dt
-	local fx, fy, lx, ly = axes(S.face)
-	local ax, ay = (S.vx - S.pvx) / dt, (S.vy - S.pvy) / dt
-	S.go = S.go + (ax * fx + ay * fy - S.go) * 0.2
-	S.side = S.side + (ax * lx + ay * ly - S.side) * 0.2
-end
-
--- where he is and how his body faces: what the view measures a kick from
+-- where he is and how he faces: what the view measures a kick from
 local function seen_from(S)
-	return { x = S.x, y = S.y, yaw = S.face }
+	return { x = S.x, y = S.y, yaw = S.yaw }
 end
 
 -- ------------------------------------------------------------------ the game's kick
@@ -560,8 +533,8 @@ local function strike(S, kind)
 	-- it is no longer his, and he cannot gather it again at once
 	S.own, S.settle, S.cool = false, 0, c.cooldown_ticks
 	local run = min(1, sqrt(S.vx * S.vx + S.vy * S.vy) / c.run_speed)
-	if kind == "power" then -- (kick.strike: he stops and watches it)
-		S.speed, S.avx, S.avy, S.watch = 0, 0, 0, c.watch_ticks
+	if kind == "power" then -- (kick.strike: he stops dead and watches it)
+		S.speed, S.vx, S.vy, S.watch = 0, 0, 0, c.watch_ticks
 	end
 	local act = S.act
 	act.kind = kind
@@ -629,14 +602,14 @@ function M.new(opts)
 	local S = {
 		c = c, seed = (opts.seed or 1) % 2147483648, tick = 0,
 		punt = opts.punt and true or false,
-		-- the stick's: the way it points (1 to 8; yaw, the same in radians) and is pushed (0 = not),
-		-- the pace it asks for, and the point it moves, which his body goes after
+		-- his run: the way he faces (1 to 8; yaw, the same in radians) and is running (0 = not),
+		-- his speed, where he is, the ground he has covered
 		dir = 1, yaw = 0, move_dir = 0, speed = 0, pspeed = 0, watch = 0,
-		ax = 0, ay = 0, avx = 0, avy = 0,
-		-- his body: where he is, how fast, how he faces, the ground he has covered (glide)
-		x = 0, y = 0, vx = 0, vy = 0, face = 0, spin = 0, dist = 0, go = 0, side = 0,
+		x = 0, y = 0, vx = 0, vy = 0, dist = 0,
+		-- the view's: how much of his pose is the run, and how far that is behind his pace (legs)
+		runs = 0, lean = 0,
 		-- and all that a tick ago, for drawing part way through a tick
-		px = 0, py = 0, pvx = 0, pvy = 0, pface = 0, pdist = 0, pgo = 0, pside = 0,
+		px = 0, py = 0, pvx = 0, pvy = 0, pyaw = 0, pdist = 0, pruns = 0, plean = 0,
 		-- the ball at his feet: his or not, ticks left of its settling, ticks before he can gather one
 		own = false, settle = 0, cool = 0,
 		down = false, hold = nil, spent = false, swing = nil, busy = 0, act = nil,
@@ -647,30 +620,41 @@ function M.new(opts)
 end
 
 -- ------------------------------------------------------------------ the game's run
--- player.move, for the point the stick moves: one tick toward way (1 to 8), or slowing to
--- a stop (0). His body goes after it: glide.
+-- player.move: one tick toward way (1 to 8), or slowing to a stop (0)
 local function move(S, way)
-	local c = S.c
-	if S.watch > 0 then -- (watching his shot: the stick neither moves nor turns him)
+	local c, T, b = S.c, M.tune, S.ball
+	if S.watch > 0 then -- (standing on the spot, watching his shot: no step and no turn)
 		S.watch = S.watch - 1
 		way, S.speed = 0, 0
 	end
 	if way ~= 0 then
 		if way ~= S.dir then
+			-- an instant turn
 			S.dir, S.yaw = way, way_yaw(way)
+			local fx, fy = axes(S.yaw)
+			if S.own and S.settle == 0 then
+				if S.speed == 0 then
+					-- dribble.pivot: from standing the ball stays where it lies and he steps round behind it
+					S.x, S.y = b.x - fx * T.carry, b.y - fy * T.carry
+				else
+					-- running, it is at the front of him at once (dribble.sticky)
+					b.x, b.y = S.x + fx * T.carry, S.y + fy * T.carry
+				end
+			end
 		end
-		S.move_dir, S.speed = way, c.run_speed -- one pace only
+		S.move_dir, S.speed = way, c.run_speed -- one pace only, and at once
 	else
 		S.move_dir = 0
 		S.speed = max(0, S.speed - c.run_decel * c.dt)
 	end
 	local fx, fy = axes(S.yaw)
-	S.avx, S.avy = fx * S.speed, fy * S.speed
-	S.ax, S.ay = S.ax + S.avx * c.dt, S.ay + S.avy * c.dt
+	S.vx, S.vy = fx * S.speed, fy * S.speed
+	S.x, S.y = S.x + S.vx * c.dt, S.y + S.vy * c.dt
+	S.dist = S.dist + S.speed * c.dt
 end
 
 -- dribble.lua, sticky: a free ball near enough and low enough is his; his ball settles to
--- the spot in front of his feet, as his body faces, and is then kept there
+-- the spot in front of his feet and is then kept there
 local function dribble(S)
 	local c, T, b = S.c, M.tune, S.ball
 	if S.cool > 0 then
@@ -692,7 +676,7 @@ local function dribble(S)
 	if not S.own then
 		return false
 	end
-	local fx, fy = axes(S.face)
+	local fx, fy = axes(S.yaw)
 	local tx, ty = S.x + fx * T.carry, S.y + fy * T.carry
 	if S.settle > 0 then
 		-- each tick 1/n of what is left of the way, n the ticks left: there on the last, however he moves
@@ -715,6 +699,8 @@ function M.tick(S, pad)
 	S.events = {}
 	b.px, b.py, b.pz = b.x, b.y, b.z
 	S.pspeed = S.speed
+	S.px, S.py, S.pvx, S.pvy, S.pyaw, S.pdist = S.x, S.y, S.vx, S.vy, S.yaw, S.dist
+	S.pruns, S.plean = S.runs, S.lean
 	if S.act and S.act.done and S.tick >= S.act.done then
 		S.act = nil
 	end
@@ -731,7 +717,7 @@ function M.tick(S, pad)
 		run = S.move_dir -- (the tick of the release: the pass leaves the way he was going)
 	end
 	move(S, run)
-	glide(S)
+	legs(S)
 	local carried = dribble(S) -- (his ball is in front of him, where he now is, before the kick looks for it)
 	-- the button
 	if pressed and S.busy == 0 and not S.act then
@@ -1026,19 +1012,18 @@ function M.ball(S, part)
 	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
 end
 
---- Where he is a part of the way through the latest tick, which way his body faces
--- (radians), and how fast he is going: x, y, yaw, vx, vy. The game's own, between its
--- last tick and this one.
+--- Where he is a part of the way through the latest tick, which way he faces (radians),
+-- and how fast he is going: x, y, yaw, vx, vy. The game's own, between its last tick and
+-- this one, and nothing else.
 function M.place(S, part)
 	local u = clamp(part or 1, 0, 1)
-	return S.px + (S.x - S.px) * u, S.py + (S.y - S.py) * u, S.pface + (S.face - S.pface) * u,
+	return S.px + (S.x - S.px) * u, S.py + (S.y - S.py) * u, S.pyaw + turn_short(S.pyaw, S.yaw) * u,
 		S.pvx + (S.vx - S.pvx) * u, S.pvy + (S.vy - S.pvy) * u
 end
 
--- How much of him is running: 0 standing, 1 flat out. By his pace.
+-- How much of his pose is the run cycle: 0 standing, 1 flat out (legs)
 local function running(S, u)
-	local vx, vy = S.pvx + (S.vx - S.pvx) * u, S.pvy + (S.vy - S.pvy) * u
-	return ease(sqrt(vx * vx + vy * vy) / (0.85 * S.c.run_speed))
+	return S.pruns + (S.runs - S.pruns) * u
 end
 
 -- The run cycle's hips. Left to the cycle they rise and fall with every step, which at his
@@ -1167,12 +1152,11 @@ function M.pose(S, part)
 	r.x, r.y = F.x + fx * v.A + lx * L, F.y + fy * v.A + ly * L
 	r.yaw = math.deg(F.yaw) + v.twist + lean * 7
 	r.pitch, r.roll = v.pitch, v.roll + lean * T.lean
-	-- he leans into speeding up and into a turn, and back as he slows (less, the more of him a kick has)
+	-- he leans forward as his legs get into the run, and back as he slows (less, the more of him a kick has)
 	local leg_share, stand_share, body_share = kick_share(S, t)
 	local free = 1 - body_share
-	local lean_go = clamp((S.pgo + (S.go - S.pgo) * u) * T.lean_go, -T.lean_most, T.lean_most) * free
-	local lean_turn = clamp((S.pside + (S.side - S.pside) * u) * T.lean_turn, -T.lean_most, T.lean_most) * free
-	r.pitch, r.roll = r.pitch + lean_go, r.roll + lean_turn
+	local lean_go = (S.plean + (S.lean - S.plean) * u) * T.lean_go * free
+	r.pitch = r.pitch + lean_go
 	r.lift = -v.crouch + v.hop + 0.002 * sin(t * 0.07)
 
 	-- The head. He watches a ball on its way to him (from straight ahead when it has just
@@ -1239,7 +1223,7 @@ function M.pose(S, part)
 		q.x, q.y, q.yaw = F.x, F.y, math.deg(F.yaw) + q.yaw
 		q.lift = run_lift(phase) -- (his hips kept level: ground_feet, below, sees to his boots)
 		run.head.turn, run.head.nod, run.head.tilt = p.head.turn, p.head.nod + (v.pitch - q.pitch) * 0.6, p.head.tilt
-		q.pitch, q.roll = q.pitch + lean_go, (q.roll or 0) + lean_turn
+		q.pitch = q.pitch + lean_go
 		local leg, stand, body = leg_share, stand_share, body_share
 		local kicking = s == 1 and "leg_l" or "leg_r"
 		for part, tp in pairs(p) do

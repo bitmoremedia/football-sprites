@@ -142,47 +142,27 @@ bounce.
 
 - The game's side is a small copy of its rules at its 60 ticks a second, with
   its numbers (`M.game`, from its `match/config/defaults.lua`) scaled by this
-  ball's size over that one's. The stick's way is at once the way he is going
-  and the way he will kick. A loose ball near enough and low enough is his: it
-  settles in front of his feet and goes where he goes, swinging round with him
-  as he turns. The button locks his run from the press until the kick has
-  gone, so the kick leaves the way he was going; after a power kick he stops
-  and watches it for `watch_ticks`.
-- **His body glides, and that is this playground's rule, not football-game's.**
-  There he is at full pace and facing the new way on the very tick (its config
-  says: no acceleration, no speed lost in a turn). Here the stick moves a
-  point that goes exactly as that does, and his body goes after it on a spring
-  that never overshoots (`M.tune.glide`, `turn`): up to pace over his first
-  strides (about 80% in an eighth of a second), round a quarter turn in a
-  fifth of a second keeping most of his pace, and sliding to a stop. That
-  gliding place and facing are where the game has him: the ball at his feet,
-  what he can gather and what he can reach to kick are all worked from it, and
-  he is drawn exactly there. To play this way in `football-game` its rule would
-  have to change; the other way to soften its instant moves, easing only the
-  drawing, would show him somewhere the game does not have him. A tap is a pass struck as you let go; a button
-  still down after `hold_ticks` is the power kick, struck on that tick; a ball
-  not yet in his kick zone is struck the moment it arrives, or missed when the
-  swing's window runs out; for `window_ticks` after the strike the stick, read
-  against the way the kick went, curls the ball (square or diagonal to it: to
-  that side; along it or straight back: not at all); a shot's height is a flight
-  plan; and the ball drags, bounces and rolls as that game's does.
-- The view's side is his pose, worked out from the game's state alone (ticks
-  since the press, ticks since the strike, where the ball was struck, the kind
-  of kick, the curl so far), with nothing carried from frame to frame, so a
-  replay wound back draws the same thing. The leg draws back from the press,
-  further the longer the hold; a full hold comes down to meet the ball on the
-  tick it is struck; a tap's boot, which cannot see the strike coming, gets
-  there in the two ticks after; then the follow-through, and back to standing
-  inside the time the game keeps him from kicking again. He leans the way the
-  stick bends the ball.
-- Running: he is drawn where the game has him and facing as it has him, and
-  leans into speeding up, into a turn, and back as he slows. The run cycle is
-  taken by the ground he has covered, at the game's leg rhythm (`stride`), with
-  his hips held nearly level (`bob`; left to the cycle they bounced 6 cm with
-  every step) and his boots kept on the grass by bending the leg. A pass in
-  stride is the kicking leg laid over the run, and a shot brings his standing
-  foot down for the strike. The camera does as the game's does: it aims a
-  little ahead of where he is running and eases onto that.
+  ball's size over that one's. He faces the stick's way and is at his full pace
+  on the tick it is pushed: no speeding up, no turning circle, no speed lost in
+  a turn, which is that game's rule and is kept here. He stops in a fifth of a
+  second when it is let go. A loose ball near enough and low enough is his: it
+  settles in front of his feet and goes where he goes; turning on the run it is
+  in front of him the new way at once, and turning from a standstill the ball
+  stays and he steps round behind it. The button locks his run from the press
+  until the kick has gone, so the kick leaves the way he was facing; a power
+  kick stops him dead and he watches it for `watch_ticks`.
+- Running: he is drawn where the game has him and facing as it has him, with
+  nothing about his place or facing smoothed (a spec checks it). Only his pose
+  eases: his legs take a few ticks to get from standing into the run cycle
+  (`run_in`) and he leans forward a little as they do. The cycle is taken by
+  the ground he has covered, at the game's leg rhythm: `stride` 2.1 m a cycle,
+  about four and a half steps a second at his pace (it was 1.5 m, over six
+  steps a second, which read as scurrying). His hips are held nearly level
+  (`bob`; left to the cycle they bounced 6 cm with every step) and his boots
+  kept on the grass by bending the leg. A pass in stride is the kicking leg
+  laid over the run, and a shot brings his standing foot down for the strike.
+  The camera does as the game's does: it aims a little ahead of where he is
+  running and eases onto that.
 
 The grass is mown in squares while he kicks, and the camera goes out after the
 ball, so that its pace and its bend can be seen. `DEMO` under `MENU` has the
