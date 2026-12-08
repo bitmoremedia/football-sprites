@@ -1,0 +1,24 @@
+#version 140
+
+// A goal's net: flat pieces (render/goal_net.glb, written by tools/export_goal.lua), in
+// the world's own places. Where a fragment is on its piece, and which way the piece
+// faces, go to net.fp, which draws the mesh.
+
+in highp vec4 position;
+in mediump vec3 normal;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+};
+
+out highp vec3 var_at;
+out mediump vec3 var_face;
+
+void main()
+{
+    // (the file is glTF, y up: the world is x to the pitch's left, -y up it, z up)
+    var_at = vec3(position.x, -position.z, position.y);
+    var_face = vec3(normal.x, -normal.z, normal.y);
+    gl_Position = view_proj * vec4(var_at, 1.0);
+}

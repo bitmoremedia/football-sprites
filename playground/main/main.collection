@@ -17,6 +17,10 @@ instances {
   prototype: "/render/ground.go"
 }
 instances {
+  id: "goals"
+  prototype: "/render/goals.go"
+}
+instances {
   id: "hud"
   prototype: "/main/hud.go"
 }

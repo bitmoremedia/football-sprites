@@ -54,6 +54,10 @@ mouse_trigger {
   input: MOUSE_BUTTON_LEFT
   action: "touch"
 }
+key_trigger {
+  input: KEY_M
+  action: "key_m"
+}
 mouse_trigger {
   input: MOUSE_WHEEL_UP
   action: "wheel_up"

@@ -18,6 +18,7 @@ uniform fs_uniforms
     highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
     highp vec4 pitch_d;   // goal: half width, depth; corner arc radius
+    highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
 };
 
 // how much of a line's paint is here, d from its middle
@@ -79,5 +80,13 @@ void main()
     float k = a + b - 2.0 * a * b;
     vec3 green = mix(grass.rgb, mow.rgb, k);
     float white = pitch_a.w > 0.5 ? lines(var_at) : 0.0;
-    out_fragColor = vec4(mix(green, vec3(0.93, 0.96, 0.9), white * 0.9), 1.0);
+    vec3 col = mix(green, vec3(0.93, 0.96, 0.9), white * 0.9);
+    if (marker.w > 0.0) {
+        // (the man the pad drives, in the match: main/match_mode.lua)
+        float d = length(var_at - marker.xy);
+        float w = max(fwidth(d), 1e-5);
+        float ring = smoothstep(marker.z - w, marker.z + w, d) * (1.0 - smoothstep(marker.w - w, marker.w + w, d));
+        col = mix(col, vec3(1.0, 0.93, 0.35), ring * 0.9);
+    }
+    out_fragColor = vec4(col, 1.0);
 }

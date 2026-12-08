@@ -9,7 +9,7 @@
 -- A drag anywhere else turns the camera; a pinch or the wheel zooms; two fingers moved
 -- together slide the view (CAMERA puts it back).
 -- Keys: left / right, space (play), R, S, K (keepie-uppies), F (kicking), up / down (zoom),
--- 1 2 3 (cameras).
+-- 1 2 3 (cameras), M (the match).
 --
 -- KICKING has the game's pad: its floating stick on the left (the arrow keys), snapped to
 -- 8 ways, which runs him about and bends a ball he has just kicked; and FIRE on the right
@@ -23,6 +23,13 @@
 -- game's map of its pitch and him stood on it as a camera sees him (play/gameview.lua),
 -- and as near as that game opens (ZOOM steps it). CAMERA changes it for the FREE one, from behind him, which can be turned
 -- and slid about as the poses' camera can: for looking closely, and for replays.
+--
+-- 11 v 11 MATCH (MENU, or M) is football-game's whole match, brought over as it is
+-- (playground/match/, play/match.lua): 22 of him, two goals, the game's view after the
+-- ball, the same pad driving a man of the home side (PLAY: YOU v CPU) or nobody (CPU v CPU:
+-- its two sides against each other). The name bar has the score and the clock, or with
+-- COST on what a frame of it costs: the match's ticks + the posing, in ms, and the frames
+-- a second. main/match_mode.lua is its engine side.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -45,6 +52,9 @@
 --   serve  with kick = 1: the first ball: feet (lying there), roll, cross, lob or none
 --   shooting   his shooting, 5 to 10 (5)       t also holds kicking at that many seconds in
 --   follow = 0   kicking: the camera stays on him instead of going out after the ball
+--   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
+--   cost = 1   the name bar says what a frame of it costs
+--   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
 local anim = require("doll.anim")
 local puppet = require("doll.puppet")
@@ -52,6 +62,7 @@ local poses = require("doll.poses")
 local keepy = require("play.keepy")
 local kick = require("play.kick")
 local gameview = require("play.gameview")
+local match_mode = require("main.match_mode")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -124,9 +135,13 @@ local function game_view(self, on)
 	self.cx, self.cy, self.widen = nil, nil, nil
 end
 
--- out of keepie-uppies or kicking, back to the poses
+-- out of keepie-uppies, kicking or the match, back to the poses
 local function leave(self)
-	if self.kick then
+	local was = self.match
+	if was then
+		match_mode.stop(self)
+	end
+	if self.kick or was then
 		msg.post(GROUND, "disable")
 		if self.game then -- (the poses are not seen in the game's view: as the pose sheet has them)
 			local c = CAMERAS[2]
@@ -134,10 +149,10 @@ local function leave(self)
 			self.yaw, self.pitch, self.pan_x, self.pan_y = c[2], c[3], 0, 0
 		end
 	end
-	if self.keepy or self.kick then
+	if self.keepy or self.kick or was then
 		self.cur = here(self)
 		self.cur.root.x, self.cur.root.y = nil, nil -- (back to the middle, by a cut)
-		self.keepy, self.kick, self.demo, self.drop = nil, nil, nil, 0
+		self.keepy, self.kick, self.match, self.demo, self.drop = nil, nil, nil, nil, 0
 		self.demo_name, self.demo_loop = nil, nil
 		self.from = anim.copy(self.cur)
 	end
@@ -171,6 +186,20 @@ local function kicking(self, on)
 			self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
 			game_view(self, true)
 		end
+	end
+end
+
+-- the 11 v 11 match on or off (a new one each time)
+local function matching(self, on)
+	leave(self)
+	if on then
+		self.seed = self.seed + 1
+		match_mode.start(self, { seed = self.seed, human = self.human })
+		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
+		msg.post(GROUND, "enable")
+		self.running, self.auto = false, false
+		self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
+		game_view(self, true)
 	end
 end
 
@@ -267,7 +296,7 @@ local function now()
 end
 
 local function show(self, index)
-	if self.keepy or self.kick then
+	if self.keepy or self.kick or self.match then
 		leave(self)
 		index = self.index
 	end
@@ -290,7 +319,7 @@ local function run(self, on)
 end
 
 local function camera_name(self)
-	if self.kick then
+	if self.kick or self.match then
 		return self.game and "GAME" or "FREE", 0
 	end
 	for i, c in ipairs(CAMERAS) do
@@ -311,17 +340,20 @@ local function hud(self)
 		name = ("%d   best %d"):format(self.keepy.count, self.keepy.best)
 	elseif self.kick then
 		name = kick.label(self.kick)
+	elseif self.match then
+		name = match_mode.label(self)
 	end
 	if self.crowd then
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
-		.. tostring(self.kick ~= nil) .. tostring(self.demo_name)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name })
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
+			match = self.match ~= nil, human = self.human, cost = self.cost, pad = self.kick ~= nil or self.match ~= nil })
 	end
 end
 
@@ -329,7 +361,8 @@ local function zoom(self, k)
 	if self.game then
 		-- (the game's view: between the game's own nearest and furthest)
 		local v = kick.game.view
-		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(v.zoom_max_m / v.landscape_span_m, (self.game_zoom or 1) * k))
+		local out = self.match and match_mode.zoom_out() or v.zoom_max_m / v.landscape_span_m -- (a match may be seen whole)
+		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(out, (self.game_zoom or 1) * k))
 		return
 	end
 	self.span = math.max(0.5, math.min(6, self.span * k))
@@ -342,7 +375,7 @@ local function command(self, id, amount)
 	elseif id == "next" then
 		show(self, self.index + 1)
 	elseif id == "play" then
-		if self.keepy or self.kick then
+		if self.keepy or self.kick or self.match then
 			show(self, self.index)
 		end
 		self.auto = not self.auto
@@ -351,6 +384,16 @@ local function command(self, id, amount)
 		juggle(self, not self.keepy)
 	elseif id == "kick" then
 		kicking(self, not self.kick)
+	elseif id == "match" then
+		matching(self, not self.match)
+	elseif id == "human" then
+		-- (who plays it: a new match either way)
+		self.human = not self.human
+		if self.match then
+			matching(self, true)
+		end
+	elseif id == "cost" then
+		self.cost = not self.cost
 	elseif id == "demo" then
 		-- (the next of them, and after the last, none)
 		local i = 0
@@ -383,7 +426,7 @@ local function command(self, id, amount)
 		zoom(self, 1 / (1 + (amount or 0.12)))
 	elseif id == "zoom_out" then
 		zoom(self, 1 + (amount or 0.12))
-	elseif id == "camera" and self.kick then
+	elseif id == "camera" and (self.kick or self.match) then
 		game_view(self, not self.game)
 	elseif id == "camera" then
 		local _, i = camera_name(self)
@@ -392,12 +435,15 @@ local function command(self, id, amount)
 	end
 end
 
+local MATCH_TOOLS = { view_matrix = view_matrix, pad = pad_now }
+
 function init(self)
 	msg.post(".", "acquire_input_focus")
 	msg.post("/hud", "acquire_input_focus") -- (after this object: the buttons get a touch first)
 	local cfg = settings()
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
 	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
+	match_mode.init(self)
 	-- football-game's pitch, at this world's scale, for the grass to draw (render/ground.fp)
 	local P, k = kick.game.pitch, kick.scale()
 	go.set(GROUND, "pitch_a", vmath.vector4(P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k, 1))
@@ -468,6 +514,12 @@ function init(self)
 		end
 		self.cx, self.cy, self.widen = nil, nil, nil -- (the camera starts where it would have got to)
 	end
+	self.human = cfg("human", 1) == 1
+	self.cost = cfg("cost", 0) == 1
+	if cfg("match", 0) == 1 then
+		matching(self, true)
+		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
+	end
 	if self.still then
 		msg.post("/hud#hud", "hide")
 	end
@@ -478,6 +530,20 @@ end
 
 function update(self, dt)
 	self.frame = self.frame + 1
+	if self.match then
+		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
+		match_mode.update(self, dt, MATCH_TOOLS)
+		hud(self)
+		if self.smoke > 0 and self.frame >= self.smoke then
+			print(match_mode.report(self))
+			print(("SMOKE OK frames=%d match"):format(self.frame))
+			sys.exit(0)
+		end
+		if html5 and self.frame == (self.cost and 150 or 30) then -- (with COST on: once its cost is known)
+			html5.run("window.playground_ready = 1")
+		end
+		return
+	end
 	if self.smoke > 0 then
 		-- every pose, then the run, then stepped, in the frames there are
 		local part = self.frame / self.smoke
@@ -700,7 +766,7 @@ end
 
 local KEYS = {}
 for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", key_r = "run", key_s = "snap", key_k = "keepy",
-	key_f = "kick" }) do
+	key_f = "kick", key_m = "match" }) do
 	KEYS[hash(k)] = v
 end
 -- kicking: the keys that are its pad
@@ -748,13 +814,13 @@ function on_input(self, action_id, action)
 		end
 		return true
 	end
-	local arrows = not self.kick -- (kicking, up and down are the stick's)
+	local arrows = not (self.kick or self.match) -- (kicking, up and down are the stick's)
 	if action_id == hash("wheel_up") or (arrows and action_id == hash("key_up") and (action.pressed or action.repeated)) then
 		zoom(self, 1 / 1.08)
 	elseif action_id == hash("wheel_down") or (arrows and action_id == hash("key_down") and (action.pressed or action.repeated)) then
 		zoom(self, 1.08)
 	end
-	if self.kick and PAD[action_id] then
+	if (self.kick or self.match) and PAD[action_id] then
 		if action.pressed or action.released then
 			self.pad[PAD[action_id]] = action.pressed and true or false
 			if action.pressed and self.demo then
@@ -770,7 +836,7 @@ function on_input(self, action_id, action)
 		command(self, KEYS[action_id])
 	else
 		for i, cam in ipairs(CAMERAS) do
-			if action_id == hash("key_" .. i) and not self.kick then
+			if action_id == hash("key_" .. i) and not (self.kick or self.match) then
 				self.yaw, self.pitch, self.pan_x, self.pan_y = cam[2], cam[3], 0, 0
 			end
 		end

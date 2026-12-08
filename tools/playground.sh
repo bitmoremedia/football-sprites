@@ -6,7 +6,8 @@
 #                                             e.g. run --config=playground.pose=kick_2 --config=playground.snap=1
 #   tools/playground.sh smoke                 build, run 240 frames through every pose and the run
 #                                             cycle, and fail unless the engine says SMOKE OK with
-#                                             no errors in its log (playground/build/smoke.log)
+#                                             no errors in its log (playground/build/smoke.log);
+#                                             smoke --config=playground.match=1 runs the 11 v 11 match
 #   tools/playground.sh web [--port N] [--no-serve] [--debug]
 #                                             build for the browser (playground/build/web) and serve
 #                                             it on this network: open the address it prints on a
@@ -101,7 +102,7 @@ case "$cmd" in
 			fail "errors in the engine's log ($log)"
 		fi
 		grep -q "SMOKE OK" "$log" || { tail -n 20 "$log" >&2; fail "the engine never said SMOKE OK (log: $log)"; }
-		grep -E "SMOKE OK|CROWD" "$log"
+		grep -E "SMOKE OK|CROWD|MATCH" "$log"
 		;;
 	web)
 		port=8100

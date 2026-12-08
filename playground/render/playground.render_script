@@ -2,8 +2,8 @@
 --
 -- Every frame: the grass (one green, and over it the mown squares of render/ground.* while
 -- main/main.script has them switched on); the figures' shadows flat on the ground; the
--- figures, with depth so that their pieces hide one another; then the buttons (the GUI) in
--- window pixels.
+-- figures (and in a match the goals' frames), with depth so that their pieces hide one
+-- another; the goals' nets over them; then the buttons (the GUI) in window pixels.
 --
 -- The world is in metres with z up. The camera is orthographic: main/main.script posts
 -- "camera" with its view matrix and how many metres of the world fill the window's height
@@ -17,6 +17,7 @@ function init(self)
 	self.doll = render.predicate({ "doll" })
 	self.shadow = render.predicate({ "doll_shadow" })
 	self.ground = render.predicate({ "ground" })
+	self.net = render.predicate({ "net" })
 	self.gui = render.predicate({ "gui" })
 	self.view = vmath.matrix4()
 	self.span = 1.7
@@ -71,8 +72,13 @@ function update(self)
 	render.set_cull_face(graphics.FACE_TYPE_BACK)
 	render.draw(self.doll)
 	render.disable_state(graphics.STATE_CULL_FACE)
-	render.disable_state(graphics.STATE_DEPTH_TEST)
+	-- the goals' nets: seen through, and from either side; behind whoever stands in front of them
 	render.set_depth_mask(false)
+	render.enable_state(graphics.STATE_BLEND)
+	render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.draw(self.net)
+	render.disable_state(graphics.STATE_BLEND)
+	render.disable_state(graphics.STATE_DEPTH_TEST)
 
 	-- the buttons, in window pixels
 	render.set_view(vmath.matrix4())

@@ -246,6 +246,52 @@ and the frames a second. `tools/playground.sh smoke --config=playground.dolls=22
 --config=display.vsync=0 --config=display.update_frequency=0` prints the same
 for the desktop with the frame rate uncapped.
 
+**The 11 v 11 match** (`MENU`, `11 v 11 MATCH`): a test of whether the whole of
+`football-game`'s match can be played by these footballers. It can.
+
+- The match is that game's, unchanged. Its `match/api.lua`, `match/config/` and
+  `match/sim/` are the whole game as plain Lua with no engine calls: the rules,
+  the ball, the goals as the ball meets them, the keepers, both teams' brains,
+  throw-ins, corners, free kicks, penalties, the clock and the score.
+  `tools/sync_match.sh` copies those three into `playground/match/` and writes
+  which commit they are in `playground/match/SOURCE`. Nothing there is edited
+  here; run it again for a newer one. That game's view, input and art are not
+  brought over.
+- `playground/play/match.lua` is the way in and out of it: a pad in (the same
+  pad as kicking, driving a man of the home side; the match moves it from man
+  to man itself), and every man and the ball out, in this world's places and
+  at its scale. Nothing the match says is smoothed: a man is where it has him,
+  facing as it has him.
+- The match has no limbs. A man in it is a place, one of 8 facings, a pace and
+  a few facts (a swing is open, he is in a header, a slide, a keeper's dive),
+  and off his feet he is one solid piece from his feet to his head or hands.
+  `playground/play/match_pose.lua` works his pose out from that: the run cycle
+  by the ground he covers (a shorter stride and less of it at a jog), the
+  kick's two poses, the header, volley and overhead kick, the slide, lying
+  floored, a keeper ready, diving, down and holding the ball, the three
+  celebrations. Off his feet his trunk is laid along the match's own line, and
+  the end of him that plays the ball is put where the match has it: a keeper's
+  hands, a diving header's head, a slide's feet. Only his joints ease.
+- The goals are meshes made from the match's own numbers
+  (`tools/export_goal.lua`): the posts, the bends, the bar, the two poles
+  behind, and the net as a box whose mesh the shader draws
+  (`render/net.fp`). The net does not bulge round the ball yet.
+- The game's view follows the ball as that game's camera does. `ZOOM` goes
+  out until the whole pitch shows. A ring on the grass marks the man the pad
+  drives. The name bar has the score and the clock.
+- Under `MENU` while it is on: `PLAY` (you against the computer, or the
+  computer against itself) and `COST`, which has the name bar say how many men
+  were drawn, what the match's ticks and the posing cost a frame in
+  milliseconds, and the frames a second. A man out of the picture is neither
+  posed nor drawn, so as near as the view opens that is about a third of them.
+  In a browser on this Mac: 9 men, 1.6 + 3.5 ms; all 22 with the whole pitch
+  showing, 1.5 + 6.4 ms. On a phone, `COST` says.
+
+What it does not do yet: the kick is two poses, not kicking's leg to the ball
+(that is tied to its one-player rules); the pad has no second button, so no
+through ball; and he is a little tall for that game's goal, as he is in
+kicking, because its man is 2.4 of its metres to a ball of 0.27.
+
 How it works:
 
 - `tools/export_engine.py` builds the standing figure with every piece rigid on
@@ -265,6 +311,8 @@ luajit test/rig_spec.lua                           # the Lua rig against rig.py,
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
+luajit test/match_spec.lua                         # the match: football-game's own canary on the copy, the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass (a minute or two)
+tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
@@ -278,6 +326,11 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | `playground/play/keepy.lua` | keepie-uppies: the ball, the touches (feet, knees, head), his body |
 | `playground/play/kick.lua` | kicking: the game's run, dribble, button, ball and aftertouch, and his pose from them |
 | `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`), less its second button |
+| `playground/match/` | `football-game`'s match, copied by `tools/sync_match.sh`; do not edit |
+| `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
+| `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
+| `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |
+| `playground/render/net.*`, `goals.go`, `goal_*.model` | the goals |
 | `playground/render/ground.*` | the mown grass under the kicking |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
 | `playground/render/playground.render_script` | grass, shadows, figures, buttons |

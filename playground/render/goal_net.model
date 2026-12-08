@@ -1,0 +1,9 @@
+mesh: "/render/goal_net.glb"
+materials {
+  name: "doll"
+  material: "/render/net.material"
+}
+skeleton: ""
+animations: ""
+default_animation: ""
+name: "goal_net"

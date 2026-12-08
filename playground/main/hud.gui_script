@@ -1,9 +1,10 @@
 -- The viewer's buttons, for a phone as much as a desk.
 --
 -- Always there: the pose before and after (bottom corners), the pose's name between them,
--- and MENU (top right). MENU opens the rest: CONTROL HIM (the pad: run him about and kick;
--- "kicking" below), KEEPIE-UPPIES, SHOW POSES, RUN CYCLE, STEPPED,
--- ZOOM - and +, CAMERA.
+-- and MENU (top right). MENU opens the rest: 11 v 11 MATCH (football-game's whole match,
+-- with the pad; and with it on, PLAY: who plays it, and COST: what a frame of it costs),
+-- CONTROL HIM (the pad: run him about and kick; "kicking" below), KEEPIE-UPPIES,
+-- SHOW POSES, RUN CYCLE, STEPPED, ZOOM - and +, CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
 -- While he is KICKING the bottom of the screen is football-game's own touch pad instead
@@ -100,11 +101,17 @@ local function place(b, x, y, w, h, text_scale)
 end
 
 local function style(self)
-	local kicking = self.state.kick
+	local kicking, matching, pad = self.state.kick, self.state.match, self.state.pad
 	for _, b in ipairs(self.buttons) do
 		local shown = not self.hidden and (not b.menu or self.open)
 		if b.kicking ~= nil and b.kicking ~= (kicking and true or false) then
-			shown = false -- (the pad's buttons while he is kicking, the poses' while he is not)
+			shown = false -- (kicking's own buttons while he is kicking)
+		end
+		if b.matching ~= nil and b.matching ~= (matching and true or false) then
+			shown = false -- (the match's while it is on)
+		end
+		if b.pad ~= nil and b.pad ~= (pad and true or false) then
+			shown = false -- (the poses' while the pad is not there)
 		end
 		b.shown = shown
 		gui.set_enabled(b.box, shown)
@@ -120,8 +127,9 @@ end
 local function layout(self, force)
 	local W, H = window.get_size()
 	local l, r, t, b = insets(W, H)
-	local kicking = self.state.kick
-	local key = ("%d %d %.0f %.0f %.0f %.0f %s"):format(W, H, l, r, t, b, tostring(kicking))
+	local kicking, matching = self.state.kick, self.state.match
+	local pad = self.state.pad -- (the game's pad is there: kicking, or in a match)
+	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching))
 	if key == self.laid and not force then
 		return
 	end
@@ -146,12 +154,12 @@ local function layout(self, force)
 	if x1 - x0 < 170 * u then
 		x0, x1, ny = l + m, W - r - m, b + m + row + gap
 	end
-	if kicking then -- (the pad has the bottom: the name goes to the top, beside MENU)
+	if pad then -- (the pad has the bottom: the name goes to the top, beside MENU)
 		x0, x1, ny = l + m, W - r - m - 84 * u - gap, H - t - m - 40 * u - (bh - 40 * u) / 2
 		row = 0
 	end
 	local nw = math.max(1, math.min(240 * u, x1 - x0))
-	if kicking then
+	if pad then
 		x1 = x0 + nw
 	end
 	gui.set_position(self.name, vmath.vector3((x0 + x1) / 2, ny + bh / 2, 0))
@@ -164,7 +172,12 @@ local function layout(self, force)
 	local top = H - t - m - ih
 	place(B.menu, W - r - m - 84 * u, top, 84 * u, ih, 1.1 * u)
 	-- (first what he is played with: the pad, and with it on, what goes with it)
-	local ids = { "kick" }
+	local ids = { "match" }
+	if matching then
+		ids[#ids + 1] = "human"
+		ids[#ids + 1] = "cost"
+	end
+	ids[#ids + 1] = "kick"
 	if kicking then
 		ids[#ids + 1] = "half"
 		ids[#ids + 1] = "foot"
@@ -177,7 +190,7 @@ local function layout(self, force)
 	ids[#ids + 1] = "zoom"
 	ids[#ids + 1] = "camera"
 	local floor_y = b + m + row + gap
-	if kicking then -- (clear of FIRE)
+	if pad then -- (clear of FIRE)
 		floor_y = self.touch.buttons.kick.y + self.touch.buttons.kick.r + gap
 	end
 	local per = math.max(1, math.floor((top - floor_y + gap) / (ih + gap)))
@@ -200,8 +213,8 @@ function init(self)
 	self.buttons, self.by_id, self.state = {}, {}, {}
 	self.open, self.hidden, self.frame = false, false, 0
 	self.on, self.seen = {}, {} -- the button each pointer is on, and the frame it was last heard of
-	button(self, "prev", "<", { kicking = false })
-	button(self, "next", ">", { kicking = false })
+	button(self, "prev", "<", { pad = false })
+	button(self, "next", ">", { pad = false })
 	self.touch = touch.new(pad_config.touch)
 	self.touch_view = touch_view.new(pad_config)
 	self.touch.on_button = function(_, down)
@@ -213,6 +226,9 @@ function init(self)
 	button(self, "run", "RUN CYCLE", { menu = true, flag = "running" })
 	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
 	button(self, "keepy", "KEEPIE-UPPIES", { menu = true, flag = "keepy" })
+	button(self, "match", "11 v 11 MATCH", { menu = true, flag = "match" })
+	button(self, "human", "PLAY: YOU v CPU", { menu = true, matching = true })
+	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
@@ -272,7 +288,7 @@ end
 
 function update(self, dt)
 	self.frame = self.frame + 1
-	self.touch_view:draw(self.touch, self.state.kick == true and not self.hidden)
+	self.touch_view:draw(self.touch, self.state.pad == true and not self.hidden)
 	stick(self)
 	if self.frame % POLL_FRAMES == 0 then
 		layout(self) -- (a phone turned on its side changes the insets, and sometimes only those)
@@ -295,15 +311,16 @@ end
 
 function on_message(self, message_id, message)
 	if message_id == hash("state") then
-		local was = self.state.kick
+		local was = self.state.pad
 		self.state = message
+		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
 		gui.set_text(self.by_id.stick.text, message.any and "STICK: ANY WAY" or "STICK: 8 WAYS")
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
-		if was ~= message.kick then
+		if was ~= message.pad then
 			-- (the pad comes or goes: nothing is left held on it)
 			for ptr in pairs(self.on) do
 				up(self, ptr)
@@ -336,7 +353,7 @@ function on_input(self, action_id, action)
 	if self.hidden then
 		return false
 	end
-	local T = self.state.kick and self.touch or nil -- the game's pad, while he is kicking
+	local T = self.state.pad and self.touch or nil -- the game's pad, while he is kicking or in a match
 	if action_id == hash("touch") then
 		local fingers = self.frame - self.multi_frame <= MULTI_FRAMES
 		if action.pressed then

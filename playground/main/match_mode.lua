@@ -1,0 +1,245 @@
+-- The 11 v 11 match on the screen: main/main.script's engine side of play/match.lua.
+--
+-- 22 footballers (made once, from main.go's factory, and kept), the one ball, the two
+-- goals (render/goal_*, net.*), and a ring on the grass under the man the pad drives. Each
+-- frame: the match's ticks, as many as the frame's time holds; the camera after the ball
+-- as football-game's goes after it; and every man in the picture posed where the match
+-- has him, part of the way through the latest tick. (The men out of the picture cost
+-- nothing: the name bar's COST says how many were drawn, the ticks' and the posing's ms,
+-- and the frames a second.)
+--
+-- It is called from main.script's own functions, so "#dolls" and the messages are that
+-- script's. self is that script's: the camera (yaw, pitch, game, game_zoom, cx, cy), the
+-- pad, fixed_t.
+local match = require("play.match")
+local puppet = require("doll.puppet")
+local gameview = require("play.gameview")
+local kick = require("play.kick")
+local data = require("doll.rig_data")
+
+local M = {}
+
+local GROUND = "/ground#model"
+local FRAME, NET = "/goals#frame", "/goals#net"
+-- football-game's camera (its match/view/config.lua): it aims this many seconds of the
+-- ball's travel ahead of the ball, no further than so many of its metres, closes on that
+-- this quickly, and goes at once to a ball that has jumped further than snap
+local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
+-- The ring's inside edge and how far it reaches beyond, in the match's metres. (football-game's
+-- is 0.47, its man's body, and 0.22 beyond: this footballer stands wider than that, and would hide it.)
+local RING_M, RING_REACH_M = 0.66, 0.2
+local OFF_M = 1.5 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down)
+local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
+
+local KITS = {
+	data.colours, -- the home side: as he is
+	{ shirt = { 0.16, 0.36, 0.86 }, collar = { 0.95, 0.95, 0.95 }, sock = { 0.16, 0.36, 0.86 }, shorts = { 0.1, 0.14, 0.3 }, trim = { 0.95, 0.95, 0.95 } },
+}
+local KEEPERS = {
+	{ shirt = { 0.2, 0.62, 0.3 }, collar = { 0.1, 0.36, 0.16 }, sock = { 0.2, 0.62, 0.3 }, shorts = { 0.12, 0.13, 0.14 }, trim = { 0.95, 0.95, 0.95 } },
+	{ shirt = { 0.96, 0.8, 0.2 }, collar = { 0.7, 0.5, 0.1 }, sock = { 0.96, 0.8, 0.2 }, shorts = { 0.12, 0.13, 0.14 }, trim = { 0.95, 0.95, 0.95 } },
+}
+
+local function now()
+	return socket and socket.gettime and socket.gettime() or os.clock()
+end
+
+local function show(c, on)
+	if c.on ~= on then
+		c.on = on
+		for j = 1, #c.urls do
+			msg.post(c.urls[j], on and "enable" or "disable")
+		end
+	end
+end
+
+-- The goals: their frames are on the footballer's shaders, as the ball is (one piece that
+-- does not move); their nets have their own (render/net.*).
+local function goals(self, on)
+	if not self.goal_frame then
+		self.goal_frame = puppet.ball(msg.url(FRAME))
+	end
+	if on then
+		puppet.ball_at(self.goal_frame, 0, 0, 0, { 0, 0, 0, 1 })
+	else
+		puppet.ball_at(self.goal_frame)
+	end
+	msg.post(NET, on and "enable" or "disable")
+end
+
+--- Before anything is seen: no goals yet
+function M.init(self)
+	goals(self, false)
+end
+
+--- How far out the game's view may be drawn back in a match (a share of how it opens)
+function M.zoom_out()
+	return ZOOM_OUT_M / kick.game.view.landscape_span_m
+end
+
+--- Begin a match: opts as play/match.lua's new (seed, human)
+function M.start(self, opts)
+	local S = match.new(opts)
+	local D = self.match_dolls
+	if not D then
+		D = {}
+		for i = 1, #S.men do
+			local id = factory.create("#dolls")
+			D[i] = puppet.new(msg.url(nil, id, "model"), msg.url(nil, id, "shadow"))
+			D[i].on = true
+		end
+		self.match_dolls = D
+	end
+	for i, c in ipairs(D) do
+		show(c, true)
+		local side, keeper = match.side(S, i)
+		puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
+	end
+	-- (the viewer's own footballer is not in it)
+	self.puppet.on = self.puppet.on ~= false
+	show(self.puppet, false)
+	goals(self, true)
+	self.match, self.match_part = S, 1
+	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
+	self.cx, self.cy = nil, nil
+end
+
+--- Run it on n ticks with nobody at the pad (a picture of a moment of it)
+function M.skip(self, n)
+	for _ = 1, n do
+		match.tick(self.match)
+	end
+end
+
+--- Back to the viewer
+function M.stop(self)
+	for _, c in ipairs(self.match_dolls or {}) do
+		show(c, false)
+	end
+	show(self.puppet, true)
+	goals(self, false)
+	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
+	self.match = nil
+end
+
+--- What the name bar says: the score and the clock, or what a frame of it costs
+function M.label(self)
+	local c = self.match_cost
+	if self.cost and c.fps then
+		return ("%.0f: %.1f + %.1f ms  %.0f"):format(c.men, c.tick_ms, c.pose_ms, c.fps)
+	end
+	return match.label(self.match)
+end
+
+--- A line for the smoke run's log: how far it got and what a frame cost
+function M.report(self)
+	local S, c = self.match, self.match_cost
+	return ("MATCH men=%d ticks=%d goals=%d score=%s drawn=%.1f tick_ms=%.2f posing_ms=%.2f frames_a_second=%.0f"):format(#S.men, S.st.tick, S.goals,
+		(match.label(S):gsub("%s+", " ")), c.men or 0, c.tick_ms or 0, c.pose_ms or 0, c.fps or 0)
+end
+
+--- One frame. tools: main.script's own { view_matrix, pad }
+function M.update(self, dt, tools)
+	local S = self.match
+	local began = now()
+	if not self.fixed_t then
+		-- (the smoke run gets on with it: six ticks a frame)
+		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks)
+		local n = 0
+		while self.match_part > 1 and n < 6 do
+			match.tick(S, S.human and tools.pad(self) or nil)
+			self.match_part, n = self.match_part - 1, n + 1
+		end
+		self.match_part = math.min(self.match_part, 1) -- (a long frame is not caught up on)
+	end
+	local ticked = now()
+	local u, game = self.match_part, self.game
+	local bx, by, bz, bq = match.ball(S, u)
+
+	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
+	local vx, vy = match.ball_pace(S)
+	local ax, ay = vx * LOOK_AHEAD_S, vy * LOOK_AHEAD_S
+	local far, most = math.sqrt(ax * ax + ay * ay), LOOK_AHEAD_M * S.k
+	if far > most then
+		ax, ay = ax * most / far, ay * most / far
+	end
+	local L, W = match.pitch(S)
+	local wx, wy = math.max(-W, math.min(W, bx + ax)), math.max(-L, math.min(L, by + ay))
+	local k = 1 - math.exp(-FOLLOW_RATE * dt)
+	if self.fixed_t or not self.cx or (wx - self.cx) ^ 2 + (wy - self.cy) ^ 2 > (SNAP_M * S.k) ^ 2 then
+		k = 1
+	end
+	self.cx = (self.cx or wx) + (wx - (self.cx or wx)) * k
+	self.cy = (self.cy or wy) + (wy - (self.cy or wy)) * k
+	-- (the game's view is football-game's own nearness: so much of the pitch up a window on
+	-- its side, so much across an upright one; and what of the pitch that shows is known)
+	local half_w, half_h
+	if game then
+		local v, Wd, H = kick.game.view, window.get_size()
+		local z = (self.game_zoom or 1) * S.k
+		local view = tools.view_matrix(self.yaw, self.pitch, 0, 0, self.cx, self.cy, 0)
+		if H > Wd then
+			half_w = v.portrait_span_m * z / 2
+			half_h = half_w * H / math.max(Wd, 1)
+			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = gameview.stretch })
+		else
+			half_h = v.landscape_span_m * z / 2
+			half_w = half_h * Wd / math.max(H, 1)
+			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = gameview.stretch })
+		end
+	else
+		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
+	end
+
+	-- Every man where the match has him; in the game's view, as its camera sees him
+	-- (play/gameview.lua). A man out of the picture is not posed and not drawn: in the
+	-- game's view, as near as it opens, that is most of them.
+	local drawn = 0
+	for i, c in ipairs(self.match_dolls) do
+		local x, y = match.place(S, i, u)
+		local seen = not half_w or (math.abs(x - self.cx) < half_w + OFF_M and math.abs(y - self.cy) < half_h + OFF_M)
+		show(c, seen)
+		if seen then
+			drawn = drawn + 1
+			puppet.pose(c, match.pose(S, i, u), false)
+			if game then
+				puppet.shape(c, x, y, 0, gameview.depth, gameview.tall, gameview.tilt)
+			else
+				puppet.shape(c)
+			end
+		end
+	end
+	-- the ball, in the picture of the man who has it (or the nearest, while it is within his reach)
+	if game then
+		local x, y, z = bx, by, bz
+		local who = match.nearest(S, gameview.far)
+		if who then
+			local hx, hy = match.place(S, who, u)
+			x, y, z = gameview.ball(bx, by, bz, hx, hy)
+		end
+		puppet.shape(self.ball, x, y, z, gameview.depth, gameview.tall, gameview.tilt)
+		puppet.ball_at(self.ball, x, y, z, bq)
+	else
+		puppet.shape(self.ball)
+		puppet.ball_at(self.ball, bx, by, bz, bq)
+	end
+	-- the ring under the man the pad drives
+	local mine = match.driven(S)
+	if mine then
+		local x, y = match.place(S, mine, u)
+		go.set(GROUND, "marker", vmath.vector4(x, y, RING_M * S.k, (RING_M + RING_REACH_M) * S.k))
+	else
+		go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
+	end
+	local posed = now()
+
+	-- what that cost, twice a second
+	local c = self.match_cost
+	c.tick, c.pose, c.frames, c.drawn = c.tick + ticked - began, c.pose + posed - ticked, c.frames + 1, c.drawn + drawn
+	if posed - c.from >= 0.5 then
+		c.tick_ms, c.pose_ms, c.fps, c.men = c.tick / c.frames * 1000, c.pose / c.frames * 1000, c.frames / (posed - c.from), c.drawn / c.frames
+		c.tick, c.pose, c.frames, c.drawn, c.from = 0, 0, 0, 0, posed
+	end
+end
+
+return M

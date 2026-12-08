@@ -1,0 +1,9 @@
+mesh: "/render/goal_frame.glb"
+materials {
+  name: "doll"
+  material: "/doll/doll.material"
+}
+skeleton: ""
+animations: ""
+default_animation: ""
+name: "goal_frame"
