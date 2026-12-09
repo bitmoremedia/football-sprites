@@ -55,6 +55,7 @@
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
 --   cost = 1   the name bar says what a frame of it costs
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
+--   size = 1.5 the match on a pitch that many times football-game's (pictures of sizes: tools/pitch_sizes.sh)
 --   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
@@ -196,7 +197,7 @@ local function matching(self, on)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { seed = self.seed, human = self.human })
+		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -350,7 +351,7 @@ local function hud(self)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
-		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
@@ -448,12 +449,7 @@ function init(self)
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
 	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
 	match_mode.init(self)
-	-- football-game's pitch, at this world's scale, for the grass to draw (render/ground.fp)
-	local P, k = kick.game.pitch, kick.scale()
-	go.set(GROUND, "pitch_a", vmath.vector4(P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k, 1))
-	go.set(GROUND, "pitch_b", vmath.vector4(P.penalty_area_depth * k, P.penalty_area_width / 2 * k, P.goal_area_depth * k, P.goal_area_width / 2 * k))
-	go.set(GROUND, "pitch_c", vmath.vector4(P.penalty_spot * k, P.penalty_arc_radius * k, P.centre_circle_radius * k, P.oval_along))
-	go.set(GROUND, "pitch_d", vmath.vector4(P.goal_width / 2 * k, P.goal_depth * k, P.corner_arc_radius * k, 0))
+	-- (and the pitch for the grass to draw, render/ground.fp: kicking's, and the match's while it is on)
 	self.cx, self.cy, self.drop = 0, 0, 0
 	msg.post(GROUND, "disable")
 	self.keys = {}
@@ -521,6 +517,7 @@ function init(self)
 	self.human = cfg("human", 1) == 1
 	self.cost = cfg("cost", 0) == 1
 	self.one_camera = cfg("one", 1) == 1
+	self.pitch_size = cfg("size", nil) -- (for pictures: the pitch that many times football-game's; the goals' models are for PITCH in play/match.lua)
 	if cfg("match", 0) == 1 then
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true)

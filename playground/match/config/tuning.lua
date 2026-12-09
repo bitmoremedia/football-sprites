@@ -107,7 +107,7 @@ return {
 
 	-- Explicit ranges: path = { min, max, step }.
 	ranges = {
-		["pitch.length"] = { 20, 130, 1 }, -- m
+		["pitch.length"] = { 20, 160, 1 }, -- m (130 in football-game: this repo's pitch is tried bigger)
 		["brain_a.risk"] = { 0, 1, 0.05 }, -- team match only: how close a race a ball forward is played into
 		["fixture.receive_meet_ticks"] = { -1, 60, 1 }, -- team match only: ticks before a pass to his feet is on him that its man stops coming to meet it (plan 86); -1 = he waits from the strike, as before
 		["pass.run_on"] = { 15, 40, 1 }, -- team match only: m beyond the man a pass to his feet is weighted to run on (the rig's "Pass: weighted to run on past him"; plan 86)
@@ -169,7 +169,7 @@ return {
 		["fixture.keep_in"] = { 0, 1, 1 }, -- team match only: 1 = a CPU man off the ball is never run over a line
 		["fixture.watch_ball"] = { 0, 1, 1 }, -- team match only: 1 = a standing CPU man turns to face the ball
 		["fixture.watch_keep"] = { 0, 1, 0.01 }, -- team match only: how near his facing the ball must stay for him to keep it
-		["pitch.width"] = { 15, 100, 1 }, -- m
+		["pitch.width"] = { 15, 120, 1 }, -- m (100 in football-game)
 		["pitch.goal_width"] = { 1, 16, 0.02 }, -- m
 		["pitch.bar_height"] = { 0.5, 4, 0.02 }, -- m
 		["pitch.goal_depth"] = { 0.5, 4, 0.05 }, -- m
@@ -479,11 +479,11 @@ return {
 		["keeper.back_run"] = { 0, 1, 0.05 }, -- share of the way from his stepping pace to his coming-out pace
 		["keeper.reach_over"] = { -1, 3, 0.05 }, -- m over the underside of the bar
 		["keeper.rise_over"] = { 0, 3, 0.05 }, -- m
-		-- spawns reach the walls of the longest pitch (pitch.length 130)
-		["sandbox.ball_spawn_x"] = { -70, 70, 0.5 }, -- m
-		["sandbox.ball_spawn_y"] = { -45, 45, 0.5 }, -- m
-		["sandbox.player_spawn_x"] = { -70, 70, 0.5 }, -- m
-		["sandbox.player_spawn_y"] = { -45, 45, 0.5 }, -- m
+		-- spawns reach the walls of the longest pitch (pitch.length 160)
+		["sandbox.ball_spawn_x"] = { -85, 85, 0.5 }, -- m
+		["sandbox.ball_spawn_y"] = { -65, 65, 0.5 }, -- m
+		["sandbox.player_spawn_x"] = { -85, 85, 0.5 }, -- m
+		["sandbox.player_spawn_y"] = { -65, 65, 0.5 }, -- m
 		["sandbox.player_spawn_dir"] = { 1, 8, 1 },
 		["sandbox.ball_spawn_mode"] = { 0, 1, 1 },
 		["sandbox.goal_reset_ticks"] = { 1, 600, 1 },

@@ -70,9 +70,27 @@ local function goals(self, on)
 	msg.post(NET, on and "enable" or "disable")
 end
 
---- Before anything is seen: no goals yet
+-- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each
+local function lines(a, b, c, d)
+	go.set(GROUND, "pitch_a", vmath.vector4(a[1], a[2], a[3], 1))
+	go.set(GROUND, "pitch_b", vmath.vector4(b[1], b[2], b[3], b[4]))
+	go.set(GROUND, "pitch_c", vmath.vector4(c[1], c[2], c[3], c[4]))
+	go.set(GROUND, "pitch_d", vmath.vector4(d[1], d[2], d[3], 0))
+end
+
+-- kicking's pitch (football-game's own size), which the grass has when no match is on
+local function kicking_lines()
+	local P, k = kick.game.pitch, kick.scale()
+	lines({ P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k },
+		{ P.penalty_area_depth * k, P.penalty_area_width / 2 * k, P.goal_area_depth * k, P.goal_area_width / 2 * k },
+		{ P.penalty_spot * k, P.penalty_arc_radius * k, P.centre_circle_radius * k, P.oval_along },
+		{ P.goal_width / 2 * k, P.goal_depth * k, P.corner_arc_radius * k })
+end
+
+--- Before anything is seen: no goals yet, and kicking's pitch on the grass
 function M.init(self)
 	goals(self, false)
+	kicking_lines()
 end
 
 --- How far out the game's view may be drawn back in a match (a share of how it opens)
@@ -103,6 +121,8 @@ function M.start(self, opts)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)
 	goals(self, true)
+	lines(match.lines(S)) -- (the match's pitch on the grass)
+	self.match_oval = nil
 	self.match, self.match_part = S, 1
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
 	self.cx, self.cy = nil, nil
@@ -124,7 +144,7 @@ function M.stop(self)
 	goals(self, false)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
-	go.set(GROUND, "pitch_c.w", P_OVAL)
+	kicking_lines()
 	self.match_oval = P_OVAL
 	self.match = nil
 end

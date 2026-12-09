@@ -1,6 +1,7 @@
 -- The two goals, as meshes, from the match's own numbers: what is drawn is what its ball
--- hits.   luajit tools/export_goal.lua     (from the repository's root; after a new
---                                           tools/sync_match.sh, or a change here)
+-- hits.   luajit tools/export_goal.lua     (from the repository's root; after a change to
+--                                           the goal, to the pitch's size (PITCH in
+--                                           play/match.lua), or here)
 --
 -- football-game's goal (its match/sim/pitch.lua): two posts on the goal line, up to the
 -- bar's underside; a bar between their inner faces; a quarter turn of the same tube
@@ -17,7 +18,9 @@ package.path = "playground/?.lua;" .. package.path
 local ffi = require("ffi")
 local match = require("play.match")
 
-local S = match.new({ human = false })
+-- (luajit tools/export_goal.lua 1.5: for a pitch that many times football-game's, for
+-- pictures of one, tools/pitch_sizes.sh; without it, the match's own, PITCH in play/match.lua)
+local S = match.new({ human = false, pitch = tonumber(arg[1]) })
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 

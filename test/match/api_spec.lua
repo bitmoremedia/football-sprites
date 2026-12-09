@@ -295,7 +295,7 @@ T.test("tunables: value follows the live config, default stays the shipped defau
 	T.eq(find("ball.gravity").default, defaults.ball.gravity)
 	T.eq(find("ball.bounce_restitution").max, 1)
 	T.eq(find("ball.bounce_restitution").min, 0)
-	T.eq(find("sandbox.ball_spawn_y").min, -45, "a declared signed range")
+	T.eq(find("sandbox.ball_spawn_y").min, -65, "a declared signed range")
 	T.eq(find("keeper.react_ticks_1").whole, true)
 	T.eq(find("keeper.getup_ticks_10").whole, true)
 	T.eq(find("keeper.spring_ticks").whole, true)

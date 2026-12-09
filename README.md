@@ -300,6 +300,15 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+- The pitch is a quarter bigger than `football-game`'s (`PITCH` in
+  `play/match.lua`, 1.25: 112.5 m by 85 m for its 90 by 68), in its length,
+  its width and every line and area on it; the men, the ball and the goals
+  are the size they were. It is the match's own pitch, so the rules and both
+  sides' brains play on that one (three computer matches on each: about 18
+  goals a match on the old one, about 12 on this). After changing `PITCH`,
+  `luajit tools/export_goal.lua` puts the goals' models at its ends.
+  `tools/pitch_sizes.sh FOLDER 1 1.25 1.5 1.75` takes pictures of the match on
+  pitches of those sizes, to choose one by eye.
 - There is one ball: it is drawn exactly where the match has it. For that the
   match is seen by one camera (`VIEW: ONE CAMERA` under `MENU`, what it
   starts in): the grass, the men and the ball all as the camera the men are
@@ -369,6 +378,7 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`, and `THRU` in the match) |
 | `playground/match/` | the match (rules, ball, keepers, brains): from `football-game`, this repo's now |
 | `test/match/`, `tools/check_sim_purity.sh` | the match's own tests and its purity check |
+| `tools/pitch_sizes.sh` | pictures of the match on pitches of several sizes |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |

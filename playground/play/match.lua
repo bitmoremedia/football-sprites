@@ -23,6 +23,7 @@
 --   local p = match.pose(S, i, part)                   -- his pose, for doll/rig.lua (ground = false)
 --   local bx, by, bz, q = match.ball(S, part)
 local api = require("match.api")
+local defaults = require("match.config.defaults")
 local data = require("doll.rig_data")
 local body = require("play.match_pose")
 
@@ -34,10 +35,33 @@ M.ticks = 60 -- the match's ticks a second
 
 --- Start a match. opts: seed; human = false for the computer against itself (else pad 1
 -- drives a man of the home side); home, away: formations ("4-4-2", "4-3-3", "3-5-2").
+-- The pitch the match is played on: M.PITCH times football-game's, in its length, its
+-- width, and every line and area on it (the two areas, the spot, the arcs, the circle).
+-- The men, the ball, the goals, the run-off and how thick a line is are as they were. It
+-- is the match's own pitch (its config), so its rules and both brains play on that one.
+-- The goals' models are made for it: luajit tools/export_goal.lua after changing it.
+M.PITCH = 1.25
+local SIZES = { "length", "width", "penalty_area_depth", "penalty_area_width", "goal_area_depth", "goal_area_width",
+	"penalty_spot", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
+
+--- The match's config for a pitch that many times football-game's (nil: its own)
+function M.sized(times)
+	if (times or 1) == 1 then
+		return nil
+	end
+	local pitch = {}
+	for _, key in ipairs(SIZES) do
+		pitch[key] = defaults.pitch[key] * times
+	end
+	return { pitch = pitch }
+end
+
+--- A new match. opts: seed, human (false: the computer plays both sides), home and away
+-- (formations), pitch (how many times football-game's pitch; M.PITCH)
 function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
-	local m, err = api.new(nil, {
+	local m, err = api.new(M.sized(opts.pitch or M.PITCH), {
 		seed = opts.seed or 1,
 		mode = "fixture",
 		players = 10,
@@ -234,6 +258,18 @@ function M.pitch(S)
 		goals[i] = { y = -k * G.line_x, away = -G.side, post = k * g.post_y, top = k * g.top, depth = k * g.goal_depth, radius = k * g.post_radius }
 	end
 	return k * g.half_length, k * g.half_width, goals
+end
+
+--- The pitch's lines here, as render/ground.fp takes them: four of four numbers each
+-- (half its length, half its width, half a line's width; the penalty area's depth and half
+-- width, the goal area's; the spot from the goal line, the arc's radius, the centre
+-- circle's, the ovals' share along; the goal's half width and depth, the corner arc's radius)
+function M.lines(S)
+	local P, k = S.st.cfg.pitch, S.k
+	return { P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k },
+		{ P.penalty_area_depth * k, P.penalty_area_width / 2 * k, P.goal_area_depth * k, P.goal_area_width / 2 * k },
+		{ P.penalty_spot * k, P.penalty_arc_radius * k, P.centre_circle_radius * k, P.oval_along },
+		{ P.goal_width / 2 * k, P.goal_depth * k, P.corner_arc_radius * k }
 end
 
 --- The score and the clock, for the name bar: "2 - 1   37'"

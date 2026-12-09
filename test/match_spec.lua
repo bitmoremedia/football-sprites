@@ -64,7 +64,30 @@ do
 	x, y = match.world(S, 0, 34, 0)
 	check(x > 0 and near(y, 0), "the match's left is this pitch's left (+x)")
 	local L, W, goals = match.pitch(S)
-	check(near(L, 45 * S.k) and near(W, 34 * S.k), "the pitch is the match's, at this scale")
+	local big = match.PITCH
+	check(near(L, 45 * big * S.k) and near(W, 34 * big * S.k), "the pitch is the match's, at this scale: PITCH times football-game's")
+	-- a bigger pitch is bigger in its lines and areas alike, and in nothing else
+	local P, P1 = S.st.cfg.pitch, match.new({ seed = 1, human = false, pitch = 1 }).st.cfg.pitch
+	check(match.sized(1) == nil and P1.length == 90 and P1.width == 68, "a pitch of 1 is football-game's own")
+	local same = true
+	for key, was in pairs(P1) do
+		local grows = ({ length = 1, width = 1, penalty_area_depth = 1, penalty_area_width = 1, goal_area_depth = 1,
+			goal_area_width = 1, penalty_spot = 1, penalty_arc_radius = 1, centre_circle_radius = 1, corner_arc_radius = 1 })[key]
+		same = same and (type(was) ~= "number" or near(P[key], was * (grows and big or 1), 1e-9))
+	end
+	check(same, "the bigger pitch: its length, width, areas, spot, arcs and circle by PITCH, and the goal, the lines' width and the run-off as they were")
+	check(near(S.st.geom.half_length, 45 * big, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
+	local a, b, c = match.lines(S)
+	check(near(a[1], L) and near(a[2], W) and near(b[1], P1.penalty_area_depth * big * S.k) and near(c[3], P1.centre_circle_radius * big * S.k),
+		"the grass's lines are that pitch's")
+	-- the goals' models (tools/export_goal.lua) stand on that pitch's goal lines
+	local f = assert(io.open("playground/render/goal_frame.glb", "rb"))
+	local glb = f:read("*a")
+	f:close()
+	local lo, hi = glb:match('"min":%[[^,]+,[^,]+,([^%]]+)%]'), glb:match('"max":%[[^,]+,[^,]+,([^%]]+)%]')
+	lo, hi = tonumber(lo), tonumber(hi)
+	check(lo and hi and -lo > L and -lo < L + 3 * S.k and hi > L and hi < L + 3 * S.k,
+		("the goals' models are at this pitch's ends (%.2f and %.2f for %.2f: luajit tools/export_goal.lua)"):format(lo or 0, hi or 0, L))
 	check(#goals == 2 and goals[2].y < 0 and goals[2].away == -1 and goals[1].y > 0 and goals[1].away == 1, "a goal at each end, goal 2 up the pitch")
 	check(near(goals[1].post, 5.68 * S.k, 1e-9) and near(goals[1].top, 3.35 * S.k, 1e-9), "the frame is the one the match's ball hits")
 	check(#S.men == 22, "22 men")
