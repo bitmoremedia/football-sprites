@@ -934,7 +934,7 @@ function M.pads(state, team, out, probe, place)
 	local any = state.cfg.fixture.any_way_cpu
 	pad.any = type(any) == "number" and any >= 1 -- (ANY WAY: brains/pad.lua)
 	local turn = state.cfg.fixture.any_turn_cpu
-	pad.turn = (type(turn) == "number" and turn > 0) and turn or 0 -- (HE TURNS HIS RUN: brains/pad.lua)
+	pad.turn = (type(turn) == "number" and turn > 0) and turn or 0 -- (A POINT HE CAN ONLY RUN ROUND: brains/pad.lua; the thumb's turn, match/sim/thumb.lua)
 	pad.dt = state.dt
 	local squad = fx.squads[team]
 	local players = state.players

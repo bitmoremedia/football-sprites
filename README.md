@@ -354,15 +354,26 @@ played by these footballers.
     straight back, all it can from 45 degrees round, and no such kick is a
     diagonal with a diagonal's lesser curl. The arrow keys are 8 ways whatever.
   - `CPU: 8 WAYS` (what it opens with) or `CPU: ANY WAY`. Any way, a man the
-    computer runs goes to where he is going any way at all, turning his run 6
-    degrees a tick at the most (a quarter turn in a quarter of a second), so a
-    change of mind is a curve. Turning at once showed every time the computer
-    changed its mind and changed back a moment later, which it does a few
-    times a second somewhere on the pitch; on the 8 ways most of that falls
-    inside one way. A point too near his side to curve round to he turns to at
-    once, and from standing he sets off straight at it. On the ball he still
-    carries it one of the 8 ways, zigzag where his line is between two of
-    them, and his kicks are aimed as before.
+    computer runs goes to where he is going any way at all, and what the
+    computer asks of his stick, off the ball and on it, goes through a thumb
+    that can only do what a thumb does (`match/sim/thumb.lua`). The computer
+    writes a whole new stick every tick and changes its mind and back within
+    a tick or two, a few times a second somewhere on the pitch; on the 8 ways
+    most of that falls inside one way, but a stick that is not snapped showed
+    all of it as jitter no person's thumb could make. The thumb:
+    - turns the stick 12 degrees a tick at the most (two turns a second), so
+      a turn is a curve;
+    - follows a change of mind (a way more than 25 degrees from where it is)
+      only once it has been asked for 6 ticks, a tenth of a second, so one
+      taken back sooner is no move at all;
+    - having turned one way, does not turn back the other way for 6 ticks;
+    - for a turn sharper than 120 degrees lets go and pushes the new way 4
+      ticks later, as a thumb crosses the middle of the stick: he slows and
+      sets off the new way, a stop and a turn;
+    - lets go at once, and from standing pushes any way at once.
+    A tick with a button down does not go through it (the stick is the
+    kick's aim), nor the stick after a kick (its curl). On the ball the
+    computer still chooses among the 8 ways, and now turns between them.
   What is still 8 ways whatever these say: the keepers; a slide, a header and a
   volley (the nearest of the 8 to how he faces); a kick-off, corner, throw-in,
   free kick and penalty; a man the game itself runs to a pass; and every rule

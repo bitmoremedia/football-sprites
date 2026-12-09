@@ -252,7 +252,11 @@ return {
 		["through.cross_low_meet"] = { 0.2, 1.0, 0.05 }, -- team match: m, the bottom of the ball where a low cross gets to him
 		["fixture.any_way"] = { 0, 1, 1 }, -- team match only (this repo's spike): 1 = a person's stick is not snapped to the 8 ways
 		["fixture.any_way_cpu"] = { 0, 1, 1 }, -- team match only (this repo's spike): 1 = the computer's men run any way at all
-		["fixture.any_turn_cpu"] = { 0, 45, 0.5 }, -- team match only: degrees a tick the computer's men turn their run at the most when they run any way (0 = at once)
+		["fixture.any_turn_cpu"] = { 0, 45, 0.5 }, -- team match only: degrees a tick the computer's thumb turns the stick at the most (0 = no thumb)
+		["fixture.any_react_cpu"] = { 0, 30, 1 }, -- team match only: ticks a change of mind is asked before the thumb follows it
+		["fixture.any_back_cpu"] = { 0, 30, 1 }, -- team match only: ticks before it turns back the other way
+		["fixture.any_flip_cpu"] = { 30, 180, 1 }, -- team match only: degrees round beyond which it lets go and pushes again
+		["fixture.any_gap_cpu"] = { 0, 20, 1 }, -- team match only: ticks from letting go to pushing another way
 		["fixture.any_curl_from"] = { 0, 44, 1 }, -- team match only: degrees off the kick's line within which a stick not snapped bends nothing
 		["fixture.any_curl_full"] = { 1, 90, 1 }, -- team match only: degrees off it from which it bends all it can
 		["fixture.steady"] = { 0, 0.92, 0.01 }, -- team match only: cosine of the angle within which a computer-run man keeps his direction (the rig's "Computer's men keep their direction"); 0 = the nearest way every tick, as before

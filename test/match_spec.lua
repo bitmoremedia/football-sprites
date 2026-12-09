@@ -345,68 +345,130 @@ do
 	check(k.kind == "power" and k.fx == trig.DIR_X[2] and k.ux == nil and near(k.curl, 0.7, 1e-9) and held_kick(30, false).curl == 0,
 		("the 8 ways: the same kick is on the diagonal, with a diagonal's curl (%.2f)"):format(k.curl or -1))
 
-	-- HE TURNS HIS RUN: the computer's man any way turns his run so many degrees a tick at
-	-- the most, so a change of mind is a curve. First the stick itself, for a man running
-	-- up the pitch at 12.7 m/s and a turn of 6 degrees a tick (a circle of 2.02 m).
+	-- THE COMPUTER'S THUMB (match/sim/thumb.lua): what a brain asks of the stick goes through
+	-- a thumb that can only do what a thumb does. First the thumb by itself, as the match
+	-- has it: 12 degrees a tick, 6 ticks to react, 6 before it turns back, through the
+	-- middle beyond 120 degrees, 4 ticks let go.
+	do
+		local thumb = require("match.sim.thumb")
+		local fixture = require("match.config.fixture_defaults").fixture
+		check(fixture.any_turn_cpu == 12 and fixture.any_react_cpu == 6 and fixture.any_back_cpu == 6 and fixture.any_flip_cpu == 120 and fixture.any_gap_cpu == 4,
+			"the thumb: 12 degrees a tick, 6 ticks to react, 6 before it turns back, the middle beyond 120 degrees, 4 ticks let go")
+		local state = { cfg = { fixture = { any_way_cpu = 1, any_turn_cpu = 12, any_react_cpu = 6, any_back_cpu = 6, any_flip_cpu = 120, any_gap_cpu = 4 } } }
+		local function way(deg)
+			local sn, cs = trig.sincos_deg(deg)
+			return cs, sn
+		end
+		-- ask the stick `deg` degrees round (nil = let go) for `ticks`: what the thumb pushed each tick, in degrees (false = let go)
+		local function ask(pad, deg, ticks)
+			local out = {}
+			for t = 1, ticks or 1 do
+				local f = { mx = 0, my = 0 }
+				if deg then
+					f.mx, f.my = way(deg)
+				end
+				thumb.step(state, pad, f, 0.25)
+				if f.mx == 0 and f.my == 0 then
+					out[t] = false
+				else
+					out[t] = math.deg(math.atan2(f.my, f.mx))
+					if not near(f.mx * f.mx + f.my * f.my, 1, 1e-12) then
+						out[t] = 999
+					end
+				end
+			end
+			return out
+		end
+		local function is(out, ...)
+			local want = { ... }
+			if #out ~= #want then
+				return false
+			end
+			for i = 1, #want do
+				if want[i] == false or out[i] == false then
+					if want[i] ~= out[i] then
+						return false
+					end
+				elseif not near(out[i], want[i], 1e-9) then
+					return false
+				end
+			end
+			return true
+		end
+		local pad = {}
+		check(is(ask(pad, 70, 1), 70), "the thumb: a stick that was let go is pushed any way at once")
+		pad = {}
+		ask(pad, 0, 1)
+		check(is(ask(pad, 20, 3), 12, 20, 20), "the thumb: it turns 12 degrees a tick at the most, then is on the way asked exactly")
+		check(is(ask(pad, 0, 7), 20, 20, 20, 20, 8, 0, 0), "the thumb: having turned one way it holds until 6 ticks after that turn before it turns back")
+		pad = {}
+		ask(pad, 0, 1)
+		check(is(ask(pad, 90, 14), 0, 0, 0, 0, 0, 0, 12, 24, 36, 48, 60, 72, 84, 90), "the thumb: a change of mind is followed after 6 ticks, and then round a tick at a time")
+		pad = {}
+		ask(pad, 0, 1)
+		local out = ask(pad, 90, 6)
+		local back = ask(pad, 0, 3)
+		check(is(out, 0, 0, 0, 0, 0, 0) and is(back, 0, 0, 0), "the thumb: a change of mind taken back within 6 ticks is no move at all")
+		pad = {}
+		ask(pad, 0, 1)
+		check(is(ask(pad, 180, 12), 0, 0, 0, 0, 0, 0, false, false, false, false, 180, 180), "the thumb: a sharp turn goes through the middle: it holds 6 ticks, lets go 4, and pushes the new way")
+		check(is(ask(pad, 0, 12), 180, 180, 180, 180, 180, 180, false, false, false, false, 0, 0), "the thumb: and back the same way, once 6 ticks are up")
+		pad = {}
+		ask(pad, 0, 1)
+		ask(pad, 180, 8)
+		check(is(ask(pad, 0, 2), 0, 0), "the thumb: asked back before it has pushed the new way, it just pushes again")
+		pad = {}
+		ask(pad, 0, 1)
+		check(is(ask(pad, nil, 1), false) and is(ask(pad, 0, 1), 0), "the thumb: letting go is at once, and so is pushing the same way again")
+		ask(pad, nil, 1)
+		check(is(ask(pad, 90, 4), false, false, false, 90), "the thumb: let go and asked another way, it waits the 4 ticks out and then pushes it straight")
+		-- what does not go through it
+		local man = { id = 3, role = "outfield", swing_ticks = 0 }
+		local world = { ball = { at_player = 0, at_ticks = 0 } }
+		check(thumb.takes(world, man, { mx = 1, my = 0, kick = false }) and not thumb.takes(world, man, { mx = 1, my = 0, kick = true }) and not thumb.takes(world, man, { mx = 1, my = 0, through = true }),
+			"the thumb: a tick with a button down does not go through it (the stick is the kick's aim)")
+		man.swing_ticks = 5
+		local swinging = thumb.takes(world, man, { mx = 1, my = 0 })
+		man.swing_ticks, world.ball.at_player, world.ball.at_ticks = 0, 3, 9
+		check(not swinging and not thumb.takes(world, man, { mx = 1, my = 0 }), "the thumb: nor does his stick while his kick swings or its ball is his to bend")
+		pad = {}
+		ask(pad, 0, 1)
+		thumb.follow(pad, { mx = 0, my = 1 }, 0.25)
+		check(pad.th_x == 0 and pad.th_y == 1 and is(ask(pad, 90, 1), 90), "the thumb: it is wherever such a stick was")
+		check(thumb.on(state.cfg) and not thumb.on({ fixture = { any_way_cpu = 0, any_turn_cpu = 12 } }) and not thumb.on({ fixture = { any_way_cpu = 1, any_turn_cpu = 0 } }),
+			"the thumb: only with the computer's men any way, and a turn rate")
+	end
+	-- a point a running man can only run round: the brain's `go` lets go of the stick for it
 	do
 		local pad = require("match.sim.brains.pad")
 		local was = { pad.any, pad.turn, pad.dt }
-		pad.any, pad.turn, pad.dt = true, 6, 1 / 60
+		pad.any, pad.turn, pad.dt = true, 12, 1 / 60
 		local man = { x = 0, y = 0, fx = 1, fy = 0, move_dir = 1, speed = 12.7 }
 		local f = {}
-		local function push(tx, ty)
-			pad.go(f, man, tx, ty, 0.8, 0.8)
-			return f.mx, f.my
-		end
-		local s6, c6 = trig.sincos_deg(6)
-		local x, y = push(0, 50)
-		check(near(x, c6, 1e-12) and near(y, s6, 1e-12), "he turns his run: to a point square to his left, 6 degrees that way and no more")
-		x, y = push(10, -50)
-		check(near(x, c6, 1e-12) and near(y, -s6, 1e-12), "he turns his run: and to his right for one to his right")
-		x, y = push(-50, 0)
-		check(near(x, c6, 1e-12) and near(y, s6, 1e-12) and near(x * x + y * y, 1, 1e-12), "he turns his run: dead behind him he turns left, a unit stick still")
-		local s3, c3 = trig.sincos_deg(3)
-		x, y = push(50 * c3, 50 * s3)
-		check(near(x, c3, 1e-12) and near(y, s3, 1e-12), "he turns his run: a point within a tick's turn he runs straight at")
-		x, y = push(0, 1.5)
-		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: a point inside his turning circle he turns to at once")
-		x, y = push(0, 4.2)
-		check(near(x, c6, 1e-12), "he turns his run: one just outside it he curves round to")
+		local d = pad.go(f, man, 0, 1.0, 0.8, 0.8)
+		check(d == 0 and f.mx == 0 and f.my == 0, "a point inside his turning circle (1 m beside him): he lets go, to stop and turn")
+		d = pad.go(f, man, 0, 2.5, 0.8, 0.8)
+		check(d == 3 and near(f.mx, 0, 1e-12) and near(f.my, 1, 1e-12), "a point outside it: the stick is asked straight at it")
 		man.move_dir, man.speed = 0, 0
-		x, y = push(0, 50)
-		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: from standing he sets off straight at it")
+		pad.go(f, man, 0, 1.0, 0.8, 0.8)
+		check(near(f.mx, 0, 1e-12) and near(f.my, 1, 1e-12), "standing, he sets off straight at the same point")
 		man.move_dir, man.speed = 1, 12.7
 		pad.turn = 0
-		x, y = push(0, 50)
-		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: a turn of 0 is at once, whatever the angle")
-		-- and he gets there: round to a point behind him, 30 m back and 3 m to the side
-		pad.turn = 6
-		man = { x = 0, y = 0, fx = 1, fy = 0, move_dir = 1, speed = 12.7 }
-		local most, ticks = 0, 0
-		for t = 1, 600 do
-			local d = pad.go(f, man, -30, 3, 0.8, 0.8)
-			if d == 0 then
-				break
-			end
-			most = math.max(most, math.deg(math.acos(math.min(1, man.fx * f.mx + man.fy * f.my))))
-			man.fx, man.fy = f.mx, f.my
-			man.x, man.y = man.x + f.mx * 12.7 / 60, man.y + f.my * 12.7 / 60
-			ticks = t
-		end
-		local left = math.sqrt((man.x + 30) ^ 2 + (man.y - 3) ^ 2)
-		check(left <= 0.8 and ticks < 200 and most < 6.0001, ("he turns his run: he comes round to a point behind him and stops on it (%d ticks, %.2f m off, %.2f degrees a tick at the most)"):format(ticks, left, most))
+		pad.go(f, man, 0, 1.0, 0.8, 0.8)
+		check(near(f.my, 1, 1e-12), "and with no thumb he turns to it at once")
 		pad.any, pad.turn, pad.dt = was[1], was[2], was[3]
 	end
-	-- then a match of the computer's men any way, with the turn and without: how many
-	-- times a running man off the ball turned over 20 degrees one way and, within 8 ticks,
-	-- over 20 the other (a change of mind and back)
+	-- then a match of the computer's men any way, with the thumb and without: how often a
+	-- running outfield man turned the opposite way to the tick before (2 degrees or more
+	-- each), and how often his heading swung 20 degrees or more and as much back with
+	-- the two ends within 20 ticks
 	do
-		local function flips(turn)
-			local S = match.new({ seed = 5, human = false, any = false, any_cpu = true })
+		local function jitter(turn, any_cpu)
+			local S = match.new({ seed = 5, human = false, any = false, any_cpu = any_cpu ~= false })
 			if turn then
 				assert(S.m:set_tuning("fixture.any_turn_cpu", turn))
 			end
-			local last, n, ran = {}, 0, 0
+			local last, wobble, weaves, ran, traces = {}, 0, 0, 0, 0
 			for t = 1, 3000 do
 				match.tick(S, nil)
 				local st = S.st
@@ -414,26 +476,51 @@ do
 					local L = last[i] or {}
 					last[i] = L
 					local a = math.deg(math.atan2(p.fy, p.fx))
-					local on = p.move_dir ~= 0 and p.role == "outfield" and st.ball.owner ~= i
+					local on = p.move_dir ~= 0 and p.role == "outfield"
 					if on and L.on then
 						ran = ran + 1
 						local d = (a - L.a + 540) % 360 - 180
-						if math.abs(d) > 20 then
-							local side = d > 0 and 1 or -1
-							if L.side and L.side ~= side and t - L.t <= 8 then
-								n = n + 1
-							end
-							L.side, L.t = side, t
+						if L.d and math.abs(d) >= 2 and math.abs(L.d) >= 2 and (d > 0) ~= (L.d > 0) then
+							wobble = wobble + 1
 						end
+						L.d = d
+						L.h = (L.h or 0) + d
+						L.e = L.e or { h = L.h, t = t, s = 0 }
+						local E = L.e
+						local from = L.h - E.h
+						if E.s == 0 then
+							if math.abs(from) >= 20 then
+								E.s, E.h, E.t = from > 0 and 1 or -1, L.h, t
+							end
+						elseif from * E.s > 0 then
+							E.h, E.t = L.h, t
+						elseif math.abs(from) >= 20 then
+							if t - E.t <= 20 then
+								weaves = weaves + 1
+							end
+							E.s, E.h, E.t = -E.s, L.h, t
+						end
+					elseif not on then
+						L.e, L.d = nil, nil
 					end
 					L.a, L.on = a, on
 				end
+				for _, pad in ipairs(st.pads) do
+					if pad.th_x ~= nil or pad.th_off ~= nil or pad.th_n ~= nil then
+						traces = traces + 1
+					end
+				end
 			end
-			return n, ran
+			return wobble, weaves, ran, traces
 		end
-		local with, ran = flips(nil)
-		local without = flips(0)
-		check(ran > 20000 and without > 30 and with < 0.4 * without, ("the computer's men any way turn their run: %d changes of mind and back in 50 seconds of play, where turning at once has %d"):format(with, without))
+		local wobble, weaves, ran, traces = jitter(nil)
+		local wobble0, weaves0, _, traces0 = jitter(0)
+		check(ran > 20000 and traces > 0 and wobble0 > 200 and wobble < 0.2 * wobble0,
+			("the computer's thumb: a man turns the opposite way to the tick before %d times in 50 seconds of play, where a stick with no thumb has %d"):format(wobble, wobble0))
+		check(weaves0 > 200 and weaves < 0.6 * weaves0, ("the computer's thumb: and swings one way and back within a third of a second %d times, where it has %d"):format(weaves, weaves0))
+		check(traces0 == 0, "no thumb (a turn of 0): there is no trace of one in the match")
+		local _, _, _, traces8 = jitter(nil, false)
+		check(traces8 == 0, "the computer's men on the 8 ways: nor then")
 	end
 end
 

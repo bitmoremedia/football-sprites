@@ -197,6 +197,7 @@
 -- through, reset } for controller c, plus optional `drive` (see 1).
 
 local input = require("match.sim.input")
+local thumb = require("match.sim.thumb")
 local registry = require("match.sim.brains.registry")
 local restart = require("match.sim.restart")
 local kick = require("match.sim.kick")
@@ -242,6 +243,7 @@ local held_up = { mx = 0, my = 0, kick = false, through = false, reset = false }
 local chosen = {}
 local human = {}
 local free = {} -- by pad slot: ANY WAY, his pad is not snapped this tick (written before it is read)
+local brains = {} -- by pad slot: THE COMPUTER'S THUMB (match/sim/thumb.lua), his brain's own frame this tick, or false (written before it is read)
 local heading = {} -- by controller: its press this tick is a header (written before it is read)
 local recv_frame = { mx = 0, my = 0, kick = false, through = false, reset = false }
 local bend_frame = { mx = 0, my = 0, kick = false, through = false, reset = false }
@@ -840,6 +842,9 @@ function M.read(state, inputs, probe)
 	-- of a man a person drives snapped to the 8 ways, and a man's the game runs?
 	local any_h = whole(state.cfg.fixture.any_way or 0, 0) >= 1
 	local any_c = whole(state.cfg.fixture.any_way_cpu or 0, 0) >= 1
+	-- THE COMPUTER'S THUMB (match/sim/thumb.lua): what a brain asks of the
+	-- stick of an outfield man of its own goes through a thumb first
+	local thumbs = thumb.on(state.cfg)
 	-- KEEP IN (see the header)
 	local kin = whole(state.cfg.fixture.keep_in or 0, 0) >= 1 and race.edges(state) == true
 	local hl, hw, reach = 0, 0, 0
@@ -933,6 +938,7 @@ function M.read(state, inputs, probe)
 			end
 			chosen[p.slot] = f or false
 			human[p.slot] = c > 0
+			brains[p.slot] = (thumbs and not own and f == out[i]) and f or false
 			if own then
 				free[p.slot] = any_h
 			else
@@ -947,10 +953,20 @@ function M.read(state, inputs, probe)
 	for team = 1, 2 do
 		local squad = fx.squads[team]
 		for i = 1, #squad do
-			local slot = players[squad[i]].slot
+			local p = players[squad[i]]
+			local slot = p.slot
 			local f = chosen[slot]
 			if f == false then
 				f = nil
+			end
+			if thumbs then
+				if f ~= nil and f == brains[slot] and thumb.takes(state, p, f) then
+					thumb.step(state, pads[slot], f, deadzone)
+				else
+					thumb.follow(pads[slot], f, deadzone)
+				end
+			elseif pads[slot].th_x ~= nil then
+				thumb.clear(pads[slot])
 			end
 			apply(pads[slot], f, deadzone, free[slot])
 			chosen[slot] = false -- scratch: nothing kept to the next tick

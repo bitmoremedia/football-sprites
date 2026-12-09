@@ -93,6 +93,7 @@ function M.clear(pad)
 	pad.reset_pressed = false
 	pad.kick_ticks = 0
 	pad.any, pad.ux, pad.uy = nil, nil, nil
+	pad.th_x, pad.th_y, pad.th_off, pad.th_s, pad.th_w, pad.th_f, pad.th_n = nil, nil, nil, nil, nil, nil, nil -- (THE COMPUTER'S THUMB: match/sim/thumb.lua)
 end
 
 --- The one pad routine: one tick of frame `f` (a table in the input frame
