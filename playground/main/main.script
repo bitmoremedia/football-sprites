@@ -54,6 +54,7 @@
 --   follow = 0   kicking: the camera stays on him instead of going out after the ball
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
 --   cost = 1   the name bar says what a frame of it costs
+--   (with match = 1, demo = 1: the pad plays by itself, for pictures)
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
 local anim = require("doll.anim")
@@ -517,6 +518,7 @@ function init(self)
 	self.human = cfg("human", 1) == 1
 	self.cost = cfg("cost", 0) == 1
 	if cfg("match", 0) == 1 then
+		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true)
 		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
 	end

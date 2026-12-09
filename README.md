@@ -282,12 +282,20 @@ for the desktop with the frame rate uncapped.
 - The pad has that game's second button, `THRU` (the through ball; `C` on a
   keyboard), in the match only: kicking has no through ball.
 - The ball is drawn one and a half times the match's own size (`BALL` in
-  `main/match_mode.lua`), to be seen from the match's distance. The match
+  `play/match.lua`), to be seen from the match's distance. The match
   itself still plays its own ball.
 - Every footballer's shadow is thrown long across the grass by a low sun
   (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
   the grass (a keeper down, a slide, a man floored) throws his much less
   (`LAID` in `main/match_mode.lua`). The ball's is straight under it.
+- A man with the ball prods it on as he runs and puts his foot on it when he
+  stops, as in kicking and with kicking's numbers. This is the drawing's and
+  not the match's: the match pins the ball 0.3 of its metres in front of his
+  middle, which here is inside his boots, so while he has it the ball is
+  drawn in front of them (up to 0.35 m here from the match's own, at the far
+  end of a touch) and comes back to the match's own as it leaves him. At a
+  restart it stays on its spot. Tackles, the lines and the goals all go by
+  the match's ball, so a ball can look a touch over a line and still be in.
 - Under `MENU` while it is on: `PLAY` (you against the computer, or the
   computer against itself) and `COST`, which has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in
@@ -297,8 +305,11 @@ for the desktop with the frame rate uncapped.
   showing, 1.5 + 6.4 ms. On a phone, `COST` says.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
-(that is tied to its one-player rules); and he is a little tall for that game's goal, as he is in
-kicking, because its man is 2.4 of its metres to a ball of 0.27.
+(that is tied to its one-player rules); the stick is the match's 8 ways, not
+kicking's `STICK: ANY WAY`, because the match's running, turning, dribbling
+and kicking are all built on 8 ways and that would have to be done in
+`football-game` first; and he is a little tall for that game's goal, as he is
+in kicking, because its man is 2.4 of its metres to a ball of 0.27.
 
 How it works:
 

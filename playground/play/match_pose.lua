@@ -63,6 +63,14 @@ M.tune = {
 	over = 0.4,         -- and he then goes over to it by this share each tick
 	thick = 0.09,       -- m here: how far above the grass the middle of him is, lying on it
 	look = 0.8,         -- how far round to the ball his head turns, of all the way (within 70 degrees)
+	-- His own ball, as kicking has it (play/kick.lua: its carry, push, touch_at and trap_*
+	-- are used as they are). The match pins the ball 0.3 of its metres in front of his
+	-- middle, which here is inside his boots: it is DRAWN in front of them, prodded on a
+	-- little further at each stride, and the match's own ball is not touched.
+	take = 0.25,        -- the share of the way out to there the drawn ball goes each tick, once it is his
+	leave = 0.55,       -- and what is left of that each tick once it is not (a kick, a tackle)
+	trap_up_k = 1.0,    -- his foot on the ball: this much higher for each metre the drawn ball's radius is over the match's
+	trap_back_k = 0.5,  -- and this much further back
 }
 
 -- ------------------------------------------------------------------------ the poses
@@ -165,6 +173,10 @@ function M.new(S)
 			ax = 0, ay = 0, az = 1, ex = c.x, ey = c.y, ez = 0, far = false,
 			pax = 0, pay = 0, paz = 1, pex = c.x, pey = c.y, pez = 0,
 			off = 0, poff = 0, fx = sin(c.yaw), fy = -cos(c.yaw), over = 0, pover = 0, side = false, grounded = true, hands = false, going = false,
+			-- his own ball (the view's): how far it is drawn ahead of where kicking carries it,
+			-- and that touch (from L0 at t0 of his stride, knocked bump on); was he pushing a
+			-- tick ago and from where in his stride; his foot on the ball as he stops
+			lead = 0, t0 = 0, L0 = 0, bump = 0, pushed = false, from = 0, trap = nil,
 			scratch = {}, run = {},
 		}
 		b.pj = anim.copy(b.j)
@@ -221,15 +233,64 @@ local function doing(S, p, c, tick)
 	return POSE.stand, T.ease, false
 end
 
+-- His own ball, which kicking prods on as he runs and stops with a foot on (play/kick.lua
+-- dribble and trap; the same numbers). The view's, both: the touch moves the drawn ball
+-- and not the match's. has: the match has the ball at his feet. busy: a kick of his is
+-- open or just gone.
+local function own_ball(b, p, has, busy, tick)
+	local K = kick.tune
+	local pushing = (p.move_dir or 0) ~= 0
+	if not has then
+		b.lead, b.L0, b.bump, b.t0 = 0, 0, 0, b.phase
+	elseif pushing then
+		-- has his boot come to it in this tick's ground? (Not with a kick on its way.)
+		local now = (b.phase - K.touch_at) % 1
+		if now < (b.pphase - K.touch_at) % 1 and b.phase > b.pphase and not busy then
+			b.t0, b.L0, b.bump = b.phase - now, b.lead, K.push
+		end
+		-- knocked on and caught up within a stride: quickly away from him, slowly back
+		local u = min(1, max(0, b.phase - b.t0))
+		b.lead = b.L0 * (1 - u) + b.bump * 6.75 * u * (1 - u) * (1 - u)
+	else
+		-- the stick let go: it slows quicker than he does, and stops where he does
+		local q = (b.pace_was or 0) > 0 and min(1, (b.pace or 0) / b.pace_was) or 0
+		b.lead = b.lead * q * q
+		b.t0, b.L0, b.bump = b.phase, b.lead, 0
+	end
+	-- his foot onto it as he stops, from a run of a stride or so; called off by the stick, a kick or the ball's going
+	local tr = b.trap
+	if tr then
+		if not tr.off and (pushing or not has or busy) then
+			tr.off = tick
+		end
+		if tick - (tr.off or (tr.t + K.trap_on + K.trap_hold + K.trap_down)) > 6 then
+			b.trap = nil
+		end
+	end
+	if pushing and not b.pushed then
+		b.from = b.phase
+	end
+	if has and not pushing and b.pushed and not busy and b.phase - b.from > 0.4 then
+		b.trap = { t = tick }
+	end
+	b.pushed = pushing
+end
+
 --- One tick of every man's body, after the match's (play/match.lua calls it)
 function M.tick(S)
 	local T, st, k = M.tune, S.st, S.k
 	local cfg = st.cfg
 	local tick = st.tick
+	local ball = st.ball
+	-- (not at a restart: there the ball is on its spot, and stays drawn on it)
+	local live = st.fixture == nil or st.fixture.restart == nil
+	local owner = live and (ball.held_by or 0) == 0 and ball.z <= 0.05 and ball.owner or 0
+	local mine -- the man the match has the ball at the feet of, on his feet
 	for i, p in ipairs(st.players) do
 		local c = S.men[i]
 		local b = c.body
 		local target, rate, off = doing(S, p, c, tick)
+		local has = p.id == owner and not off
 
 		-- his joints, towards the pose
 		anim.mix(b.j, b.j, 0, b.pj)
@@ -239,10 +300,20 @@ function M.tick(S)
 		local pace = sqrt(p.vx * p.vx + p.vy * p.vy)
 		local g = ease(pace / (0.85 * T.pace))
 		local want = (pace > 0.05 and not off) and (T.jog + (1 - T.jog) * g) or 0
+		if has and pace > 0.05 and (b.pace or 0) <= 0.05 and b.runs < 0.05 then
+			-- (from standing with the ball he sets off on the foot he kicks with: it is the first to the ball)
+			b.phase = floor(b.phase) + kick.tune.touch_at - 0.22
+			b.t0, b.from = b.phase, b.phase
+		end
 		b.pruns, b.plean, b.pphase = b.runs, b.lean, b.phase
 		b.runs = b.runs + (want - b.runs) * T.run_in
 		b.lean = b.lean + ((want - b.runs) - b.lean) * 0.35
 		b.phase = b.phase + c.moved / (T.jog_stride + (kick.tune.stride - T.jog_stride) * g)
+		b.pace_was, b.pace = b.pace, pace
+		own_ball(b, p, has, (p.swing_ticks or 0) > 0 or (tick - c.kick_tick >= 0 and tick - c.kick_tick < T.follow), tick)
+		if has then
+			mine = c
+		end
 
 		-- his line
 		b.pax, b.pay, b.paz, b.pex, b.pey, b.pez = b.ax, b.ay, b.az, b.ex, b.ey, b.ez
@@ -327,6 +398,27 @@ function M.tick(S)
 			b.pax, b.pay, b.paz, b.pex, b.pey, b.pez, b.pfz = b.ax, b.ay, b.az, b.ex, b.ey, b.ez, b.fz
 		end
 	end
+
+	-- Where the ball is drawn, from where the match has it: in front of the boots of the
+	-- man who has it, and on by his touch; back to the match's own once it has left him.
+	local d = S.ball
+	d.pox, d.poy = d.ox, d.oy
+	if mine then
+		local out = kick.tune.carry + (S.size - 1) * S.r - k * cfg.dribble.carry_distance
+		d.own = d.own + (1 - d.own) * T.take
+		d.out = d.own * (out + mine.body.lead)
+		d.hx, d.hy = sin(mine.yaw), -cos(mine.yaw)
+	else
+		d.out = d.out * T.leave
+		d.own = d.own * T.leave
+		if d.out < 1e-4 then
+			d.out, d.own = 0, 0
+		end
+	end
+	d.ox, d.oy = d.hx * d.out, d.hy * d.out
+	if d.cut then -- (the match put the ball somewhere else: nothing is drawn between)
+		d.pox, d.poy = d.ox, d.oy
+	end
 end
 
 -- ------------------------------------------------------------------------ his pose
@@ -400,6 +492,7 @@ function M.pose(S, i, u)
 	-- his head, round to the ball (as far as a head goes, and not at all to one behind him)
 	local ball = S.ball
 	local bx, by = ball.px + (ball.x - ball.px) * u - x, ball.py + (ball.y - ball.py) * u - y
+	bx, by = bx + ball.pox + (ball.ox - ball.pox) * u, by + ball.poy + (ball.oy - ball.poy) * u -- (as it is drawn)
 	local fx, fy = sin(yaw), -cos(yaw)
 	local to = deg(atan2(bx * cos(yaw) + by * sin(yaw), bx * fx + by * fy))
 	local see = (1 - own.head) * ease((140 - abs(to)) / 50) * T.look
@@ -436,7 +529,34 @@ function M.pose(S, i, u)
 	r.x, r.y, r.lift = x, y, lift
 	if az > 0.99999 and off < 0.001 then
 		r.pitch, r.roll, r.yaw = lean, roll, deg(yaw) + twist
-		if feet or own.leg_r > 0.01 or own.leg_l > 0.01 then -- (standing as he stands, his boots are on the grass already)
+		-- His foot on his ball as he stops (kicking's trap): up first and then over it, so
+		-- that the boot goes over the ball and not through it, and it rests on the ball's
+		-- shoulder, on the foot's own side, toes up.
+		local tr, on = b.trap, 0
+		if tr then
+			local K = kick.tune
+			local t = S.st.tick - 1 + u
+			local at = t - tr.t
+			on = ease((at - K.trap_from) / (K.trap_on - K.trap_from)) * (1 - ease((at - K.trap_on - K.trap_hold) / K.trap_down))
+			if tr.off then
+				on = on * (1 - ease((t - tr.off) / 4))
+			end
+		end
+		if on > 0.001 then
+			local K = kick.tune
+			local big = (S.size - 1) * S.r
+			r.pitch = r.pitch + 3 * on
+			p.head.nod = p.head.nod + 18 * on
+			local A = rig.bones(p)[14] -- (his right ankle, as the pose has it)
+			local lx, ly = cos(yaw), sin(yaw)
+			local a, l = bx * fx + by * fy, bx * lx + by * ly
+			local over, up = on * on, 1 - (1 - on) * (1 - on)
+			local ta, tl = a - K.trap_back - big * T.trap_back_k, l - K.trap_side
+			local tx, ty = x + fx * ta + lx * tl, y + fy * ta + ly * tl
+			rig.reach(p, "leg_r", A.x + (tx - A.x) * over, A.y + (ty - A.y) * over,
+				A.z + (K.trap_up + big * T.trap_up_k - A.z) * up + 0.03 * sin(math.pi * on), K.trap_toe * on, 0)
+			kick.ground_feet(p, "leg_r", 1)
+		elseif feet or own.leg_r > 0.01 or own.leg_l > 0.01 then -- (standing as he stands, his boots are on the grass already)
 			kick.ground_feet(p)
 		end
 		return p

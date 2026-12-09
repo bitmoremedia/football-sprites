@@ -4,6 +4,7 @@ package.path = "playground/?.lua;" .. package.path
 local api = require("match.api")
 local rig = require("doll.rig")
 local match = require("play.match")
+local kick = require("play.kick")
 local body = require("play.match_pose")
 
 local checks, failed = 0, 0
@@ -91,10 +92,19 @@ local function play(seed, human, ticks)
 	local st = S.st
 	local seen, worst_under, worst_mid, worst_step, worst_turn = {}, 0, 0, 0, 0
 	local ok_finite, ok_place, ok_face = true, true, true
+	local worst_out, waiting, ok_spot = 0, 0, true
 	local last = {}
 	for t = 1, ticks do
 		match.tick(S, human and pad_at(t) or nil)
 		st = S.st
+		-- the ball as it is drawn: in front of the boots of the man who has it, never far
+		-- from the match's own, and on its spot at a restart
+		local mx, my = match.ball(S, 1)
+		local sx, sy = match.ball_shown(S, 1)
+		local out = math.sqrt((sx - mx) ^ 2 + (sy - my) ^ 2)
+		worst_out = math.max(worst_out, out)
+		waiting = st.fixture.restart and waiting + 1 or 0
+		ok_spot = ok_spot and (waiting < 20 or out == 0)
 		for i, pl in ipairs(st.players) do
 			local c, b = S.men[i], S.men[i].body
 			local p = match.pose(S, i, 1)
@@ -106,6 +116,12 @@ local function play(seed, human, ticks)
 			local gx, gy = match.world(S, pl.x, pl.y, 0)
 			ok_place = ok_place and x == gx and y == gy
 			ok_face = ok_face and near(yaw, math.atan2(pl.fy, pl.fx), 1e-12)
+			if b.lead > 0.05 then
+				seen.prods = (seen.prods or 0) + 1
+			end
+			if b.trap and not b.trap.off and st.tick - b.trap.t == kick.tune.trap_on then
+				seen.foot_on_ball = (seen.foot_on_ball or 0) + 1
+			end
 			local upright = b.az > 0.99999 and b.off < 0.001
 			if upright then
 				-- on his feet he is stood exactly at his place, facing exactly as he faces
@@ -168,7 +184,8 @@ local function play(seed, human, ticks)
 			last[i].x, last[i].y, last[i].z = p.root.x, p.root.y, p.root.lift
 		end
 	end
-	return S, seen, { under = worst_under, mid = worst_mid, step = worst_step, turn = worst_turn, finite = ok_finite, place = ok_place, face = ok_face }
+	return S, seen, { under = worst_under, mid = worst_mid, step = worst_step, turn = worst_turn, finite = ok_finite, place = ok_place, face = ok_face,
+		out = worst_out, spot = ok_spot }
 end
 
 for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
@@ -179,6 +196,14 @@ for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	check(w.finite, name .. ": every pose is whole numbers of angles")
 	check(w.place, name .. ": every man is drawn exactly where the match has him")
 	check(w.face, name .. ": and facing exactly as it has him")
+	-- (a touch made before the last is quite caught up is a little further than one touch: the 0.01)
+	local reach = kick.tune.carry + (S.size - 1) * S.r - S.k * st.cfg.dribble.carry_distance + kick.tune.push
+	check(w.out > 0.2 and w.out <= reach + 0.01, (name .. ": the ball is drawn in front of the boots of the man who has it, and no further than a touch on (%.3f of %.3f m)"):format(w.out, reach))
+	check(w.spot, name .. ": and on its spot at a restart")
+	check((seen.prods or 0) > 0, name .. ": men prod it on as they run (" .. (seen.prods or 0) .. " ticks)")
+	if run[2] then
+		check((seen.foot_on_ball or 0) > 0, name .. ": and a man who stops with it puts his foot on it (" .. (seen.foot_on_ball or 0) .. ")")
+	end
 	check(w.under < 0.012, (name .. ": nobody is under the grass (%.4f m)"):format(w.under))
 	check(w.mid < 0.005, (name .. ": flat out, the end of him that plays the ball is where the match has it (%.4f m)"):format(w.mid))
 	check(w.turn < 12, (name .. ": and he lies along it (%.1f degrees off)"):format(w.turn))

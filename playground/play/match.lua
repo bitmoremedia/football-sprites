@@ -50,12 +50,15 @@ function M.new(opts)
 		m = m, st = st, human = human,
 		k = data.ball.radius / st.cfg.ball.radius,
 		r = data.ball.radius,
+		size = M.BALL,
 		cut = 3.0, -- m of the match's in one tick that is a jump, not a move (football-game's timing.teleport_m)
 		men = {}, events = {}, goals = 0,
 		frame = {}, inputs = {},
 	}
 	local b = st.ball
-	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
+	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 },
+		-- (the view's, play/match_pose.lua: how far from the match's ball it is drawn while a man has it, and which way)
+		ox = 0, oy = 0, pox = 0, poy = 0, out = 0, own = 0, hx = 0, hy = -1, cut = false }
 	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
 	S.ball.px, S.ball.py, S.ball.pz = S.ball.x, S.ball.y, S.ball.z
 	for i, p in ipairs(st.players) do
@@ -65,6 +68,10 @@ function M.new(opts)
 	body.new(S)
 	return S
 end
+
+-- The ball is drawn this many times the match's own, which is hard to see from the
+-- match's distance. (The match plays its own.)
+M.BALL = 1.5
 
 --- A place of the match's (x, y, z) as one of this world's
 function M.world(S, gx, gy, gz)
@@ -135,12 +142,21 @@ function M.tick(S, pad)
 	b.x, b.y, b.z = M.world(S, g.x, g.y, g.z + st.cfg.ball.radius)
 	b.vx, b.vy = S.k * g.vy, -S.k * g.vx
 	local dx, dy, dz = b.x - b.px, b.y - b.py, b.z - b.pz
-	if dx * dx + dy * dy + dz * dz > cut2 then
+	b.cut = dx * dx + dy * dy + dz * dz > cut2
+	if b.cut then
 		b.px, b.py, b.pz = b.x, b.y, b.z
 	end
 	ball_turn(S, b, g.spin or 0)
 
 	body.tick(S)
+end
+
+--- A pad that plays by itself, for pictures and tests: what it is doing on the tick
+-- after this one. Up the pitch and round a bit, and a tap now and then.
+function M.demo(S)
+	local t = S.st.tick + 1
+	local a = t / 60
+	return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false }
 end
 
 --- Where man i is a part (0 to 1) of the way through the latest tick, and the way he
@@ -151,11 +167,21 @@ function M.place(S, i, part)
 	return c.x - (c.x - c.px) * v, c.y - (c.y - c.py) * v, c.yaw
 end
 
---- The ball then: its middle x, y, z and its turn (a quaternion x, y, z, w)
+--- The ball then, as the match has it: its middle x, y, z and its turn (a quaternion x, y, z, w)
 function M.ball(S, part)
 	local b = S.ball
 	local u = part or 1
 	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
+end
+
+--- The ball then, as it is drawn: M.BALL times the size (and that much higher, to be on
+-- the grass when the match's is), and while a man has it at his feet, in front of his
+-- boots and prodded on as he runs (play/match_pose.lua). The match's own ball is M.ball.
+function M.ball_shown(S, part)
+	local b = S.ball
+	local u = part or 1
+	local x, y, z, q = M.ball(S, u)
+	return x + b.pox + (b.ox - b.pox) * u, y + b.poy + (b.oy - b.poy) * u, z + (S.size - 1) * S.r, q
 end
 
 --- How fast the ball is going over the grass (m/s here): for a camera to look ahead by

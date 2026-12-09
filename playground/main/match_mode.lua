@@ -31,7 +31,6 @@ local RING_M, RING_REACH_M = 0.66, 0.2
 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
 local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
-local BALL = 1.5 -- the ball is drawn this many times the match's own (which is hard to see from the match's distance)
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
 
 local KITS = {
@@ -98,7 +97,7 @@ function M.start(self, opts)
 		local side, keeper = match.side(S, i)
 		puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
 	end
-	puppet.ball_size(self.ball, BALL)
+	puppet.ball_size(self.ball, match.BALL)
 	-- (the viewer's own footballer is not in it)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)
@@ -111,7 +110,7 @@ end
 --- Run it on n ticks with nobody at the pad (a picture of a moment of it)
 function M.skip(self, n)
 	for _ = 1, n do
-		match.tick(self.match)
+		match.tick(self.match, self.match_demo and match.demo(self.match) or nil)
 	end
 end
 
@@ -156,6 +155,9 @@ function M.update(self, dt, tools)
 			if pad then
 				pad.through = self.pad.through == true -- (THRU, or the C key)
 			end
+			if self.match_demo then -- (for pictures: the pad plays by itself)
+				pad = match.demo(S)
+			end
 			match.tick(S, pad)
 			self.match_part, n = self.match_part - 1, n + 1
 		end
@@ -163,8 +165,7 @@ function M.update(self, dt, tools)
 	end
 	local ticked = now()
 	local u, game = self.match_part, self.game
-	local bx, by, bz, bq = match.ball(S, u)
-	bz = bz + (BALL - 1) * S.r -- (bigger, and still on the grass when the match's is)
+	local bx, by, bz, bq = match.ball_shown(S, u) -- (bigger than the match's, and in front of the boots of the man who has it)
 
 	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
 	local vx, vy = match.ball_pace(S)
