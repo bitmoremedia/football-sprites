@@ -35,33 +35,41 @@ M.ticks = 60 -- the match's ticks a second
 
 --- Start a match. opts: seed; human = false for the computer against itself (else pad 1
 -- drives a man of the home side); home, away: formations ("4-4-2", "4-3-3", "3-5-2").
--- The pitch the match is played on: M.PITCH times football-game's, in its length, its
--- width, and every line and area on it (the two areas, the spot, the arcs, the circle).
--- The men, the ball, the goals, the run-off and how thick a line is are as they were. It
--- is the match's own pitch (its config), so its rules and both brains play on that one.
--- The goals' models are made for it: luajit tools/export_goal.lua after changing it.
-M.PITCH = 1.25
-local SIZES = { "length", "width", "penalty_area_depth", "penalty_area_width", "goal_area_depth", "goal_area_width",
-	"penalty_spot", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
+-- The pitch the match is played on, from football-game's (90 m by 68 m). M.PITCH: that
+-- many times it across and along, in its width, its length and every line and area on
+-- it. M.LONG: that many times longer again, along the pitch only: its length, how deep
+-- the two areas are and how far out the spot is (football-game's pitch is 0.75 of a real
+-- one's length for its width, so 1.33 is a real pitch's shape). The centre circle and
+-- the arcs are circles on the grass (football-game's are ovals, 0.75 as long as wide: its
+-- flat map's stand-in for a camera, and here a camera sees them). The men, the ball, the
+-- goals, the run-off and how thick a line is are as they were. It is the match's own
+-- pitch (its config), so its rules and both brains play on that one.
+-- The goals' models are made for it: luajit tools/export_goal.lua after changing either.
+M.PITCH = 1.5
+M.LONG = 1
+local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
+local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
---- The match's config for a pitch that many times football-game's (nil: its own)
-function M.sized(times)
-	if (times or 1) == 1 then
-		return nil
-	end
-	local pitch = {}
-	for _, key in ipairs(SIZES) do
+--- The match's config for a pitch that many times football-game's, and that many times
+-- longer again
+function M.sized(times, long)
+	times, long = times or M.PITCH, long or M.LONG
+	local pitch = { oval_along = 1 }
+	for _, key in ipairs(ACROSS) do
 		pitch[key] = defaults.pitch[key] * times
+	end
+	for _, key in ipairs(ALONG) do
+		pitch[key] = defaults.pitch[key] * times * long
 	end
 	return { pitch = pitch }
 end
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
--- (formations), pitch (how many times football-game's pitch; M.PITCH)
+-- (formations), pitch and long (the pitch's size: M.PITCH, M.LONG)
 function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
-	local m, err = api.new(M.sized(opts.pitch or M.PITCH), {
+	local m, err = api.new(M.sized(opts.pitch, opts.long), {
 		seed = opts.seed or 1,
 		mode = "fixture",
 		players = 10,

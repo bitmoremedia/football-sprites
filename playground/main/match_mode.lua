@@ -30,7 +30,6 @@ local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
 local RING_M, RING_REACH_M = 0.66, 0.2
 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
-local P_OVAL = kick.game.pitch.oval_along -- how round the game's view draws the centre circle and the arcs (the map's stand-in for a camera)
 local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
 
@@ -122,7 +121,6 @@ function M.start(self, opts)
 	show(self.puppet, false)
 	goals(self, true)
 	lines(match.lines(S)) -- (the match's pitch on the grass)
-	self.match_oval = nil
 	self.match, self.match_part = S, 1
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
 	self.cx, self.cy = nil, nil
@@ -145,7 +143,6 @@ function M.stop(self)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
 	kicking_lines()
-	self.match_oval = P_OVAL
 	self.match = nil
 end
 
@@ -199,6 +196,10 @@ function M.update(self, dt, tools)
 	end
 	local L, W = match.pitch(S)
 	local wx, wy = math.max(-W, math.min(W, bx + ax)), math.max(-L, math.min(L, by + ay))
+	if self.match_end then -- (for pictures: the far end's penalty area, not the ball)
+		local _, area = match.lines(S)
+		wx, wy = 0, -(L - area[1] * 0.75)
+	end
 	local k = 1 - math.exp(-FOLLOW_RATE * dt)
 	if self.fixed_t or not self.cx or (wx - self.cx) ^ 2 + (wy - self.cy) ^ 2 > (SNAP_M * S.k) ^ 2 then
 		k = 1
@@ -210,17 +211,13 @@ function M.update(self, dt, tools)
 	-- VIEW: ONE CAMERA (self.one_camera, what the match starts in): the grass, the men and
 	-- the ball all as one camera sees them, the camera the men are drawn from. Everything
 	-- is drawn where the match has it, the ball too. The grass is 0.66 as long up the
-	-- screen as across it, and the centre circle is a circle on it.
+	-- screen as across it.
 	-- VIEW: MAP is football-game's: the grass flat, as long up the screen as across, and
 	-- each man in his own picture on it (play/gameview.lua). There a ball within a man's
 	-- reach is not drawn where the match has it but where he is drawn to have it, up to
 	-- half a metre up or down the screen, and it shifts as he goes round it.
 	local one = game and self.one_camera
 	local half_w, half_h
-	if (one and 1 or P_OVAL) ~= self.match_oval then
-		self.match_oval = one and 1 or P_OVAL
-		go.set(GROUND, "pitch_c.w", self.match_oval)
-	end
 	if game then
 		local v, Wd, H = kick.game.view, window.get_size()
 		local z = (self.game_zoom or 1) * S.k

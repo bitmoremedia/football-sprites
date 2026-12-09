@@ -64,21 +64,33 @@ do
 	x, y = match.world(S, 0, 34, 0)
 	check(x > 0 and near(y, 0), "the match's left is this pitch's left (+x)")
 	local L, W, goals = match.pitch(S)
-	local big = match.PITCH
-	check(near(L, 45 * big * S.k) and near(W, 34 * big * S.k), "the pitch is the match's, at this scale: PITCH times football-game's")
-	-- a bigger pitch is bigger in its lines and areas alike, and in nothing else
-	local P, P1 = S.st.cfg.pitch, match.new({ seed = 1, human = false, pitch = 1 }).st.cfg.pitch
-	check(match.sized(1) == nil and P1.length == 90 and P1.width == 68, "a pitch of 1 is football-game's own")
-	local same = true
-	for key, was in pairs(P1) do
-		local grows = ({ length = 1, width = 1, penalty_area_depth = 1, penalty_area_width = 1, goal_area_depth = 1,
-			goal_area_width = 1, penalty_spot = 1, penalty_arc_radius = 1, centre_circle_radius = 1, corner_arc_radius = 1 })[key]
-		same = same and (type(was) ~= "number" or near(P[key], was * (grows and big or 1), 1e-9))
+	local big, long = match.PITCH, match.LONG
+	check(near(L, 45 * big * long * S.k) and near(W, 34 * big * S.k), "the pitch is the match's, at this scale: PITCH times football-game's, and LONG times longer")
+	-- a bigger pitch is bigger in its lines and areas alike, a longer one only along it, and
+	-- nothing else changes but the circles, which are circles
+	local ACROSS = { width = 1, penalty_area_width = 1, goal_area_width = 1, penalty_arc_radius = 1, centre_circle_radius = 1, corner_arc_radius = 1 }
+	local ALONG = { length = 1, penalty_area_depth = 1, goal_area_depth = 1, penalty_spot = 1 }
+	local P1 = require("match.config.defaults").pitch
+	for _, try in ipairs({ { big, long }, { 1, 1 }, { 1.5, 1.33 } }) do
+		local P = match.new({ seed = 1, human = false, pitch = try[1], long = try[2] }).st.cfg.pitch
+		local same = true
+		for key, was in pairs(P1) do
+			local want = was
+			if ACROSS[key] then
+				want = was * try[1]
+			elseif ALONG[key] then
+				want = was * try[1] * try[2]
+			elseif key == "oval_along" then
+				want = 1
+			end
+			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
+		end
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first, its length, the areas' depths and the spot by both, the circles round, and the goal, the lines' width and the run-off as they were"):format(try[1], try[2]))
 	end
-	check(same, "the bigger pitch: its length, width, areas, spot, arcs and circle by PITCH, and the goal, the lines' width and the run-off as they were")
-	check(near(S.st.geom.half_length, 45 * big, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
+	local P = S.st.cfg.pitch
+	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
 	local a, b, c = match.lines(S)
-	check(near(a[1], L) and near(a[2], W) and near(b[1], P1.penalty_area_depth * big * S.k) and near(c[3], P1.centre_circle_radius * big * S.k),
+	check(near(a[1], L) and near(a[2], W) and near(b[1], P.penalty_area_depth * S.k) and near(c[3], P1.centre_circle_radius * big * S.k) and c[4] == 1,
 		"the grass's lines are that pitch's")
 	-- the goals' models (tools/export_goal.lua) stand on that pitch's goal lines
 	local f = assert(io.open("playground/render/goal_frame.glb", "rb"))

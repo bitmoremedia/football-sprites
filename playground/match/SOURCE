@@ -20,6 +20,7 @@ Changed here since:
 - test/match/run.lua finds the library under playground/ and the specs under test/match/;
   purity_spec and tools/check_sim_purity.sh likewise. dribble_spec has the prod's tests,
   and its pinned-ball test asks for prod 0.
-- config/tuning.lua lets a pitch be bigger: pitch.length up to 160 (was 130), pitch.width
-  up to 120 (was 100), and the kick-about's spawns as far. The defaults are still 90 by 68:
-  the playground's match asks for its bigger one (PITCH in playground/play/match.lua).
+- config/tuning.lua lets a pitch be bigger: pitch.length up to 220 (was 130), pitch.width
+  up to 120 (was 100), and the kick-about's spawns as far. The defaults are still 90 by 68
+  with oval circles: the playground's match asks for its bigger one with round circles
+  (PITCH and LONG in playground/play/match.lua).

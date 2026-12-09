@@ -18,9 +18,10 @@ package.path = "playground/?.lua;" .. package.path
 local ffi = require("ffi")
 local match = require("play.match")
 
--- (luajit tools/export_goal.lua 1.5: for a pitch that many times football-game's, for
--- pictures of one, tools/pitch_sizes.sh; without it, the match's own, PITCH in play/match.lua)
-local S = match.new({ human = false, pitch = tonumber(arg[1]) })
+-- (luajit tools/export_goal.lua 1.5 1.33: for a pitch that many times football-game's and
+-- that many times longer again, for pictures of one, tools/pitch_sizes.sh; without them,
+-- the match's own, PITCH and LONG in play/match.lua)
+local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(arg[2]) })
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 

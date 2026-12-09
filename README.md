@@ -300,15 +300,19 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
-- The pitch is a quarter bigger than `football-game`'s (`PITCH` in
-  `play/match.lua`, 1.25: 112.5 m by 85 m for its 90 by 68), in its length,
-  its width and every line and area on it; the men, the ball and the goals
-  are the size they were. It is the match's own pitch, so the rules and both
-  sides' brains play on that one (three computer matches on each: about 18
-  goals a match on the old one, about 12 on this). After changing `PITCH`,
-  `luajit tools/export_goal.lua` puts the goals' models at its ends.
-  `tools/pitch_sizes.sh FOLDER 1 1.25 1.5 1.75` takes pictures of the match on
-  pitches of those sizes, to choose one by eye.
+- The pitch is half as big again as `football-game`'s (`PITCH` in
+  `play/match.lua`, 1.5: 135 m by 102 m for its 90 by 68), in its length, its
+  width and every line and area on it; the men, the ball and the goals are
+  the size they were. `LONG` beside it makes it longer again along the pitch
+  only: its length, how deep the two areas are and how far out the spot is
+  (1 now; 1.33 is a real pitch's shape, `football-game`'s being 0.75 of one's
+  length for its width). The centre circle and the arcs are circles on the
+  grass (`football-game`'s are ovals, its flat map's stand-in for a camera).
+  It is the match's own pitch, so the rules and both sides' brains play on
+  that one, and fewer goals are scored on a bigger one. After changing
+  either, `luajit tools/export_goal.lua` puts the goals' models at its ends.
+  `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
+  pitches of those sizes and lengths, to choose one by eye.
 - There is one ball: it is drawn exactly where the match has it. For that the
   match is seen by one camera (`VIEW: ONE CAMERA` under `MENU`, what it
   starts in): the grass, the men and the ball all as the camera the men are
