@@ -1,9 +1,10 @@
 -- playground/pad/touch_view.lua
--- football-game's match/input/touch_view.lua with its second button (THRU) taken out.
+-- football-game's match/input/touch_view.lua. One thing is added: THRU is drawn only
+-- while the touch logic says it is there (t.second: pad/touch.lua).
 --
 -- Draws the touch controls of pad/touch.lua: thin rings with no
--- fill, the word FIRE in the kick button,
--- and the stick's ring and knob (the owner's own overlay, 28 Nov
+-- fill, the words FIRE (the kick button) and THRU (the Triangle button)
+-- in them, and the stick's ring and knob (the owner's own overlay, 28 Nov
 -- 2026). Each is a box node showing a picture made by
 -- pad/touch_art.lua at the size it is shown, one texel to a window
 -- pixel; the pictures are remade only when a size changes (layout) and
@@ -69,6 +70,7 @@ end
 local IDS = {
 	"touch_stick_ring", "touch_stick_knob",
 	"touch_kick_fill", "touch_kick_ring", "touch_kick_word",
+	"touch_through_fill", "touch_through_ring", "touch_through_word",
 }
 
 -- One round button: a group at the button centre holding the pressed
@@ -101,8 +103,9 @@ function M.new(icfg, layer)
 	self.ring = box(self.root, self.col.ring)
 	self.knob = box(self.root, self.col.knob)
 	self.kick = new_button(self, self.root, "kick")
+	self.through = new_button(self, self.root, "through")
 
-	self.pressed = { kick = nil }
+	self.pressed = { kick = nil, through = nil }
 	self.visible = nil
 	gui.set_enabled(self.root, false)
 	return self
@@ -154,7 +157,7 @@ end
 function V:layout(t)
 	local cfg = self.cfg
 	local line = t.line
-	for _, name in ipairs({ "kick" }) do
+	for _, name in ipairs({ "kick", "through" }) do
 		local b, tb = self[name], t.buttons[name]
 		local r = tb.r
 		set_pos_px(b.root, tb.x, tb.y)
@@ -178,7 +181,7 @@ function V:layout(t)
 	gui.set_enabled(self.knob, self:picture(self.knob, "touch_stick_knob", key(st.knob_r), function()
 		return art.disc(st.knob_r)
 	end))
-	self.pressed.kick = nil
+	self.pressed.kick, self.pressed.through = nil, nil
 end
 
 local function draw_button(self, b, held)
@@ -191,7 +194,8 @@ local function draw_button(self, b, held)
 end
 
 --- Per frame. visible false hides everything (the logic keeps working).
--- glyph is accepted as the game's callers give it and not used: the button reads FIRE.
+-- glyph is accepted for the callers and not used: the buttons read FIRE
+-- and THRU whatever the Square / Circle preference.
 function V:draw(t, visible, glyph)
 	if visible ~= self.visible then
 		self.visible = visible
@@ -201,6 +205,11 @@ function V:draw(t, visible, glyph)
 		return
 	end
 	draw_button(self, self.kick, t.buttons.kick.held)
+	draw_button(self, self.through, t.buttons.through.held)
+	if self.second ~= t.second then
+		self.second = t.second
+		gui.set_enabled(self.through.root, t.second == true)
+	end
 
 	local st = t.stick
 	if st.active then

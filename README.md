@@ -279,6 +279,14 @@ for the desktop with the frame rate uncapped.
 - The game's view follows the ball as that game's camera does. `ZOOM` goes
   out until the whole pitch shows. A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
+- The pad has that game's second button, `THRU` (the through ball; `C` on a
+  keyboard), in the match only: kicking has no through ball.
+- The ball is drawn one and a half times the match's own size (`BALL` in
+  `main/match_mode.lua`), to be seen from the match's distance. The match
+  itself still plays its own ball.
+- Every footballer's shadow is thrown long across the grass by a low sun
+  (`CAST` in `doll/puppet.lua`), in the match and out of it. The ball's is
+  straight under it.
 - Under `MENU` while it is on: `PLAY` (you against the computer, or the
   computer against itself) and `COST`, which has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in
@@ -288,8 +296,7 @@ for the desktop with the frame rate uncapped.
   showing, 1.5 + 6.4 ms. On a phone, `COST` says.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
-(that is tied to its one-player rules); the pad has no second button, so no
-through ball; and he is a little tall for that game's goal, as he is in
+(that is tied to its one-player rules); and he is a little tall for that game's goal, as he is in
 kicking, because its man is 2.4 of its metres to a ball of 0.27.
 
 How it works:
@@ -325,7 +332,7 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | `playground/doll/doll.glb`, `ball.glb`, `rig_data.lua`, `poses.lua`, `playground/render/ground.glb` | written by `tools/export_engine.py`; do not edit |
 | `playground/play/keepy.lua` | keepie-uppies: the ball, the touches (feet, knees, head), his body |
 | `playground/play/kick.lua` | kicking: the game's run, dribble, button, ball and aftertouch, and his pose from them |
-| `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`), less its second button |
+| `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`, and `THRU` in the match) |
 | `playground/match/` | `football-game`'s match, copied by `tools/sync_match.sh`; do not edit |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |

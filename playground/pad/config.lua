@@ -1,6 +1,6 @@
 -- playground/pad/config.lua
 -- The touch pad's sizes, placement and colours: football-game's match/input/config.lua,
--- less its second button (THRU), so the pad here is the game's own. Plain data. Touch
+-- so the pad here is the game's own. Plain data. Touch
 -- sizes are fractions of the SHORTER window edge, so they are a thumb's size on a phone
 -- in either orientation, with min / max caps in points (multiplied by the display scale).
 -- Colours are { r, g, b, a } in 0..1.
@@ -20,6 +20,9 @@ return {
 		kick_frac = 0.129353, -- kick button (FIRE) radius, to the outside of its ring (was 0.165, 52 to 112 pt)
 		kick_min_pt = 41,
 		kick_max_pt = 88,
+		through_frac = 0.084577, -- Triangle button (THRU) radius (was 0.075, 24 to 52 pt)
+		through_min_pt = 27,
+		through_max_pt = 59,
 		stick_frac = 0.11, -- stick: thumb distance from the base that gives full deflection
 		stick_min_pt = 34,
 		stick_max_pt = 72,
@@ -40,6 +43,8 @@ return {
 		-- inset than the edge gap.
 		kick_x_frac = 0.199005, -- FIRE: from the right edge
 		kick_y_frac = 0.273632, -- ... and from the bottom
+		through_x_frac = 0.422886, -- THRU: from the right edge
+		through_y_frac = 0.447761, -- ... and from the bottom
 		stick_x_frac = 0.238806, -- where the stick rests: from the left edge
 		stick_y_frac = 0.323383, -- ... and from the bottom
 		-- stick zones as fractions of the window (from the bottom-left corner)
@@ -53,13 +58,15 @@ return {
 	colours = {
 		ring = { 1, 1, 1, 0.245 }, -- every control's ring
 		knob = { 1, 1, 1, 0.245 }, -- the stick's knob
-		word = { 1, 1, 1, 0.335 }, -- FIRE
+		word = { 1, 1, 1, 0.335 }, -- FIRE, THRU
 		button_fill_pressed = { 1, 1, 1, 0.16 }, -- inside a button's ring while it is held
 	},
 
 	draw = {
 		kick_word = "FIRE", -- the kick button's word
+		through_word = "THRU",
 		kick_cap_k = 0.2455, -- cap height of its word, x the button radius
+		through_cap_k = 0.294,
 		pressed_scale = 0.93, -- a pressed button is drawn this much smaller
 	},
 }

@@ -70,3 +70,7 @@ touch_trigger {
   input: TOUCH_MULTI
   action: "multi"
 }
+key_trigger {
+  input: KEY_C
+  action: "key_c"
+}

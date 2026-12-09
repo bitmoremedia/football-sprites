@@ -1,7 +1,9 @@
 #version 140
 
-// The footballer's shadow: the same mesh and bones as doll.vp, dropped straight down onto
-// the ground (z = 0), drawn in one flat colour before the figure.
+// The footballer's shadow: the same mesh and bones as doll.vp, dropped onto the ground
+// (z = 0), drawn in one flat colour before the figure. A footballer's is thrown along the
+// ground by a low sun (thrown: so far for each metre a point of him is up); the ball's is
+// straight under it.
 
 in highp vec4 position;
 in mediump vec4 color;
@@ -13,6 +15,8 @@ uniform vs_uniforms
     highp vec4 bone_t[14];
     highp vec4 stand;   // as doll.vp's
     highp vec4 shape;
+    highp vec4 size;    // as doll.vp's
+    highp vec4 thrown;   // xy: how far along the ground the shadow of a point is thrown, for each metre it is up
 };
 
 vec3 turn(vec4 q, vec3 v)
@@ -23,7 +27,7 @@ vec3 turn(vec4 q, vec3 v)
 void main()
 {
     int b = int(color.x * 16.0 + 0.5);
-    vec3 p = turn(bone_q[b], vec3(position.x, -position.z, position.y)) + bone_t[b].xyz;
+    vec3 p = turn(bone_q[b], vec3(position.x, -position.z, position.y) * size.x) + bone_t[b].xyz;
     p.y = stand.y + (p.y - stand.y) * shape.x;
-    gl_Position = view_proj * vec4(p.xy, 0.0, 1.0);
+    gl_Position = view_proj * vec4(p.xy + max(p.z, 0.0) * thrown.xy, 0.0, 1.0);
 }

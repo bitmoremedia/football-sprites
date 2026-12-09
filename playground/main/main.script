@@ -755,6 +755,9 @@ function on_message(self, message_id, message)
 		if message.kick ~= nil then
 			self.pad.kick = message.kick
 		end
+		if message.through ~= nil then
+			self.pad.through = message.through
+		end
 		if message.x then
 			self.pad.x, self.pad.y = message.x, message.y
 		end
@@ -771,7 +774,7 @@ for k, v in pairs({ key_left = "prev", key_right = "next", key_space = "play", k
 end
 -- kicking: the keys that are its pad
 local PAD = {}
-for k, v in pairs({ key_x = "kick", key_space = "kick", key_left = "left", key_right = "right", key_up = "up", key_down = "down" }) do
+for k, v in pairs({ key_x = "kick", key_space = "kick", key_c = "through", key_left = "left", key_right = "right", key_up = "up", key_down = "down" }) do
 	PAD[hash(k)] = v
 end
 

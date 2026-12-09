@@ -217,8 +217,8 @@ function init(self)
 	button(self, "next", ">", { pad = false })
 	self.touch = touch.new(pad_config.touch)
 	self.touch_view = touch_view.new(pad_config)
-	self.touch.on_button = function(_, down)
-		msg.post(MAIN, "pad", { kick = down })
+	self.touch.on_button = function(name, down) -- ("kick": FIRE; "through": THRU)
+		msg.post(MAIN, "pad", { [name] = down })
 	end
 	self.stick_x, self.stick_y, self.multi_frame = 0, 0, -100
 	button(self, "menu", "MENU")
@@ -313,6 +313,7 @@ function on_message(self, message_id, message)
 	if message_id == hash("state") then
 		local was = self.state.pad
 		self.state = message
+		self.touch.second = message.match == true -- (THRU: the match has a through ball, kicking has not)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)

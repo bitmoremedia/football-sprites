@@ -96,11 +96,12 @@ local function ball_turn(S, b, spin)
 	end
 end
 
---- One tick of the match. pad: { mx, my, kick }, the stick up the pitch and to its left
+--- One tick of the match. pad: { mx, my, kick, through }, the stick up the pitch and to its left
 -- (the match snaps it to its 8 ways itself), or nil with nobody on it.
 function M.tick(S, pad)
 	local st, f = S.st, S.frame
 	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false
+	f.through = pad and pad.through or false -- (the pad's second button: the through ball)
 	S.inputs[1] = S.human and f or nil
 	S.events = S.m:step(S.inputs) or S.events
 	st = S.m:state()

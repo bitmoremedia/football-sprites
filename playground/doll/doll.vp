@@ -24,6 +24,7 @@ uniform vs_uniforms
     highp vec4 bone_t[14];
     highp vec4 stand;   // xyz: the place it is stood at
     highp vec4 shape;   // x: how deep it is drawn about that place (along y, the pitch), y: how tall; z, w: its surfaces turned about the screen's right (cos, sin)
+    highp vec4 size;    // x: how many times its mesh's size it is drawn (the ball, in the match)
 };
 
 vec3 turn(vec4 q, vec3 v)
@@ -37,7 +38,7 @@ void main()
     vec3 p = vec3(position.x, -position.z, position.y);
     vec3 n = vec3(normal.x, -normal.z, normal.y);
     vec4 q = bone_q[b];
-    p = turn(q, p) + bone_t[b].xyz;
+    p = turn(q, p * size.x) + bone_t[b].xyz;
     // (The game's view has the grass as a map, and him as a camera sees him, stood on it:
     // play/gameview.lua. Drawn this deep and this tall about where he stands, and lit with
     // his surfaces turned so, he is in the map's view exactly what that camera sees.)

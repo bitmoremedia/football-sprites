@@ -28,7 +28,9 @@ local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
 -- The ring's inside edge and how far it reaches beyond, in the match's metres. (football-game's
 -- is 0.47, its man's body, and 0.22 beyond: this footballer stands wider than that, and would hide it.)
 local RING_M, RING_REACH_M = 0.66, 0.2
-local OFF_M = 1.5 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down)
+-- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
+local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
+local BALL = 1.5 -- the ball is drawn this many times the match's own (which is hard to see from the match's distance)
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
 
 local KITS = {
@@ -95,6 +97,7 @@ function M.start(self, opts)
 		local side, keeper = match.side(S, i)
 		puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
 	end
+	puppet.ball_size(self.ball, BALL)
 	-- (the viewer's own footballer is not in it)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)
@@ -119,6 +122,7 @@ function M.stop(self)
 	show(self.puppet, true)
 	goals(self, false)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
+	puppet.ball_size(self.ball, 1)
 	self.match = nil
 end
 
@@ -147,7 +151,11 @@ function M.update(self, dt, tools)
 		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks)
 		local n = 0
 		while self.match_part > 1 and n < 6 do
-			match.tick(S, S.human and tools.pad(self) or nil)
+			local pad = S.human and tools.pad(self) or nil
+			if pad then
+				pad.through = self.pad.through == true -- (THRU, or the C key)
+			end
+			match.tick(S, pad)
 			self.match_part, n = self.match_part - 1, n + 1
 		end
 		self.match_part = math.min(self.match_part, 1) -- (a long frame is not caught up on)
@@ -155,6 +163,7 @@ function M.update(self, dt, tools)
 	local ticked = now()
 	local u, game = self.match_part, self.game
 	local bx, by, bz, bq = match.ball(S, u)
+	bz = bz + (BALL - 1) * S.r -- (bigger, and still on the grass when the match's is)
 
 	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
 	local vx, vy = match.ball_pace(S)

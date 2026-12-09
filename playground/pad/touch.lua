@@ -1,8 +1,10 @@
 -- playground/pad/touch.lua
--- football-game's match/input/touch.lua with its second button (THRU) taken out: the
--- same floating stick and FIRE button, sized and placed as the game's are.
+-- football-game's match/input/touch.lua: the same floating stick, FIRE and THRU, sized
+-- and placed as the game's are. One thing is added: t.second, which says whether the
+-- second button (THRU) is there. It is in the 11 v 11 match, and not in kicking, which
+-- has no through ball.
 --
--- Touch-control logic: a floating stick and the kick button,
+-- Touch-control logic: a floating stick and two buttons (kick, Triangle),
 -- each owned by its own touch id, so one thumb can steer while the other
 -- presses. Plain Lua with no engine calls. Drawing
 -- is pad/touch_view.lua; engine events are fed in by main/hud.gui_script.
@@ -10,7 +12,7 @@
 -- Coordinates are GUI units: window pixels, origin bottom-left, y up.
 --
 --   local t = touch.new(input_config.touch)
---   t.on_button = function(name, down) ... end   -- "kick"
+--   t.on_button = function(name, down) ... end   -- "kick" | "through"
 --   t:layout(w, h, safe, display_scale)  -- on start and every resize; keeps held touches
 --   t:press(id, x, y)     a finger (or the mouse, id "mouse") went down
 --   t:move(id, x, y)      it moved (unknown ids are ignored)
@@ -25,10 +27,11 @@
 --   t.stick               { active, id, bx, by, tx, ty, r, ring_r, knob_r } (base
 --                         and thumb; r is full deflection, ring_r and knob_r
 --                         the drawn ring's outside and the knob)
---   t.buttons.kick        { x, y, r, hit_r, held, id } (r: outside of the ring)
+--   t.buttons.kick / .through   { x, y, r, hit_r, held, id } (r: outside of the ring)
 --   t.zone                stick zone { x0, y0, x1, y1 }
 --   t.rest_x, t.rest_y    where the stick is drawn while no thumb is on it
 --   t.line                the rings' line thickness, px
+--   t.second              true: the second button (THRU) is there to be pressed and drawn
 --
 -- Rules: a touch that begins on a button (inside its hit area) holds that
 -- button and never becomes the stick; one that begins in the stick zone
@@ -49,7 +52,7 @@ local sqrt = math.sqrt
 local min = math.min
 local max = math.max
 
-local BUTTONS = { "kick" }
+local BUTTONS = { "kick", "through" }
 M.BUTTONS = BUTTONS
 
 local function clamp(v, lo, hi)
@@ -66,12 +69,14 @@ function M.new(cfg)
 	local self = setmetatable({}, Touch)
 	self.cfg = cfg
 	self.on_button = nil
-	self.owner = {} -- [id] = "stick" | "kick" | "dead"
+	self.second = false
+	self.owner = {} -- [id] = "stick" | "kick" | "through" | "dead"
 	-- on: outside the deadzone (radial hysteresis); carried: held through a
 	-- re-layout, so the next move re-bases the stick instead of jumping it
 	self.stick = { active = false, id = nil, bx = 0, by = 0, tx = 0, ty = 0, r = 1, follow_r = 1, on = false, carried = false }
 	self.buttons = {
 		kick = { name = "kick", x = 0, y = 0, r = 1, hit_r = 1, held = false, id = nil, carried = false },
+		through = { name = "through", x = 0, y = 0, r = 1, hit_r = 1, held = false, id = nil, carried = false },
 	}
 	self.zone = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 }
 	self.rest_x, self.rest_y = 0, 0
@@ -93,7 +98,7 @@ function Touch:layout(w, h, safe, ds)
 	ds = (type(ds) == "number" and ds > 0) and ds or 1
 	safe = safe or {}
 	local il, ir = safe.inset_left or 0, safe.inset_right or 0
-	local ib = safe.inset_bottom or 0
+	local ib, it = safe.inset_bottom or 0, safe.inset_top or 0
 	self.w, self.h = w, h
 	local short = min(w, h)
 	local portrait = h > w
@@ -101,10 +106,12 @@ function Touch:layout(w, h, safe, ds)
 	local edge = short * cfg.edge_frac
 
 	local kr = size(short, cfg.kick_frac, cfg.kick_min_pt, cfg.kick_max_pt, ds)
+	local tr = size(short, cfg.through_frac, cfg.through_min_pt, cfg.through_max_pt, ds)
 	local sr = size(short, cfg.stick_frac, cfg.stick_min_pt, cfg.stick_max_pt, ds)
 	-- each control's clamp (1 unless a cap or floor applied): its distance
 	-- from the corner scales with it, so the arrangement keeps its shape
 	local kk = kr / (short * cfg.kick_frac)
+	local tk = tr / (short * cfg.through_frac)
 	local sk = sr / (short * cfg.stick_frac)
 	self.line = max(short * cfg.line_frac * kk, cfg.line_min_px or 1.5)
 
@@ -113,10 +120,15 @@ function Touch:layout(w, h, safe, ds)
 	local function from(frac, k, inset, r)
 		return max(frac * short * k, inset + edge + r)
 	end
-	local kick = self.buttons.kick
+	local kick, thr = self.buttons.kick, self.buttons.through
 	kick.r, kick.hit_r = kr, kr * cfg.hit_k
 	kick.x = w - from(cfg.kick_x_frac, kk, ir, kr)
 	kick.y = from(cfg.kick_y_frac, kk, ib, kr)
+	thr.r, thr.hit_r = tr, tr * cfg.hit_k
+	thr.x = w - from(cfg.through_x_frac, tk, ir, tr)
+	thr.y = from(cfg.through_y_frac, tk, ib, tr)
+	-- keep the Triangle on screen in very short windows
+	thr.y = min(thr.y, h - it - edge - tr)
 
 	local st = self.stick
 	if st.active then
@@ -126,6 +138,7 @@ function Touch:layout(w, h, safe, ds)
 		st.carried = true
 	end
 	kick.carried = kick.held
+	thr.carried = thr.held
 	st.r, st.follow_r = sr, sr * cfg.follow_k
 	-- the drawn ring and knob (touch_view); the logic uses st.r only
 	st.ring_r, st.knob_r = sr * cfg.ring_k, sr * cfg.knob_k
@@ -154,7 +167,7 @@ local function hit_button(self, x, y)
 		local b = self.buttons[BUTTONS[i]]
 		local dx, dy = x - b.x, y - b.y
 		local k = sqrt(dx * dx + dy * dy) / b.hit_r
-		if k <= 1 and (best_k == nil or k < best_k) then
+		if k <= 1 and (best_k == nil or k < best_k) and (b.name ~= "through" or self.second) then
 			best, best_k = b, k
 		end
 	end
