@@ -354,8 +354,15 @@ played by these footballers.
     straight back, all it can from 45 degrees round, and no such kick is a
     diagonal with a diagonal's lesser curl. The arrow keys are 8 ways whatever.
   - `CPU: 8 WAYS` (what it opens with) or `CPU: ANY WAY`. Any way, a man the
-    computer runs goes straight to where he is going. On the ball he still
-    carries it one of the 8 ways, and his kicks are aimed as before.
+    computer runs goes to where he is going any way at all, turning his run 6
+    degrees a tick at the most (a quarter turn in a quarter of a second), so a
+    change of mind is a curve. Turning at once showed every time the computer
+    changed its mind and changed back a moment later, which it does a few
+    times a second somewhere on the pitch; on the 8 ways most of that falls
+    inside one way. A point too near his side to curve round to he turns to at
+    once, and from standing he sets off straight at it. On the ball he still
+    carries it one of the 8 ways, zigzag where his line is between two of
+    them, and his kicks are aimed as before.
   What is still 8 ways whatever these say: the keepers; a slide, a header and a
   volley (the nearest of the 8 to how he faces); a kick-off, corner, throw-in,
   free kick and penalty; a man the game itself runs to a pass; and every rule

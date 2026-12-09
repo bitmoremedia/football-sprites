@@ -933,6 +933,9 @@ function M.pads(state, team, out, probe, place)
 	pad.steady = (type(steady) == "number" and steady > 0) and steady or 0
 	local any = state.cfg.fixture.any_way_cpu
 	pad.any = type(any) == "number" and any >= 1 -- (ANY WAY: brains/pad.lua)
+	local turn = state.cfg.fixture.any_turn_cpu
+	pad.turn = (type(turn) == "number" and turn > 0) and turn or 0 -- (HE TURNS HIS RUN: brains/pad.lua)
+	pad.dt = state.dt
 	local squad = fx.squads[team]
 	local players = state.players
 	local b = state.ball

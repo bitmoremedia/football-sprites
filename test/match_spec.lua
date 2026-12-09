@@ -344,6 +344,97 @@ do
 	k = held_kick(90, false)
 	check(k.kind == "power" and k.fx == trig.DIR_X[2] and k.ux == nil and near(k.curl, 0.7, 1e-9) and held_kick(30, false).curl == 0,
 		("the 8 ways: the same kick is on the diagonal, with a diagonal's curl (%.2f)"):format(k.curl or -1))
+
+	-- HE TURNS HIS RUN: the computer's man any way turns his run so many degrees a tick at
+	-- the most, so a change of mind is a curve. First the stick itself, for a man running
+	-- up the pitch at 12.7 m/s and a turn of 6 degrees a tick (a circle of 2.02 m).
+	do
+		local pad = require("match.sim.brains.pad")
+		local was = { pad.any, pad.turn, pad.dt }
+		pad.any, pad.turn, pad.dt = true, 6, 1 / 60
+		local man = { x = 0, y = 0, fx = 1, fy = 0, move_dir = 1, speed = 12.7 }
+		local f = {}
+		local function push(tx, ty)
+			pad.go(f, man, tx, ty, 0.8, 0.8)
+			return f.mx, f.my
+		end
+		local s6, c6 = trig.sincos_deg(6)
+		local x, y = push(0, 50)
+		check(near(x, c6, 1e-12) and near(y, s6, 1e-12), "he turns his run: to a point square to his left, 6 degrees that way and no more")
+		x, y = push(10, -50)
+		check(near(x, c6, 1e-12) and near(y, -s6, 1e-12), "he turns his run: and to his right for one to his right")
+		x, y = push(-50, 0)
+		check(near(x, c6, 1e-12) and near(y, s6, 1e-12) and near(x * x + y * y, 1, 1e-12), "he turns his run: dead behind him he turns left, a unit stick still")
+		local s3, c3 = trig.sincos_deg(3)
+		x, y = push(50 * c3, 50 * s3)
+		check(near(x, c3, 1e-12) and near(y, s3, 1e-12), "he turns his run: a point within a tick's turn he runs straight at")
+		x, y = push(0, 1.5)
+		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: a point inside his turning circle he turns to at once")
+		x, y = push(0, 4.2)
+		check(near(x, c6, 1e-12), "he turns his run: one just outside it he curves round to")
+		man.move_dir, man.speed = 0, 0
+		x, y = push(0, 50)
+		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: from standing he sets off straight at it")
+		man.move_dir, man.speed = 1, 12.7
+		pad.turn = 0
+		x, y = push(0, 50)
+		check(near(x, 0, 1e-12) and near(y, 1, 1e-12), "he turns his run: a turn of 0 is at once, whatever the angle")
+		-- and he gets there: round to a point behind him, 30 m back and 3 m to the side
+		pad.turn = 6
+		man = { x = 0, y = 0, fx = 1, fy = 0, move_dir = 1, speed = 12.7 }
+		local most, ticks = 0, 0
+		for t = 1, 600 do
+			local d = pad.go(f, man, -30, 3, 0.8, 0.8)
+			if d == 0 then
+				break
+			end
+			most = math.max(most, math.deg(math.acos(math.min(1, man.fx * f.mx + man.fy * f.my))))
+			man.fx, man.fy = f.mx, f.my
+			man.x, man.y = man.x + f.mx * 12.7 / 60, man.y + f.my * 12.7 / 60
+			ticks = t
+		end
+		local left = math.sqrt((man.x + 30) ^ 2 + (man.y - 3) ^ 2)
+		check(left <= 0.8 and ticks < 200 and most < 6.0001, ("he turns his run: he comes round to a point behind him and stops on it (%d ticks, %.2f m off, %.2f degrees a tick at the most)"):format(ticks, left, most))
+		pad.any, pad.turn, pad.dt = was[1], was[2], was[3]
+	end
+	-- then a match of the computer's men any way, with the turn and without: how many
+	-- times a running man off the ball turned over 20 degrees one way and, within 8 ticks,
+	-- over 20 the other (a change of mind and back)
+	do
+		local function flips(turn)
+			local S = match.new({ seed = 5, human = false, any = false, any_cpu = true })
+			if turn then
+				assert(S.m:set_tuning("fixture.any_turn_cpu", turn))
+			end
+			local last, n, ran = {}, 0, 0
+			for t = 1, 3000 do
+				match.tick(S, nil)
+				local st = S.st
+				for i, p in ipairs(st.players) do
+					local L = last[i] or {}
+					last[i] = L
+					local a = math.deg(math.atan2(p.fy, p.fx))
+					local on = p.move_dir ~= 0 and p.role == "outfield" and st.ball.owner ~= i
+					if on and L.on then
+						ran = ran + 1
+						local d = (a - L.a + 540) % 360 - 180
+						if math.abs(d) > 20 then
+							local side = d > 0 and 1 or -1
+							if L.side and L.side ~= side and t - L.t <= 8 then
+								n = n + 1
+							end
+							L.side, L.t = side, t
+						end
+					end
+					L.a, L.on = a, on
+				end
+			end
+			return n, ran
+		end
+		local with, ran = flips(nil)
+		local without = flips(0)
+		check(ran > 20000 and without > 30 and with < 0.4 * without, ("the computer's men any way turn their run: %d changes of mind and back in 50 seconds of play, where turning at once has %d"):format(with, without))
+	end
 end
 
 -- a pose as the rig takes it, and the trunk's turn it stands for

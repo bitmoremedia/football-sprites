@@ -92,11 +92,55 @@ end
 --- ANY WAY (this repo's spike: M.any, set by the brain every tick from
 -- config fixture.any_way_cpu; match/sim/player.lua). With it `go` pushes the
 -- stick straight at the point, any way at all, and the pad (which is then not
--- snapped: match/sim/control.lua) runs him along exactly that. Nothing to
--- keep steady: the way to the point is the way he goes. Everything else a
--- brain does with the stick (M.stick: carrying the ball, a kick's direction
--- and its curl) is still one of the 8 ways.
+-- snapped: match/sim/control.lua) runs him along exactly that. Everything
+-- else a brain does with the stick (M.stick: carrying the ball, a kick's
+-- direction and its curl) is still one of the 8 ways.
+--
+-- HE TURNS HIS RUN (M.turn, degrees a tick, and M.dt, the tick's seconds,
+-- both set by the brain every tick; config fixture.any_turn_cpu; the owner,
+-- 9 Dec 2026: the computer's men "sometimes seem indecisive and jitter
+-- between multiple directions in one moment that looks weird. we need them
+-- to be smoother somehow"). A brain looks again every few ticks and its
+-- point for a man jumps when it does, often back again a tick or two later;
+-- on the 8 ways most of that fell inside one way (and M.steady kept the
+-- rest), but a stick that points exactly at the point showed every jump as
+-- a turn. So the stick of a man who is running turns from the way he faces
+-- toward his point by M.turn at the most a tick: his run curves, and a jump
+-- that is taken back is a degree or two of wobble. Two cases are as before,
+-- straight at the point at once:
+--   * he is standing (a man sets off the way he means to go);
+--   * the point is inside the circle he would run turning as hard as he
+--     can to that side (radius: his speed over the turn rate), which he
+--     could only run round and round.
+-- M.turn 0 = at once always.
 M.any = false
+M.turn = 0
+M.dt = 0
+
+local RAD = trig.DEG -- radians in a degree
+
+--- HE TURNS HIS RUN: the unit way a running man p pushes for a point (dx,
+-- dy) away along the unit way (ux, uy).
+local function turned(p, ux, uy, dx, dy)
+	local hx, hy = p.fx, p.fy
+	local dot = hx * ux + hy * uy
+	local sn, cs = trig.sincos_deg(M.turn)
+	if dot >= cs then
+		return ux, uy -- within a tick's turn of it
+	end
+	local side = 1 -- (+1 = the point is to his left; dead behind him he turns left)
+	if hx * uy - hy * ux < 0 then
+		side = -1
+	end
+	local r = p.speed * M.dt / (M.turn * RAD)
+	local cx, cy = dx + side * hy * r, dy - side * hx * r -- from the circle's centre to the point
+	if cx * cx + cy * cy < r * r then
+		return ux, uy -- he could only run round it
+	end
+	local nx, ny = hx * cs - side * hy * sn, hy * cs + side * hx * sn
+	local l = sqrt(nx * nx + ny * ny)
+	return nx / l, ny / l
+end
 
 function M.go(f, p, tx, ty, band_in, band_out)
 	local dx, dy = tx - p.x, ty - p.y
@@ -109,7 +153,12 @@ function M.go(f, p, tx, ty, band_in, band_out)
 		d = snap8(dx, dy, 0)
 		if d ~= 0 then
 			local l = sqrt(dx * dx + dy * dy)
-			f.mx, f.my = dx / l, dy / l
+			local ux, uy = dx / l, dy / l
+			if M.turn > 0 and p.move_dir ~= 0 and p.speed > 0 then
+				ux, uy = turned(p, ux, uy, dx, dy)
+				d = snap8(ux, uy, 0)
+			end
+			f.mx, f.my = ux, uy
 			f.kick = false
 			f.through = false
 			return d
