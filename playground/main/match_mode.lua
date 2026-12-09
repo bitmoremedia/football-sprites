@@ -167,7 +167,7 @@ end
 function M.update(self, dt, tools)
 	local S = self.match
 	local began = now()
-	if not self.fixed_t then
+	if not self.fixed_t and not self.paused then -- (II, beside MENU: it stops where it is)
 		-- (the smoke run gets on with it: six ticks a frame)
 		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * S.speed)
 		local n = 0

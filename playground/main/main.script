@@ -145,6 +145,7 @@ end
 -- out of keepie-uppies, kicking or the match, back to the poses
 local function leave(self)
 	local was = self.match
+	self.paused = false -- (II is of what was being played)
 	if was then
 		match_mode.stop(self)
 	end
@@ -401,13 +402,14 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. tostring(self.speed) .. ratings_key(self.ratings)
+		.. tostring(self.speed) .. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			speed = self.speed, ratings = self.ratings })
+			speed = self.speed, ratings = self.ratings,
+			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
 end
 
@@ -450,6 +452,9 @@ local function command(self, id, amount, said)
 		self.cost = not self.cost
 	elseif id == "view" then
 		self.one_camera = not self.one_camera
+	elseif id == "pause" then
+		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
+		self.paused = not self.paused
 	elseif id == "speed" then
 		-- (the next of them, and after the fastest, the slowest)
 		local i = 0
@@ -689,14 +694,14 @@ function update(self, dt)
 	local S, K = self.keepy, self.kick
 	local bx, by, bz, bq
 	if S then
-		if not self.fixed_t then
+		if not self.fixed_t and not self.paused then
 			keepy.update(S, dt)
 		end
 		target = keepy.pose(S)
 		bx, by, bz, bq = S.ball.x, S.ball.y, S.ball.z, S.ball.q
 	elseif K then
 		-- the game's ticks, as many as this frame's time holds; drawn part way through the latest
-		if not self.fixed_t then
+		if not self.fixed_t and not self.paused then
 			self.kick_part = self.kick_part + dt * kick.game.ticks
 			local n = 0
 			while self.kick_part > 1 and n < 6 do

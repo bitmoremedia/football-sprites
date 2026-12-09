@@ -7,6 +7,10 @@
 // to this machine only, opens each address in one headless Chrome, waits until the viewer
 // says it has drawn (main/main.script sets window.playground_ready), and saves the window.
 // CHROME=... picks the browser.
+//
+// tap=X,Y;X,Y in a query is this tool's own: once the viewer has drawn, a finger taps each of
+// those places in turn (window pixels from the top left) before the picture is taken, as a
+// phone's finger does: for checking what the buttons do.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
@@ -89,8 +93,15 @@ try {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   for (let i = 0; i < args.length; i += 2) {
-    const [out, query] = [args[i], args[i + 1]];
+    let [out, query] = [args[i], args[i + 1]];
+    const taps = [];
+    query = query.split("&").filter((part) => {
+      if (!part.startsWith("tap=")) return true;
+      for (const at of part.slice(4).split(";")) taps.push(at.split(",").map(Number));
+      return false;
+    }).join("&");
     errors.length = 0;
     await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html?${query}` });
     let ready = false;
@@ -104,7 +115,13 @@ try {
       failed++;
       continue;
     }
-    await sleep(150);
+    for (const [x, y] of taps) {
+      await sleep(300);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+      await sleep(90);
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await sleep(taps.length ? 400 : 150);
     const shot = await send("Page.captureScreenshot", { format: "png" });
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(out, Buffer.from(shot.result.data, "base64"));

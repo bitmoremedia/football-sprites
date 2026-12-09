@@ -1,7 +1,9 @@
 -- The viewer's buttons, for a phone as much as a desk.
 --
 -- Always there: the pose before and after (bottom corners), the pose's name between them,
--- and MENU (top right). MENU opens the rest: 11 v 11 MATCH (football-game's whole match,
+-- and MENU (top right). Beside MENU while something is being played (the match, kicking,
+-- keepie-uppies): II, which stops it where it is, and is then >, which lets it go on.
+-- MENU opens the rest: 11 v 11 MATCH (football-game's whole match,
 -- with the pad; and with it on, PLAY: who plays it, COST: what a frame of it costs, VIEW,
 -- SPEED: how fast it is played, and RATINGS, which opens a page of its own in MENU's
 -- place: whose (FOR: YOU, YOUR TEAM, OPPOSITION; each press the next), each rating of
@@ -143,6 +145,9 @@ local function style(self)
 		if b.pad ~= nil and b.pad ~= (pad and true or false) then
 			shown = false -- (the poses' while the pad is not there)
 		end
+		if b.playing and not self.state.playing then
+			shown = false -- (II: only while something is being played)
+		end
 		b.shown = shown
 		gui.set_enabled(b.box, shown)
 		gui.set_enabled(b.text, shown)
@@ -185,7 +190,7 @@ local function layout(self, force)
 		x0, x1, ny = l + m, W - r - m, b + m + row + gap
 	end
 	if pad then -- (the pad has the bottom: the name goes to the top, beside MENU)
-		x0, x1, ny = l + m, W - r - m - 84 * u - gap, H - t - m - 40 * u - (bh - 40 * u) / 2
+		x0, x1, ny = l + m, W - r - m - 84 * u - gap - 46 * u - gap, H - t - m - 40 * u - (bh - 40 * u) / 2
 		row = 0
 	end
 	local nw = math.max(1, math.min(240 * u, x1 - x0))
@@ -201,6 +206,7 @@ local function layout(self, force)
 	local mw, ih = 156 * u, 40 * u
 	local top = H - t - m - ih
 	place(B.menu, W - r - m - 84 * u, top, 84 * u, ih, 1.1 * u)
+	place(B.pause, W - r - m - 84 * u - gap - 46 * u, top, 46 * u, ih, 1.3 * u)
 	-- (first what he is played with: the pad, and with it on, what goes with it)
 	local ids = { "match" }
 	if matching then
@@ -279,6 +285,7 @@ function init(self)
 	end
 	self.stick_x, self.stick_y, self.multi_frame = 0, 0, -100
 	button(self, "menu", "MENU")
+	button(self, "pause", "II", { playing = true, flag = "paused" })
 	button(self, "play", "SHOW POSES", { menu = true, flag = "auto" })
 	button(self, "run", "RUN CYCLE", { menu = true, flag = "running" })
 	button(self, "snap", "STEPPED", { menu = true, flag = "snap" })
@@ -325,9 +332,10 @@ local function down(self, ptr, b)
 		if b.id == "menu" then
 			self.open = not self.open
 		elseif b.id == "ratings" or b.id == "back" then
-			self.page = b.id == "ratings" and "ratings" or nil
-			ratings_text(self)
-			layout(self)
+			-- (a page is turned as the button is let go, by every pointer on it: a phone's
+			-- first finger is two of them, and turned at the press, the second would come
+			-- down on whatever the new page has there)
+			b.turn = true
 		elseif b.id == "who" then
 			-- (the next of them; with nobody at the pad, of the two sides)
 			local i = 1
@@ -352,6 +360,12 @@ local function up(self, ptr)
 	self.on[ptr], self.seen[ptr] = nil, nil
 	if b then
 		b.n = math.max(0, b.n - 1)
+		if b.n == 0 and b.turn then
+			b.turn = nil
+			self.page = b.id == "ratings" and "ratings" or nil
+			ratings_text(self)
+			layout(self)
+		end
 		style(self)
 	end
 end
@@ -400,6 +414,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
 		gui.set_text(self.by_id.speed.text, ("SPEED: %sx"):format(tostring(message.speed or 1)))
+		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not message.match then
 			self.page = nil -- (the ratings are the match's)
 		end

@@ -355,6 +355,9 @@ played by these footballers.
   stick goes round). Kicking's game view (`CONTROL HIM`) is still the map.
 - As he stops with it he puts his foot on it, as in kicking: that is his
   pose, and nothing of the match's.
+- `II`, beside `MENU` whenever something is being played (the match, kicking,
+  keepie-uppies), stops it where it is; it is then `>`, which lets it go on.
+  The camera can still be moved while it is stopped.
 - Under `MENU` while it is on, beside `VIEW`, `SPEED` and `RATINGS`: `PLAY`
   (you against the computer, or the computer against itself) and `COST`, which
   has the name bar say how many men
@@ -399,6 +402,7 @@ tools/playground.sh smoke --config=playground.match=1 --config=playground.human=
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py
 tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser build (headless Chrome)
+tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's taps at those places: what a button does
 ```
 
 | path | what |
