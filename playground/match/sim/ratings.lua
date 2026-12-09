@@ -15,7 +15,9 @@
 -- decide, so a man who is taken over has the driven man's ratings on that
 -- tick. attrs.sides 0 (the default): nothing is written and nothing here acts.
 -- They are debug values (match/config/tuning.lua `debug`), HOW MUCH a player
--- has and nothing else; they are not in a match nobody plays in.
+-- has and nothing else. (In football-game they were not in a match nobody
+-- plays in; here they are, the two sides' acting there: this repo's MENU sets
+-- them for either kind of match.)
 
 local M = {}
 

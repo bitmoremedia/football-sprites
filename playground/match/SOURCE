@@ -24,3 +24,7 @@ Changed here since:
   up to 120 (was 100), and the kick-about's spawns as far. The defaults are still 90 by 68
   with oval circles: the playground's match asks for its bigger one with round circles
   (PITCH and LONG in playground/play/match.lua).
+- The ratings of match/sim/ratings.lua (attrs.sides, you, team_1, team_2) are part of the
+  config of a team match nobody plays in too (api.lua; in football-game only of one
+  somebody plays in): the playground's MENU sets them for either. The defaults are as
+  they were (attrs.sides 0), so such a match plays as it did.

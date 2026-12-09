@@ -115,6 +115,100 @@ do
 	check(home == 11 and away == 11 and keepers == 2, "eleven a side, a keeper each")
 end
 
+-- how fast it is played: nothing of the match's own pace changes, only how long the button
+-- is held and a half is, which are as long in real time as they were
+do
+	local D, F = require("match.config.defaults"), require("match.config.fixture_defaults")
+	local S = match.new({ seed = 1 })
+	check(S.speed == match.SPEED and match.ticks == 60, "a match is played at SPEED, of the match's 60 ticks a second")
+	local same = true
+	for _, speed in ipairs(match.SPEEDS) do
+		local T = match.new({ seed = 1, speed = speed })
+		local c = T.st.cfg
+		same = same and T.speed == speed and near(c.kick.hold_ticks / speed, D.kick.hold_ticks, 0.5) and near(c.fixture.half_ticks / speed, F.fixture.half_ticks, 45)
+			and c.player.top_speed == D.player.top_speed and c.kick.power_speed == D.kick.power_speed and c.kick.pass_speed == F.kick.pass_speed
+			and c.ball.gravity == D.ball.gravity
+	end
+	check(same, "at every speed MENU has: the hold for the power kick and a half as long in real time, the match's own paces as they were")
+	match.set_speed(S, 2)
+	check(S.speed == 2 and S.st.cfg.kick.hold_ticks == 2 * D.kick.hold_ticks and S.st.cfg.fixture.half_ticks == match.new({ seed = 1 }).st.cfg.fixture.half_ticks,
+		"its speed can be changed as it is played (the half stays as long as it began)")
+end
+
+-- the ratings: a 5 is the player the match was tuned with, and each set is given to its men
+do
+	local function attr(S, i, name)
+		return S.m:attr(i, name)
+	end
+	local function who(S, team, keeper, but)
+		for i, p in ipairs(S.st.players) do
+			if p.team == team and (p.role == "keeper") == keeper and i ~= but then
+				return i
+			end
+		end
+	end
+	-- fives all round: the same match as with no ratings said, every man and the ball in the
+	-- same place tick for tick
+	local a, b = match.new({ seed = 4, human = false }), match.new({ seed = 4, human = false, ratings = match.ratings() })
+	local same = true
+	for t = 1, 3000 do
+		match.tick(a)
+		match.tick(b)
+		same = same and a.st.ball.x == b.st.ball.x and a.st.ball.y == b.st.ball.y and a.st.ball.z == b.st.ball.z
+		for i, p in ipairs(a.st.players) do
+			same = same and p.x == b.st.players[i].x and p.y == b.st.players[i].y
+		end
+	end
+	check(same, "everybody a 5 is the match as it is with no ratings said")
+	for _, human in ipairs({ true, false }) do
+		local r = match.ratings()
+		r.you.pace, r.you.shooting = 10, 9
+		r.team_1.pace, r.team_1.heading, r.team_1.handling = 7, 3, 8
+		r.team_2.pace, r.team_2.volley, r.team_2.agility = 2, 6, 1
+		local S = match.new({ seed = 2, human = human, ratings = r })
+		for t = 1, 120 do
+			match.tick(S, human and pad_at(t) or nil)
+		end
+		local mine = match.driven(S)
+		local mate, their, k1, k2 = who(S, 1, false, mine), who(S, 2, false), who(S, 1, true), who(S, 2, true)
+		local what = human and "a played match" or "the computer's match"
+		check((mine ~= nil) == human, what .. (human and ": a man is yours" or ": nobody is yours"))
+		if mine then
+			check(near(attr(S, mine, "pace"), 1, 1e-12) and near(attr(S, mine, "shooting"), 8 / 9, 1e-12) and near(attr(S, mine, "heading"), 4 / 9, 1e-12),
+				what .. ": the man you drive has your ratings")
+		end
+		check(near(attr(S, mate, "pace"), 6 / 9, 1e-12) and near(attr(S, mate, "heading"), 2 / 9, 1e-12) and near(attr(S, mate, "shooting"), 4 / 9, 1e-12)
+			and near(attr(S, k1, "handling"), 7 / 9, 1e-12), what .. ": the home side and its keeper have theirs")
+		check(near(attr(S, their, "pace"), 1 / 9, 1e-12) and near(attr(S, their, "volley"), 5 / 9, 1e-12) and near(attr(S, k2, "agility"), 0, 1e-12)
+			and near(attr(S, k2, "handling"), 4 / 9, 1e-12), what .. ": the away side and its keeper have theirs")
+		-- and changed as it is played
+		r.team_2.pace, r.you.pace = 9, 1
+		match.rate(S, r)
+		match.tick(S, human and pad_at(121) or nil)
+		mine = match.driven(S)
+		check(near(attr(S, who(S, 2, false), "pace"), 8 / 9, 1e-12) and (not mine or near(attr(S, mine, "pace"), 0, 1e-12)), what .. ": and new ones from the next tick")
+	end
+	-- a quicker man is quicker: flat out up the pitch, a 10 covers more grass than a 1
+	local function ran(pace)
+		local r = match.ratings()
+		r.you.pace = pace
+		local S = match.new({ seed = 2, ratings = r })
+		local most = 0
+		for t = 1, 900 do
+			-- (a tap now and then to kick off, and then only the stick: a slide is quicker than a run)
+			match.tick(S, { mx = 1, my = 0, kick = t < 300 and t % 100 < 3 })
+			local p = S.st.players[match.driven(S) or 0]
+			if t > 360 and p then
+				most = math.max(most, math.sqrt(p.vx * p.vx + p.vy * p.vy))
+			end
+		end
+		return most -- (m/s of the match's)
+	end
+	local slow, mid, fast = ran(1), ran(5), ran(10)
+	check(near(mid, 12.7, 0.05) and near(fast, 14.605, 0.05) and near(slow, 10.8, 0.05),
+		("a 5 runs football-game's 12.7 m/s, a 10 its 14.6, a 1 its 10.8 (%.2f, %.2f, %.2f)"):format(mid, fast, slow))
+end
+
 -- a pose as the rig takes it, and the trunk's turn it stands for
 local function finite(p)
 	for _, t in pairs(p) do

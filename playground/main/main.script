@@ -58,6 +58,8 @@
 --   size = 1.5 the match on a pitch that many times football-game's, long = 1.33 that many times
 --              longer again, end = 1 looking at the far end (pictures of sizes: tools/pitch_sizes.sh)
 --   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
+--   speed = 1  the match played that many times as fast (without it, play/match.lua's SPEED,
+--              or what MENU last had); page = ratings with menu = 1: MENU open on the ratings
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
 local anim = require("doll.anim")
@@ -67,6 +69,7 @@ local keepy = require("play.keepy")
 local kick = require("play.kick")
 local gameview = require("play.gameview")
 local match_mode = require("main.match_mode")
+local match = require("play.match")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -198,7 +201,8 @@ local function matching(self, on)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc })
+		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+			speed = self.speed, ratings = self.ratings })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -334,6 +338,50 @@ local function camera_name(self)
 	return "FREE", 0
 end
 
+-- The match's speed and ratings as MENU last had them, kept between visits (the page is
+-- opened by its plain address, so there is nowhere else to say them)
+local KEPT = sys.get_save_file("football-sprites-playground", "match")
+
+local function ratings_key(ratings)
+	local out = {}
+	for _, who in ipairs({ "you", "team_1", "team_2" }) do
+		for _, name in ipairs(match.OUTFIELD) do
+			out[#out + 1] = tostring(ratings[who][name])
+		end
+		for _, name in ipairs(match.KEEPER) do
+			out[#out + 1] = tostring(ratings[who][name])
+		end
+	end
+	return table.concat(out, ",")
+end
+
+local function keep(self)
+	if not self.still and self.smoke == 0 then
+		pcall(sys.save, KEPT, { speed = self.speed, ratings = self.ratings })
+	end
+end
+
+-- what was kept, where it is still something MENU could have set
+local function kept(self)
+	local ok, was = pcall(sys.load, KEPT)
+	if not ok or type(was) ~= "table" or self.still or self.smoke > 0 then
+		return
+	end
+	for _, speed in ipairs(match.SPEEDS) do
+		if was.speed == speed then
+			self.speed = speed
+		end
+	end
+	for who, set in pairs(self.ratings) do
+		for name in pairs(set) do
+			local n = type(was.ratings) == "table" and type(was.ratings[who]) == "table" and was.ratings[who][name]
+			if type(n) == "number" and n >= 1 and n <= 10 and n == math.floor(n) then
+				set[name] = n
+			end
+		end
+	end
+end
+
 -- tell the buttons what to show, when that has changed
 local function hud(self)
 	if self.still then
@@ -353,11 +401,13 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
+		.. tostring(self.speed) .. ratings_key(self.ratings)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
-			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil })
+			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
+			speed = self.speed, ratings = self.ratings })
 	end
 end
 
@@ -373,7 +423,7 @@ local function zoom(self, k)
 end
 
 -- what a button or a key asks for
-local function command(self, id, amount)
+local function command(self, id, amount, said)
 	if id == "prev" then
 		show(self, self.index - 1)
 	elseif id == "next" then
@@ -400,6 +450,29 @@ local function command(self, id, amount)
 		self.cost = not self.cost
 	elseif id == "view" then
 		self.one_camera = not self.one_camera
+	elseif id == "speed" then
+		-- (the next of them, and after the fastest, the slowest)
+		local i = 0
+		for n, speed in ipairs(match.SPEEDS) do
+			if speed == self.speed then
+				i = n
+			end
+		end
+		self.speed = match.SPEEDS[i % #match.SPEEDS + 1]
+		if self.match then
+			match.set_speed(self.match, self.speed)
+		end
+		keep(self)
+	elseif id == "rating" then
+		-- (one of somebody's ratings a point up or down: his from now on)
+		local set = said and self.ratings[said.who]
+		if set and set[said.name] then
+			set[said.name] = math.max(1, math.min(10, set[said.name] + (said.by or 0)))
+			if self.match then
+				match.rate(self.match, self.ratings)
+			end
+			keep(self)
+		end
 	elseif id == "demo" then
 		-- (the next of them, and after the last, none)
 		local i = 0
@@ -516,6 +589,10 @@ function init(self)
 		self.cx, self.cy, self.widen = nil, nil, nil -- (the camera starts where it would have got to)
 	end
 	self.human = cfg("human", 1) == 1
+	-- (how fast the match is played and its men's ratings: play/match.lua's, or as MENU last had them)
+	self.speed, self.ratings = match.SPEED, match.ratings()
+	kept(self)
+	self.speed = cfg("speed", self.speed)
 	self.cost = cfg("cost", 0) == 1
 	self.one_camera = cfg("one", 1) == 1
 	-- (for pictures, tools/pitch_sizes.sh: the pitch that many times football-game's, that many
@@ -531,8 +608,11 @@ function init(self)
 	if self.still then
 		msg.post("/hud#hud", "hide")
 	end
+	if cfg("press", nil) then
+		command(self, cfg("press", nil)) -- (press = speed: as if that MENU button had been pressed once, to check what is kept)
+	end
 	if cfg("menu", 0) == 1 then
-		msg.post("/hud#hud", "open")
+		msg.post("/hud#hud", "open", { page = cfg("page", nil) }) -- (page = ratings: on the match's ratings)
 	end
 end
 
@@ -542,8 +622,16 @@ function update(self, dt)
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
 		hud(self)
+		if self.smoke > 0 and self.frame == math.floor(self.smoke / 2) then
+			-- (MENU's SPEED, and a rating up and one down, as its buttons ask for them)
+			command(self, "speed")
+			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })
+			command(self, "rating", nil, { who = "you", name = "shooting", by = -1 })
+		end
 		if self.smoke > 0 and self.frame >= self.smoke then
 			print(match_mode.report(self))
+			print(("MATCH MENU speed=%s hold_ticks=%d away_pace=%d your_shooting=%d"):format(tostring(self.match.speed), self.match.st.cfg.kick.hold_ticks,
+				self.match.st.cfg.attrs.team_2.pace, self.match.st.cfg.attrs.you.shooting))
 			print(("SMOKE OK frames=%d match"):format(self.frame))
 			sys.exit(0)
 		end
@@ -757,7 +845,7 @@ end
 
 function on_message(self, message_id, message)
 	if message_id == hash("cmd") then
-		command(self, message.id, message.amount)
+		command(self, message.id, message.amount, message)
 	elseif message_id == hash("pad") and self.pad then
 		-- the kicking pad: its button down or up, its stick (the screen's right and up, 0 to 1 long)
 		if message.kick ~= nil then

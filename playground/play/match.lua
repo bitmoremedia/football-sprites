@@ -18,12 +18,13 @@
 --
 --   local match = require("play.match")
 --   local S = match.new({ seed = 1, human = true })
---   match.tick(S, { mx = 1, my = 0, kick = false })   -- 60 times a second; mx up the pitch, my to its left
+--   match.tick(S, { mx = 1, my = 0, kick = false })   -- 60 * S.speed times a second; mx up the pitch, my to its left
 --   local x, y, yaw = match.place(S, i, part)          -- man i, a part (0 to 1) of the way through the tick
 --   local p = match.pose(S, i, part)                   -- his pose, for doll/rig.lua (ground = false)
 --   local bx, by, bz, q = match.ball(S, part)
 local api = require("match.api")
 local defaults = require("match.config.defaults")
+local fixture_defaults = require("match.config.fixture_defaults")
 local data = require("doll.rig_data")
 local body = require("play.match_pose")
 
@@ -31,7 +32,73 @@ local M = {}
 
 local sqrt, sin, cos, atan2, floor, min, max = math.sqrt, math.sin, math.cos, math.atan2, math.floor, math.min, math.max
 
-M.ticks = 60 -- the match's ticks a second
+M.ticks = 60 -- the match's ticks to one of its own seconds
+
+-- HOW FAST IT IS PLAYED. The match's men run and its ball flies exactly as football-game's
+-- do, in metres a second (a man rated 5 runs 12.7, his shot leaves at 33). But this pitch
+-- is M.PITCH times as wide and M.LONG times longer again, with the men no bigger, and the
+-- one camera draws a metre up the pitch 0.66 as long as football-game's map does: so the
+-- same run looks slower, and is slower across the pitch. M.SPEED: the whole match is
+-- played that many times as fast: that many of its ticks to a real sixtieth of a second,
+-- so every man, the ball and the keepers alike, and nothing between them changed. At 1.5 a
+-- man crosses this pitch in the time football-game's crosses its own, and goes up the
+-- screen as fast as football-game's does. (MENU, SPEED: M.SPEEDS.)
+-- Two things are kept as long as they were in real time, by giving the match that many
+-- times the ticks for them: how long the button is held for the power kick (kick.hold_ticks:
+-- a thumb's tap is no quicker for the match being), and a half (fixture.half_ticks).
+M.SPEED = 1.5
+M.SPEEDS = { 1, 1.25, 1.5, 1.75, 2 }
+
+-- THE RATINGS (match/sim/ratings.lua): 1 to 10, of the man the pad drives (you), of the
+-- rest of his side and its keeper (team_1) and of the other side (team_2). A 5 is the
+-- player football-game was tuned with; a 10 runs 14.6 m/s and strikes at 39.6, a 1 runs
+-- 10.8 and strikes at 26.4. (MENU, RATINGS. A free kick's dial is not drawn here, so its
+-- rating is not offered.)
+M.OUTFIELD = { "pace", "shooting", "heading", "volley" }
+M.KEEPER = { "agility", "speed", "handling" }
+
+--- A set of ratings with everybody a 5
+function M.ratings()
+	local out = { you = {}, team_1 = {}, team_2 = {} }
+	for who, set in pairs(out) do
+		for _, name in ipairs(M.OUTFIELD) do
+			set[name] = 5
+		end
+		if who ~= "you" then
+			for _, name in ipairs(M.KEEPER) do
+				set[name] = 5
+			end
+		end
+	end
+	return out
+end
+
+-- a rating as the match takes it: a whole number, 1 to 10
+local function rating(n)
+	n = tonumber(n) or 5
+	return max(1, min(10, floor(n + 0.5)))
+end
+
+-- the match's config for a set of ratings (the match's own attrs.you, team_1 and team_2)
+local function rated(ratings)
+	local d = fixture_defaults.attrs
+	local out = { sides = 1, you = {}, team_1 = {}, team_2 = {} }
+	for _, who in ipairs({ "you", "team_1", "team_2" }) do
+		for name in pairs(d[who]) do
+			local set = ratings and ratings[who]
+			out[who][name] = (set and set[name]) and rating(set[name]) or d[who][name]
+		end
+	end
+	return out
+end
+
+-- ticks the button is held for the power kick, and of a half, at that speed
+local function hold_ticks(speed)
+	return floor(defaults.kick.hold_ticks * speed + 0.5)
+end
+local function half_ticks(speed)
+	return floor(fixture_defaults.fixture.half_ticks * speed / 45 + 0.5) * 45
+end
 
 --- Start a match. opts: seed; human = false for the computer against itself (else pad 1
 -- drives a man of the home side); home, away: formations ("4-4-2", "4-3-3", "3-5-2").
@@ -69,11 +136,17 @@ function M.sized(times, long, arc)
 end
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
--- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC)
+-- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), speed
+-- (M.SPEED) and ratings (as M.ratings())
 function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
-	local m, err = api.new(M.sized(opts.pitch, opts.long, opts.arc), {
+	local speed = opts.speed or M.SPEED
+	local over = M.sized(opts.pitch, opts.long, opts.arc)
+	over.kick = { hold_ticks = hold_ticks(speed) }
+	over.fixture = { half_ticks = half_ticks(speed) }
+	over.attrs = rated(opts.ratings)
+	local m, err = api.new(over, {
 		seed = opts.seed or 1,
 		mode = "fixture",
 		players = 10,
@@ -83,7 +156,7 @@ function M.new(opts)
 	assert(m, err)
 	local st = m:state()
 	local S = {
-		m = m, st = st, human = human,
+		m = m, st = st, human = human, speed = speed,
 		k = data.ball.radius / st.cfg.ball.radius,
 		r = data.ball.radius,
 		size = M.BALL,
@@ -101,6 +174,22 @@ function M.new(opts)
 	end
 	body.new(S)
 	return S
+end
+
+--- Play it that many times as fast from now on (the half stays as long as it began)
+function M.set_speed(S, speed)
+	S.speed = speed
+	assert(S.m:set_tuning("kick.hold_ticks", hold_ticks(speed)))
+end
+
+--- Give its men those ratings from now on (as M.ratings())
+function M.rate(S, ratings)
+	local now = rated(ratings)
+	for _, who in ipairs({ "you", "team_1", "team_2" }) do
+		for name, n in pairs(now[who]) do
+			assert(S.m:set_tuning("attrs." .. who .. "." .. name, n))
+		end
+	end
 end
 
 -- The ball is drawn this many times the match's own, which is hard to see from the

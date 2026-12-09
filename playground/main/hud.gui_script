@@ -2,7 +2,10 @@
 --
 -- Always there: the pose before and after (bottom corners), the pose's name between them,
 -- and MENU (top right). MENU opens the rest: 11 v 11 MATCH (football-game's whole match,
--- with the pad; and with it on, PLAY: who plays it, and COST: what a frame of it costs),
+-- with the pad; and with it on, PLAY: who plays it, COST: what a frame of it costs, VIEW,
+-- SPEED: how fast it is played, and RATINGS, which opens a page of its own in MENU's
+-- place: whose (FOR: YOU, YOUR TEAM, OPPOSITION; each press the next), each rating of
+-- theirs between a - and a +, and BACK),
 -- CONTROL HIM (the pad: run him about and kick; "kicking" below), KEEPIE-UPPIES,
 -- SHOW POSES, RUN CYCLE, STEPPED, ZOOM - and +, CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
@@ -38,6 +41,14 @@ local MULTI_FRAMES = 20 -- fingers heard of this lately: the mouse is then the f
 local OFF, ON, DOWN = vmath.vector4(0, 0, 0, 0.36), vmath.vector4(1, 1, 1, 0.92), vmath.vector4(0, 0, 0, 0.62)
 local INK, INK_ON = vmath.vector4(1, 1, 1, 1), vmath.vector4(0.12, 0.22, 0.1, 1)
 local POLL_FRAMES = 30
+-- the ratings page's rows (play/match.lua OUTFIELD and KEEPER), and whose they may be
+local RATINGS = {
+	{ "pace", "PACE" }, { "shooting", "SHOOTING" }, { "heading", "HEADING" }, { "volley", "VOLLEY" },
+	{ "agility", "GK AGILITY", true }, { "speed", "GK SPEED", true }, { "handling", "GK HANDLING", true },
+}
+local WHO = { "you", "team_1", "team_2" }
+local WHO_NAME = { you = "YOU", team_1 = "YOUR TEAM", team_2 = "OPPOSITION" }
+local WHO_NAME_CPU = { team_1 = "HOME TEAM", team_2 = "AWAY TEAM" } -- (nobody at the pad)
 local LOST_FRAMES = 30 -- a finger not heard of for this long has gone
 
 -- the page's safe-area insets as "top,right,bottom,left,canvas width" in CSS pixels
@@ -100,10 +111,29 @@ local function place(b, x, y, w, h, text_scale)
 	gui.set_scale(b.text, vmath.vector3(text_scale, text_scale, 1))
 end
 
+-- what the ratings page says: whose it is showing, and each of their ratings
+local function ratings_text(self)
+	local human = self.state.human
+	if not human and self.who == "you" then
+		self.who = "team_1"
+	end
+	gui.set_text(self.by_id.who.text, "FOR: " .. ((not human and WHO_NAME_CPU[self.who]) or WHO_NAME[self.who]))
+	local set = (self.state.ratings or {})[self.who] or {}
+	for _, r in ipairs(RATINGS) do
+		gui.set_text(self.by_id["rate_" .. r[1]].text, ("%s  %s"):format(r[2], tostring(set[r[1]] or "")))
+	end
+end
+
 local function style(self)
 	local kicking, matching, pad = self.state.kick, self.state.match, self.state.pad
 	for _, b in ipairs(self.buttons) do
 		local shown = not self.hidden and (not b.menu or self.open)
+		if b.menu and b.page ~= self.page then
+			shown = false -- (MENU's own list, or the page that has its place)
+		end
+		if b.keeper and self.who == "you" then
+			shown = false -- (the man you drive is never the keeper)
+		end
 		if b.kicking ~= nil and b.kicking ~= (kicking and true or false) then
 			shown = false -- (kicking's own buttons while he is kicking)
 		end
@@ -129,7 +159,7 @@ local function layout(self, force)
 	local l, r, t, b = insets(W, H)
 	local kicking, matching = self.state.kick, self.state.match
 	local pad = self.state.pad -- (the game's pad is there: kicking, or in a match)
-	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching))
+	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching), tostring(self.page), self.who)
 	if key == self.laid and not force then
 		return
 	end
@@ -177,6 +207,8 @@ local function layout(self, force)
 		ids[#ids + 1] = "human"
 		ids[#ids + 1] = "cost"
 		ids[#ids + 1] = "view"
+		ids[#ids + 1] = "speed"
+		ids[#ids + 1] = "ratings"
 	end
 	ids[#ids + 1] = "kick"
 	if kicking then
@@ -195,6 +227,29 @@ local function layout(self, force)
 		floor_y = self.touch.buttons.kick.y + self.touch.buttons.kick.r + gap
 	end
 	local per = math.max(1, math.floor((top - floor_y + gap) / (ih + gap)))
+	if self.page == "ratings" then
+		-- the ratings page, in MENU's place: whose, each rating between its - and +, BACK
+		local pw, side = 250 * u, 46 * u
+		local rows = { "who" }
+		for _, r in ipairs(RATINGS) do
+			if not (r[3] and self.who == "you") then
+				rows[#rows + 1] = r
+			end
+		end
+		rows[#rows + 1] = "back"
+		for i, row in ipairs(rows) do
+			local x = W - r - m - pw - math.floor((i - 1) / per) * (pw + gap)
+			local y = top - ((i - 1) % per + 1) * (ih + gap)
+			if type(row) == "table" then
+				place(B["less_" .. row[1]], x, y, side, ih, 1.5 * u)
+				place(B["rate_" .. row[1]], x + side + gap, y, pw - 2 * (side + gap), ih, 1.1 * u)
+				place(B["more_" .. row[1]], x + pw - side, y, side, ih, 1.5 * u)
+			else
+				place(B[row], x, y, pw, ih, 1.1 * u)
+			end
+		end
+		return
+	end
 	for i, id in ipairs(ids) do
 		local x = W - r - m - mw - math.floor((i - 1) / per) * (mw + gap)
 		local y = top - ((i - 1) % per + 1) * (ih + gap)
@@ -213,6 +268,7 @@ function init(self)
 	end
 	self.buttons, self.by_id, self.state = {}, {}, {}
 	self.open, self.hidden, self.frame = false, false, 0
+	self.page, self.who = nil, "you" -- (the page in MENU's place, if any; whose ratings it shows)
 	self.on, self.seen = {}, {} -- the button each pointer is on, and the frame it was last heard of
 	button(self, "prev", "<", { pad = false })
 	button(self, "next", ">", { pad = false })
@@ -231,6 +287,16 @@ function init(self)
 	button(self, "human", "PLAY: YOU v CPU", { menu = true, matching = true })
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
 	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true })
+	button(self, "speed", "SPEED", { menu = true, matching = true })
+	button(self, "ratings", "RATINGS", { menu = true, matching = true })
+	button(self, "who", "FOR: YOU", { menu = true, matching = true, page = "ratings" })
+	for _, r in ipairs(RATINGS) do
+		local o = { menu = true, matching = true, page = "ratings", keeper = r[3], cmd = "rating", name = r[1] }
+		button(self, "less_" .. r[1], "-", o).by = -1
+		button(self, "rate_" .. r[1], r[2], { menu = true, matching = true, page = "ratings", keeper = r[3], quiet = true })
+		button(self, "more_" .. r[1], "+", o).by = 1
+	end
+	button(self, "back", "BACK", { menu = true, matching = true, page = "ratings" })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
@@ -258,8 +324,23 @@ local function down(self, ptr, b)
 		b.held_s = 0
 		if b.id == "menu" then
 			self.open = not self.open
-		else
-			msg.post(MAIN, "cmd", { id = b.id })
+		elseif b.id == "ratings" or b.id == "back" then
+			self.page = b.id == "ratings" and "ratings" or nil
+			ratings_text(self)
+			layout(self)
+		elseif b.id == "who" then
+			-- (the next of them; with nobody at the pad, of the two sides)
+			local i = 1
+			for n, who in ipairs(WHO) do
+				if who == self.who then
+					i = n
+				end
+			end
+			self.who = WHO[i % #WHO + 1]
+			ratings_text(self)
+			layout(self)
+		elseif not b.quiet then
+			msg.post(MAIN, "cmd", { id = b.cmd or b.id, who = b.name and self.who or nil, name = b.name, by = b.by })
 		end
 	end
 	style(self)
@@ -318,6 +399,12 @@ function on_message(self, message_id, message)
 		self.touch.second = message.match == true -- (THRU: the match has a through ball, kicking has not)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
+		gui.set_text(self.by_id.speed.text, ("SPEED: %sx"):format(tostring(message.speed or 1)))
+		if not message.match then
+			self.page = nil -- (the ratings are the match's)
+		end
+		ratings_text(self)
+		layout(self)
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
@@ -337,6 +424,8 @@ function on_message(self, message_id, message)
 		style(self)
 	elseif message_id == hash("open") then
 		self.open = true
+		self.page = message.page
+		layout(self)
 		style(self)
 	elseif message_id == hash("hide") then
 		self.hidden = true

@@ -2,7 +2,8 @@
 --
 -- 22 footballers (made once, from main.go's factory, and kept), the one ball, the two
 -- goals (render/goal_*, net.*), and a ring on the grass under the man the pad drives. Each
--- frame: the match's ticks, as many as the frame's time holds; the camera after the ball
+-- frame: the match's ticks, as many as the frame's time holds at the match's speed
+-- (play/match.lua SPEED); the camera after the ball
 -- as football-game's goes after it; and every man in the picture posed where the match
 -- has him, part of the way through the latest tick. (The men out of the picture cost
 -- nothing: the name bar's COST says how many were drawn, the ticks' and the posing's ms,
@@ -97,7 +98,7 @@ function M.zoom_out()
 	return ZOOM_OUT_M / kick.game.view.landscape_span_m
 end
 
---- Begin a match: opts as play/match.lua's new (seed, human)
+--- Begin a match: opts as play/match.lua's new (seed, human, speed, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
 	local D = self.match_dolls
@@ -168,9 +169,9 @@ function M.update(self, dt, tools)
 	local began = now()
 	if not self.fixed_t then
 		-- (the smoke run gets on with it: six ticks a frame)
-		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks)
+		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * S.speed)
 		local n = 0
-		while self.match_part > 1 and n < 6 do
+		while self.match_part > 1 and n < 8 do
 			local pad = S.human and tools.pad(self) or nil
 			if pad then
 				pad.through = self.pad.through == true -- (THRU, or the C key)

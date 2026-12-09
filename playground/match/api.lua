@@ -1744,10 +1744,9 @@ end
 -- THE PRESS STRIKE), so it is a join-in knob too: not in a CPU v CPU
 -- match's config, whose hashes it leaves as they were
 team_cpu_defaults.kick.press_strike = nil
--- nor has it the test ratings (plan 70; match/sim/ratings.lua)
-for _, k in ipairs({ "sides", "you", "team_1", "team_2" }) do
-	team_cpu_defaults.attrs[k] = nil
-end
+-- (it has the ratings, match/sim/ratings.lua, since this repo's MENU sets
+-- them for a match the computer plays alone too: the two sides' only, there
+-- being nobody for attrs.you)
 
 --- The segment knobs (fixture section, plan 74: how a person's own
 -- formation moves a man inside his segment; match/sim/fixture.lua

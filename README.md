@@ -315,6 +315,31 @@ played by these footballers.
   `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
+- It is played one and a half times as fast as `football-game` plays its own
+  (`SPEED` in `play/match.lua`; `SPEED` under `MENU`: 1, 1.25, 1.5, 1.75 or 2
+  times). The match's men and ball go exactly as fast as `football-game`'s in
+  its metres a second: a man rated 5 runs 12.7 m/s and his shot leaves at 33.
+  But the pitch is 1.5 times as wide and twice as long with the men no bigger,
+  and the one camera draws a metre up the pitch 0.66 as long as
+  `football-game`'s map does, so the same run looked slower and took longer to
+  get anywhere. The speed is that many of the match's ticks to a sixtieth of a
+  second: every man, the ball and the keepers alike, nothing between them
+  changed. At 1.5 a man crosses this pitch in the time `football-game`'s
+  crosses its own (5.4 s), and goes up the screen as fast as that one does;
+  end to end still takes a third longer, and a run across the screen is half
+  as fast again. Two things are given that many times the ticks, to be as long
+  in real time as they were: how long the button is held for the power kick,
+  and a half.
+- `RATINGS` under `MENU` opens a page of the match's ratings, 1 to 10, each
+  between a `-` and a `+`: `FOR: YOU` (the man the pad drives, whoever he is at
+  the moment: pace, shooting, heading, volley), `YOUR TEAM` (the rest of them,
+  and their keeper's agility, speed and handling) and `OPPOSITION`. They are
+  `football-game`'s own (`match/sim/ratings.lua`) and act from the next tick. A
+  5 is the player the game was tuned with; a 10 runs 14.6 m/s and strikes at
+  39.6, a 1 runs 10.8 and strikes at 26.4. With the computer against itself
+  they are the `HOME TEAM`'s and the `AWAY TEAM`'s. (A free kick's rating is
+  not offered: its dial is not drawn here.) The speed and the ratings are
+  kept between visits.
 - There is one ball: it is drawn exactly where the match has it. For that the
   match is seen by one camera (`VIEW: ONE CAMERA` under `MENU`, what it
   starts in): the grass, the men and the ball all as the camera the men are
@@ -330,8 +355,9 @@ played by these footballers.
   stick goes round). Kicking's game view (`CONTROL HIM`) is still the map.
 - As he stops with it he puts his foot on it, as in kicking: that is his
   pose, and nothing of the match's.
-- Under `MENU` while it is on: `PLAY` (you against the computer, or the
-  computer against itself) and `COST`, which has the name bar say how many men
+- Under `MENU` while it is on, beside `VIEW`, `SPEED` and `RATINGS`: `PLAY`
+  (you against the computer, or the computer against itself) and `COST`, which
+  has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in
   milliseconds, and the frames a second. A man out of the picture is neither
   posed nor drawn, so as near as the view opens that is about a third of them.
