@@ -198,7 +198,7 @@ local function matching(self, on)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long })
+		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -521,7 +521,7 @@ function init(self)
 	-- (for pictures, tools/pitch_sizes.sh: the pitch that many times football-game's, that many
 	-- times longer again, and the view on the far end's penalty area; the goals' models are
 	-- for PITCH and LONG in play/match.lua)
-	self.pitch_size, self.pitch_long = cfg("size", nil), cfg("long", nil)
+	self.pitch_size, self.pitch_long, self.pitch_arc = cfg("size", nil), cfg("long", nil), cfg("arc", nil)
 	self.match_end = cfg("end", 0) == 1
 	if cfg("match", 0) == 1 then
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)

@@ -76,7 +76,9 @@ do
 		local same = true
 		for key, was in pairs(P1) do
 			local want = was
-			if ACROSS[key] then
+			if key == "penalty_arc_radius" then
+				want = was * try[1] * match.ARC
+			elseif ACROSS[key] then
 				want = was * try[1]
 			elseif ALONG[key] then
 				want = was * try[1] * try[2]
@@ -85,7 +87,7 @@ do
 			end
 			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
 		end
-		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first, its length, the areas' depths and the spot by both, the circles round, and the goal, the lines' width and the run-off as they were"):format(try[1], try[2]))
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, and the goal, the lines' width and the run-off as they were"):format(try[1], try[2]))
 	end
 	local P = S.st.cfg.pitch
 	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
@@ -238,8 +240,10 @@ local function play(seed, human, ticks)
 		out = worst_out, legs = worst_legs, ball = ok_ball }
 end
 
+local slides = 0 -- (in all three: on this pitch a match can go its whole length without one)
 for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	local S, seen, w = play(run[1], run[2], 60 * 60 * 4)
+	slides = slides + (seen.slide or 0)
 	local name = ("seed %d, %s"):format(run[1], run[2] and "a pad" or "the computer against itself")
 	local st = S.st
 	check(S.goals > 0 and st.fixture.score[1] + st.fixture.score[2] == S.goals, name .. ": goals, and the score counts them (" .. S.goals .. ")")
@@ -259,7 +263,7 @@ for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	check(w.mid < 0.005, (name .. ": flat out, the end of him that plays the ball is where the match has it (%.4f m)"):format(w.mid))
 	check(w.turn < 12, (name .. ": and he lies along it (%.1f degrees off)"):format(w.turn))
 	check(w.step < 0.25, (name .. ": nothing of him jumps from one tick to the next (%.3f m)"):format(w.step))
-	check((seen.keeper_flight or 0) > 0 and (seen.lying or 0) > 0 and (seen.slide or 0) > 0, name .. ": keepers dive and men slide in it")
+	check((seen.keeper_flight or 0) > 0 and (seen.lying or 0) > 0, name .. ": keepers dive in it, and are laid on the grass")
 	check(match.label(S):match("^%d+ %- %d+   "), name .. ": the score and the clock read: " .. match.label(S))
 	local t = {}
 	local worst = seen.worst
@@ -273,6 +277,7 @@ for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	table.sort(t)
 	print(name .. ": " .. match.label(S) .. "   (" .. table.concat(t, ", ") .. ")")
 end
+check(slides > 0, "men slide in them (" .. slides .. " ticks of it in the three)")
 
 -- drawn part of the way through a tick, he is part of the way from one place to the next
 do

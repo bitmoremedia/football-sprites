@@ -300,17 +300,19 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
-- The pitch is half as big again as `football-game`'s (`PITCH` in
-  `play/match.lua`, 1.5: 135 m by 102 m for its 90 by 68), in its length, its
-  width and every line and area on it; the men, the ball and the goals are
-  the size they were. `LONG` beside it makes it longer again along the pitch
-  only: its length, how deep the two areas are and how far out the spot is
-  (1 now; 1.33 is a real pitch's shape, `football-game`'s being 0.75 of one's
-  length for its width). The centre circle and the arcs are circles on the
-  grass (`football-game`'s are ovals, its flat map's stand-in for a camera).
-  It is the match's own pitch, so the rules and both sides' brains play on
-  that one, and fewer goals are scored on a bigger one. After changing
-  either, `luajit tools/export_goal.lua` puts the goals' models at its ends.
+- The pitch is 179.55 m by 102 m, for `football-game`'s 90 by 68. Two
+  numbers in `play/match.lua` make it from that one. `PITCH` (1.5): that many
+  times bigger in its width, its length and every line and area on it.
+  `LONG` (1.33): that many times longer again along the pitch only, in its
+  length, how deep the two areas are and how far out the spot is; that is a
+  real pitch's shape, `football-game`'s being 0.75 of one's length for its
+  width. (`ARC` beside them would make the D on each penalty area bigger; it
+  is 1, as it is.) The centre circle and the arcs are circles on the grass
+  (`football-game`'s are ovals, its flat map's stand-in for a camera). The
+  men, the ball and the goals are the size they were. It is the match's own
+  pitch, so the rules and both sides' brains play on that one, and fewer
+  goals are scored on it. After changing `PITCH` or `LONG`,
+  `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
 - There is one ball: it is drawn exactly where the match has it. For that the
