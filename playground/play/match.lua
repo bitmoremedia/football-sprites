@@ -271,7 +271,7 @@ function M.new(opts)
 		m = m, st = st, human = human, about = about,
 		k = data.ball.radius / st.cfg.ball.radius,
 		r = data.ball.radius,
-		size = M.BALL,
+		size = opts.ball or M.BALL, -- (opts.ball: for pictures of other sizes)
 		cut = 3.0, -- m of the match's in one tick that is a jump, not a move (football-game's timing.teleport_m)
 		men = {}, events = {}, goals = 0,
 		frame = {}, inputs = {},

@@ -124,7 +124,7 @@ function M.start(self, opts)
 			puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
 		end
 	end
-	puppet.ball_size(self.ball, match.BALL)
+	puppet.ball_size(self.ball, S.size)
 	-- (the viewer's own footballer is not in it)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)

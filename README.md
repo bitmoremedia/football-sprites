@@ -534,6 +534,7 @@ tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's 
 | `test/match/`, `tools/check_sim_purity.sh` | the match's own tests and its purity check |
 | `tools/pitch_sizes.sh` | pictures of the match on pitches of several sizes |
 | `tools/goal_sizes.sh`, `tools/goal_moment.lua` | pictures of the match's goals at several sizes, and the moments they are taken at |
+| `tools/save_map.sh`, `tools/save_map.lua` | a diagram of where the match's keeper saves shots, at the match's goal and at others: `tools/save_map.sh OUT.png [--rating N] [GOAL[:TALL] ...]` |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |

@@ -57,6 +57,7 @@
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
 --   about = 1  open on CONTROL HIM, the match's kick-about (demo = 1, t, still, any as the match's)
 --   crosses = 1   with about = 1: the ball crossed in to him
+--   ball = 1.4    the match's ball drawn that many times its own size (pictures of sizes)
 --   cost = 1   the name bar says what a frame of it costs
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
 --   size = 1.5 the match on a pitch that many times football-game's, long = 1.33 that many times
@@ -213,7 +214,7 @@ local function matching(self, on, about)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { about = about == true, crosses = self.crosses, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+		match_mode.start(self, { about = about == true, crosses = self.crosses, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
@@ -631,6 +632,7 @@ function init(self)
 	self.match_end = cfg("end", 0)
 	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
 	self.crosses = cfg("crosses", 0) == 1
+	self.ball_times = cfg("ball", nil) -- (for pictures: the ball drawn that many times the match's own, play/match.lua BALL)
 	if cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true, cfg("about", 0) == 1)
