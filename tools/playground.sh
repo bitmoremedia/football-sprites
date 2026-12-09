@@ -102,7 +102,7 @@ case "$cmd" in
 			fail "errors in the engine's log ($log)"
 		fi
 		grep -q "SMOKE OK" "$log" || { tail -n 20 "$log" >&2; fail "the engine never said SMOKE OK (log: $log)"; }
-		grep -E "SMOKE OK|CROWD|MATCH" "$log"
+		grep -E "SMOKE OK|CROWD|MATCH|ABOUT" "$log"
 		;;
 	web)
 		port=8100

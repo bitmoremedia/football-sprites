@@ -506,6 +506,7 @@ return {
 		cross_spread = 3.0, -- m: how far from you a cross may be aimed, either way. 0 = straight at you
 		cross_low = 0.5, -- m, the lowest the middle of the ball is when it gets to you
 		cross_high = 2.8, -- m, the highest
+		any_way = 0, -- ANY WAY in the kick-about (this repo's; the team match's is fixture.any_way). 1 = the stick is not snapped to the 8 ways: he faces and runs exactly where it points (match/sim/input.lua, player.lua). 0 = the 8 ways, as football-game has it
 	},
 
 	penalty = {

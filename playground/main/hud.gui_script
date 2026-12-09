@@ -8,7 +8,8 @@
 -- YOU and CPU: each one's stick any way or the 8 ways, and RATINGS, which opens a page of its own in MENU's
 -- place: whose (FOR: YOU, YOUR TEAM, OPPOSITION; each press the next), each rating of
 -- theirs between a - and a +, and BACK),
--- CONTROL HIM (the pad: run him about and kick; "kicking" below), KEEPIE-UPPIES,
+-- CONTROL HIM (the pad: run him about and kick, in the match's own kick-about: "about"
+-- below. "kicking" is what it was, play/kick.lua's own, begun only by a key now), KEEPIE-UPPIES,
 -- SHOW POSES, RUN CYCLE, STEPPED, ZOOM - and +, CAMERA.
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
@@ -127,7 +128,8 @@ local function ratings_text(self)
 end
 
 local function style(self)
-	local kicking, matching, pad = self.state.kick, self.state.match, self.state.pad
+	local about = self.state.about -- (CONTROL HIM: the match's kick-about)
+	local kicking, matching, pad = self.state.kick and not about, self.state.match, self.state.pad
 	for _, b in ipairs(self.buttons) do
 		local shown = not self.hidden and (not b.menu or self.open)
 		if b.menu and b.page ~= self.page then
@@ -136,11 +138,8 @@ local function style(self)
 		if b.keeper and self.who == "you" then
 			shown = false -- (the man you drive is never the keeper)
 		end
-		if b.kicking ~= nil and b.kicking ~= (kicking and true or false) then
-			shown = false -- (kicking's own buttons while he is kicking)
-		end
-		if b.matching ~= nil and b.matching ~= (matching and true or false) then
-			shown = false -- (the match's while it is on)
+		if (b.kicking or b.matching or b.about) and not ((b.kicking and kicking) or (b.matching and matching) or (b.about and about)) then
+			shown = false -- (kicking's own buttons while he is kicking, the match's while it is on, CONTROL HIM's in it)
 		end
 		if b.pad ~= nil and b.pad ~= (pad and true or false) then
 			shown = false -- (the poses' while the pad is not there)
@@ -162,9 +161,10 @@ end
 local function layout(self, force)
 	local W, H = window.get_size()
 	local l, r, t, b = insets(W, H)
-	local kicking, matching = self.state.kick, self.state.match
+	local about = self.state.about -- (CONTROL HIM: the match's kick-about)
+	local kicking, matching = self.state.kick and not about, self.state.match
 	local pad = self.state.pad -- (the game's pad is there: kicking, or in a match)
-	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching), tostring(self.page), self.who)
+	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s %s %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching), tostring(self.page), self.who, tostring(about))
 	if key == self.laid and not force then
 		return
 	end
@@ -218,6 +218,10 @@ local function layout(self, force)
 		ids[#ids + 1] = "ratings"
 	end
 	ids[#ids + 1] = "kick"
+	if about then
+		ids[#ids + 1] = "stick"
+		ids[#ids + 1] = "view"
+	end
 	if kicking then
 		ids[#ids + 1] = "half"
 		ids[#ids + 1] = "foot"
@@ -294,7 +298,7 @@ function init(self)
 	button(self, "match", "11 v 11 MATCH", { menu = true, flag = "match" })
 	button(self, "human", "PLAY: YOU v CPU", { menu = true, matching = true })
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
-	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true })
+	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true, about = true })
 	-- (a spike: the stick any way at all, or the game's 8 ways; yours, and the computer's men's)
 	button(self, "any_you", "YOU: ANY WAY", { menu = true, matching = true, cmd = "stick" })
 	button(self, "any_cpu", "CPU: 8 WAYS", { menu = true, matching = true })
@@ -310,7 +314,7 @@ function init(self)
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
-	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true })
+	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true, about = true })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })

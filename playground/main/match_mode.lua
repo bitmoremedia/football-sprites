@@ -102,20 +102,20 @@ end
 --- Begin a match: opts as play/match.lua's new (seed, human, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
-	local D = self.match_dolls
-	if not D then
-		D = {}
-		for i = 1, #S.men do
-			local id = factory.create("#dolls")
-			D[i] = puppet.new(msg.url(nil, id, "model"), msg.url(nil, id, "shadow"))
-			D[i].on = true
-		end
-		self.match_dolls = D
+	-- (as many footballers as it has men, made once and kept: 22, or the kick-about's 2)
+	local D = self.match_dolls or {}
+	self.match_dolls = D
+	for i = #D + 1, #S.men do
+		local id = factory.create("#dolls")
+		D[i] = puppet.new(msg.url(nil, id, "model"), msg.url(nil, id, "shadow"))
+		D[i].on = true
 	end
 	for i, c in ipairs(D) do
-		show(c, true)
-		local side, keeper = match.side(S, i)
-		puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
+		show(c, i <= #S.men)
+		if i <= #S.men then
+			local side, keeper = match.side(S, i)
+			puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
+		end
 	end
 	puppet.ball_size(self.ball, match.BALL)
 	-- (the viewer's own footballer is not in it)
@@ -160,7 +160,7 @@ end
 --- A line for the smoke run's log: how far it got and what a frame cost
 function M.report(self)
 	local S, c = self.match, self.match_cost
-	return ("MATCH men=%d ticks=%d goals=%d score=%s drawn=%.1f tick_ms=%.2f posing_ms=%.2f frames_a_second=%.0f"):format(#S.men, S.st.tick, S.goals,
+	return ((S.about and "ABOUT" or "MATCH") .. " men=%d ticks=%d goals=%d score=%s drawn=%.1f tick_ms=%.2f posing_ms=%.2f frames_a_second=%.0f"):format(#S.men, S.st.tick, S.goals,
 		(match.label(S):gsub("%s+", " ")), c.men or 0, c.tick_ms or 0, c.pose_ms or 0, c.fps or 0)
 end
 
@@ -244,7 +244,8 @@ function M.update(self, dt, tools)
 	-- (play/gameview.lua). A man out of the picture is not posed and not drawn: in the
 	-- game's view, as near as it opens, that is most of them.
 	local drawn = 0
-	for i, c in ipairs(self.match_dolls) do
+	for i = 1, #S.men do
+		local c = self.match_dolls[i]
 		local x, y = match.place(S, i, u)
 		local seen = not half_w or (math.abs(x - self.cx) < half_w + OFF_M and math.abs(y - self.cy) < half_h + OFF_M)
 		show(c, seen)

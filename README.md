@@ -105,8 +105,8 @@ brought back, and loads itself again if its own is older. Rebuild with
 `tools/playground.sh web --no-serve` while it is being served.
 
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
-`<` and `>` step through the poses, and `MENU` opens `CONTROL HIM` (the pad: run him about and kick, called kicking
-below), `KEEPIE-UPPIES`, `SHOW POSES` (through every
+`<` and `>` step through the poses, and `MENU` opens `CONTROL HIM` (the pad: run him about and kick, in the
+match's own kick-about, below), `KEEPIE-UPPIES`, `SHOW POSES` (through every
 pose by itself), `RUN CYCLE`, `STEPPED` (cut between poses as sprite
 frames would, instead of gliding), `ZOOM -` /
 `ZOOM +` (hold to keep going) and `CAMERA` (the pose sheet's, the match's,
@@ -134,7 +134,33 @@ ball drops, he sags, walks to it and flicks it up again. The name bar counts
 the touches. It is plain Lua with its own random numbers, so a `seed` always
 gives the same session.
 
-**Kicking** (`playground/play/kick.lua`): a test of how he would act out what
+**`CONTROL HIM`** (`MENU`) is the match's own kick-about (`play/match.lua`,
+`about`; the match's `sandbox` mode, `playground/match/sim/sandbox.lua`): one
+man of yours on the match's pitch, with the match's goals, the match's ball,
+and the match's keeper in the far goal. Nothing in it is a copy: his running
+and kicks, the ball at a post, in a net or off a keeper's hands, and the
+keeper's saves are the 11 v 11 match's own code, with the same goal size, shot
+heights, held kick and keeper as that match (`match.sized()`,
+`match.GOAL_KEEPER`), and it is drawn the same way (`main/match_mode.lua`).
+
+- It begins with him on the ball 3 m outside the far penalty area
+  (`match.ABOUT_OUT`), 4 m right of the middle. After a goal he is put back
+  there on the ball; the name bar counts the goals.
+- There are no throw-ins or corners: the ball stays in play past the lines, as
+  far as the run-off (5 m), where a wall nobody sees turns it back. One lying
+  still behind a goal line is fetched back to where he began.
+- `STICK` under `MENU` is the 8 ways or any way at all (the match's
+  `sandbox.any_way`, which this repo added), and `VIEW` is the match's.
+- His ratings are `YOU`'s and the keeper's are the `OPPOSITION`'s, as the
+  match's `RATINGS` page last had them.
+- `?about=1` (or `--config=playground.about=1`) opens on it, for pictures and
+  the smoke run; with `demo=1` the pad plays by itself.
+
+**Kicking** (`playground/play/kick.lua`) is what `CONTROL HIM` was before: his
+own session with its own copy of the game's kicking rules, its own ball and
+football-game's pitch painted on the grass, and no keeper. `MENU` no longer
+opens it; `?kick=1` still does, for pictures, its demos and the smoke run, and
+`test/kick_spec.lua` still checks it. It was a test of how he would act out what
 `football-game` has already decided: running about with the ball at his feet
 and kicking it the way he faces. The bottom of the screen is that game's own
 touch pad (`playground/pad/`, brought over from its `match/input/`): a floating
@@ -432,7 +458,8 @@ played by these footballers.
   within a man's reach is drawn where he is drawn to have it and not where the
   match has it: off its place about half the time, by 0.25 m on average and
   0.5 m at the most, and shifting as he steps round it (at a kick-off, as the
-  stick goes round). Kicking's game view (`CONTROL HIM`) is still the map.
+  stick goes round). `CONTROL HIM` is drawn as the match is; kicking's own
+  game view (`?kick=1`) is still the map.
 - As he stops with it he puts his foot on it, as in kicking: that is his
   pose, and nothing of the match's.
 - `II`, beside `MENU` whenever something is being played (the match, kicking,
@@ -474,6 +501,7 @@ luajit test/view_spec.lua                          # the game's view: the grass 
 luajit test/match/run.lua -q                       # the match's own tests (373 of them, from football-game, and this repo's since): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
+tools/playground.sh smoke --config=playground.about=1                              # and of CONTROL HIM, the match's kick-about
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
 tools/playground.sh web --no-serve && .venv/bin/python tools/compare_engine.py   # engine stills against tools/sprite.py

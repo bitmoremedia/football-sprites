@@ -3,15 +3,17 @@
 -- Its buttons are main/hud.gui_script's (they post "cmd" here): the pose before and after,
 -- and under MENU: SHOW POSES (through every pose by itself), RUN CYCLE (round and
 -- round), STEPPED (cut from pose to pose as sprite frames would, instead of gliding),
--- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), CONTROL HIM (kicking:
--- he is run about with the game's pad and kicks by football-game's rules: play/kick.lua), ZOOM and
+-- KEEPIE-UPPIES (he keeps a ball up, foot to foot: play/keepy.lua), CONTROL HIM (the match's
+-- own kick-about: he is run about with the game's pad on the match's pitch, with its goals,
+-- its ball and its keeper: play/match.lua's about, drawn as the match is), ZOOM and
 -- CAMERA (the pose sheet's, the match's at 14 degrees down, straight on).
 -- A drag anywhere else turns the camera; a pinch or the wheel zooms; two fingers moved
 -- together slide the view (CAMERA puts it back).
 -- Keys: left / right, space (play), R, S, K (keepie-uppies), F (kicking), up / down (zoom),
 -- 1 2 3 (cameras), M (the match).
 --
--- KICKING has the game's pad: its floating stick on the left (the arrow keys), snapped to
+-- KICKING (what CONTROL HIM was: play/kick.lua's own session, now only begun by the kick = 1
+-- key, for pictures, its demos and the smoke run) has the game's pad: its floating stick on the left (the arrow keys), snapped to
 -- 8 ways, which runs him about and bends a ball he has just kicked; and FIRE on the right
 -- (X or space: tap to pass, hold to shoot). The stick is the screen's: up is up the
 -- screen, wherever the camera has been turned to. (STICK under MENU: snapped to the 8
@@ -53,6 +55,7 @@
 --   shooting   his shooting, 5 to 10 (5)       t also holds kicking at that many seconds in
 --   follow = 0   kicking: the camera stays on him instead of going out after the ball
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
+--   about = 1  open on CONTROL HIM, the match's kick-about (demo = 1, t, still, any as the match's)
 --   cost = 1   the name bar says what a frame of it costs
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
 --   size = 1.5 the match on a pitch that many times football-game's, long = 1.33 that many times
@@ -198,12 +201,18 @@ local function kicking(self, on)
 	end
 end
 
--- the 11 v 11 match on or off (a new one each time)
-local function matching(self, on)
+-- is CONTROL HIM on: the match's own kick-about (play/match.lua, about)
+local function about_on(self)
+	return self.match ~= nil and self.match.about == true
+end
+
+-- the 11 v 11 match on or off (a new one each time); about = true for CONTROL HIM instead,
+-- the match's own kick-about: one man, the match's pitch, goals, ball and keeper
+local function matching(self, on, about)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+		match_mode.start(self, { about = about == true, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
@@ -404,13 +413,13 @@ local function hud(self)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
-		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
-			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
+			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
@@ -442,13 +451,15 @@ local function command(self, id, amount, said)
 	elseif id == "keepy" then
 		juggle(self, not self.keepy)
 	elseif id == "kick" then
-		kicking(self, not self.kick)
+		-- (CONTROL HIM: the match's own kick-about. Kicking's own session, play/kick.lua, is
+		-- only begun by the playground.kick key now, for pictures and the smoke run.)
+		matching(self, not (self.kick or about_on(self)), true)
 	elseif id == "match" then
-		matching(self, not self.match)
+		matching(self, not (self.match and not about_on(self)))
 	elseif id == "human" then
 		-- (who plays it: a new match either way)
 		self.human = not self.human
-		if self.match then
+		if self.match and not about_on(self) then
 			matching(self, true)
 		end
 	elseif id == "cost" then
@@ -612,9 +623,9 @@ function init(self)
 	self.goal_size, self.goal_tall = cfg("goal", nil), cfg("tall", nil)
 	self.match_end = cfg("end", 0)
 	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
-	if cfg("match", 0) == 1 then
+	if cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
-		matching(self, true)
+		matching(self, true, cfg("about", 0) == 1)
 		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
 	end
 	if self.still then
@@ -634,6 +645,20 @@ function update(self, dt)
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
 		hud(self)
+		if self.smoke > 0 and about_on(self) then
+			if self.frame == math.floor(self.smoke / 2) then
+				command(self, "stick") -- (as MENU's STICK asks)
+			end
+			if self.frame >= self.smoke then
+				local st = self.match.st
+				print(match_mode.report(self))
+				print(("ABOUT MENU any_way=%d bar=%.2f goal=%.2f leap_10=%.1f man=%.1f,%.1f"):format(st.cfg.sandbox.any_way, st.cfg.pitch.bar_height, st.cfg.pitch.goal_width,
+					st.cfg.keeper.leap_speed_10, st.players[1].x, st.players[1].y))
+				print(("SMOKE OK frames=%d about"):format(self.frame))
+				sys.exit(0)
+			end
+			return
+		end
 		if self.smoke > 0 and self.frame == math.floor(self.smoke / 2) then
 			-- (a rating up and one down, as MENU's buttons ask for them)
 			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })

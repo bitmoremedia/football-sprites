@@ -104,6 +104,21 @@ local function rated(ratings)
 	return out
 end
 
+-- The kick-about's ratings from a set of them (the match's attrs.default, 0 to 1): the man
+-- is you, and the keeper is the other side's.
+local function about_rated(ratings)
+	local out = {}
+	for _, name in ipairs(M.OUTFIELD) do
+		local set = ratings and ratings.you
+		out[name] = (rating(set and set[name]) - 1) / 9 -- (one not said is a 5)
+	end
+	for _, name in ipairs(M.KEEPER) do
+		local set = ratings and ratings.team_2
+		out[name] = (rating(set and set[name]) - 1) / 9
+	end
+	return out
+end
+
 -- ticks the button is held for the power kick, and of a half, at M.SPEED (18, and 9450)
 local function hold_ticks()
 	return floor(defaults.kick.hold_ticks * M.SPEED + 0.5)
@@ -193,13 +208,25 @@ function M.sized(times, long, arc, goal, tall)
 	}
 end
 
+-- THE KICK-ABOUT (opts.about; CONTROL HIM in the playground): the match's own, football-
+-- game's kick-about, on the match's pitch: one man, yours, with the match's ball; its two
+-- goals; and the match's keeper in the far one. Everything is the match's: the ball and what
+-- it does at a post, a net or a keeper's hands, his kicks, the keeper's saves. Its rules
+-- are the kick-about's (match/sim/sandbox.lua): there is no clock and no score but the
+-- goals; the ball cannot leave (it comes back off a wall nobody sees, the run-off's width
+-- outside the lines); after a goal he is put back on the ball where he began, M.ABOUT_OUT
+-- m outside the far penalty area and 4 m right of its middle.
+M.ABOUT_OUT = 3
+
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
 -- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
--- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU)
+-- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU); about = true for the
+-- kick-about instead (seed, ratings, any and the sizes are its too)
 function M.new(opts)
 	opts = opts or {}
-	local human = opts.human ~= false
+	local about = opts.about == true
+	local human = about or opts.human ~= false
 	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall)
 	over.kick.hold_ticks = hold_ticks()
 	over.keeper = {}
@@ -213,19 +240,28 @@ function M.new(opts)
 	if any_cpu == nil then
 		any_cpu = M.ANY_CPU
 	end
-	over.fixture = { half_ticks = half_ticks(), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0 }
-	over.attrs = rated(opts.ratings)
-	local m, err = api.new(over, {
-		seed = opts.seed or 1,
-		mode = "fixture",
-		players = 10,
-		sides = { { brain = "b", formation = opts.home or "4-4-2" }, { brain = "b", formation = opts.away or "4-3-3" } },
-		humans = human and { { team = 1, player = 1 } } or nil,
-	})
+	local m, err
+	if about then
+		over.free_kick = nil -- (the team match's)
+		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
+		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0 }
+		over.attrs = { default = about_rated(opts.ratings) }
+		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })
+	else
+		over.fixture = { half_ticks = half_ticks(), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0 }
+		over.attrs = rated(opts.ratings)
+		m, err = api.new(over, {
+			seed = opts.seed or 1,
+			mode = "fixture",
+			players = 10,
+			sides = { { brain = "b", formation = opts.home or "4-4-2" }, { brain = "b", formation = opts.away or "4-3-3" } },
+			humans = human and { { team = 1, player = 1 } } or nil,
+		})
+	end
 	assert(m, err)
 	local st = m:state()
 	local S = {
-		m = m, st = st, human = human,
+		m = m, st = st, human = human, about = about,
 		k = data.ball.radius / st.cfg.ball.radius,
 		r = data.ball.radius,
 		size = M.BALL,
@@ -248,12 +284,22 @@ end
 --- ANY WAY from now on: your stick (any) and the computer's men (any_cpu), each true for
 -- any way at all and false for the 8 ways
 function M.set_any(S, any, any_cpu)
+	if S.about then
+		assert(S.m:set_tuning("sandbox.any_way", any and 1 or 0))
+		return
+	end
 	assert(S.m:set_tuning("fixture.any_way", any and 1 or 0))
 	assert(S.m:set_tuning("fixture.any_way_cpu", any_cpu and 1 or 0))
 end
 
 --- Give its men those ratings from now on (as M.ratings())
 function M.rate(S, ratings)
+	if S.about then
+		for name, v in pairs(about_rated(ratings)) do
+			assert(S.m:set_tuning("attrs.default." .. name, v))
+		end
+		return
+	end
 	local now = rated(ratings)
 	for _, who in ipairs({ "you", "team_1", "team_2" }) do
 		for name, n in pairs(now[who]) do
@@ -390,6 +436,9 @@ end
 
 --- The man the pad drives (his index), or nil
 function M.driven(S)
+	if S.about then
+		return nil -- (the kick-about's one man is the only one there is: no ring to tell him by)
+	end
 	local c = S.human and S.st.control and S.st.control[1]
 	local id = c and c.player
 	return (id and id > 0) and id or nil
@@ -445,6 +494,9 @@ end
 
 --- The score and the clock, for the name bar: "2 - 1   37'"
 function M.label(S)
+	if S.about then
+		return ("GOALS  %d"):format(S.st.stats.goals) -- (the kick-about has no clock and no other side)
+	end
 	local s, c = S.st.fixture.score, S.m:clock()
 	local when = ("%d'"):format(c.minute or 0)
 	if c.finished then
@@ -459,7 +511,7 @@ end
 
 --- Is it over?
 function M.finished(S)
-	return S.m:clock().finished == true
+	return not S.about and S.m:clock().finished == true
 end
 
 return M

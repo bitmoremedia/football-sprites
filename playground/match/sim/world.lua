@@ -240,7 +240,7 @@ function M.step(state, inputs, probe)
 	if team then
 		control.read(state, inputs, probe)
 	else
-		input.read(state, inputs)
+		input.read(state, inputs, state.pad_any == true) -- (ANY WAY in the kick-about: its mode says, sandbox.lua)
 		penalty.pads(state) -- (plan 66: a penalty's pause, its taker's button and stick)
 	end
 

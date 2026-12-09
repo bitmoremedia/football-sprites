@@ -162,8 +162,9 @@ function M.apply(pad, f, deadzone, any)
 	pad.ends = ends
 end
 
---- Read one step's input frame into state.pads. `inputs` may be nil.
-function M.read(state, inputs)
+--- Read one step's input frame into state.pads. `inputs` may be nil. `any` true = ANY
+-- WAY: the pads are not snapped (the kick-about's, which its mode says: state.pad_any).
+function M.read(state, inputs, any)
 	local pads = state.pads
 	local deadzone = state.cfg.player.stick_deadzone
 	if type(inputs) ~= "table" then
@@ -171,7 +172,7 @@ function M.read(state, inputs)
 	end
 	local apply = M.apply
 	for slot = 1, #pads do
-		apply(pads[slot], inputs and inputs[slot], deadzone)
+		apply(pads[slot], inputs and inputs[slot], deadzone, any)
 	end
 end
 

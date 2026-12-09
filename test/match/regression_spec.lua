@@ -857,3 +857,27 @@ T.test("modes: the state names its mode and the generic modules read no sandbox 
 	world.tune(st, "sandbox", "ball_spawn_x", -10)
 	T.eq(k.k_throw_x, -10)
 end)
+
+-- ANY WAY in the kick-about (this repo's; sandbox.any_way): its mode says whether the pad
+-- is snapped to the 8 ways (state.pad_any, read by world.step for input.read), and a man
+-- whose pad is not snapped faces and runs exactly where the stick points
+T.test("modes: sandbox.any_way has the kick-about's stick any way at all, and follows live tuning", function()
+	local a = math.rad(30)
+	local frame = { mx = math.cos(a), my = math.sin(a), kick = false }
+	local st = S.world()
+	T.eq(st.pad_any, false)
+	for _ = 1, 40 do
+		world.step(st, { frame })
+	end
+	local p = st.players[1]
+	T.near(math.deg(math.atan2(p.fy, p.fx)), 45, 1e-6, "snapped: the nearest of the 8 ways")
+	world.tune(st, "sandbox", "any_way", 1)
+	T.eq(st.pad_any, true)
+	for _ = 1, 40 do
+		world.step(st, { frame })
+	end
+	T.near(math.deg(math.atan2(p.fy, p.fx)), 30, 1e-6, "any way: where the stick points")
+	T.near(math.deg(math.atan2(p.vy, p.vx)), 30, 1e-6, "and he runs that way")
+	local any = S.world({ sandbox = { any_way = 1 } })
+	T.eq(any.pad_any, true)
+end)

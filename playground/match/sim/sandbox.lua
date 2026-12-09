@@ -213,6 +213,8 @@ end
 function M.refresh(state)
 	local sb = state.cfg.sandbox
 	local geom = state.geom
+	-- ANY WAY in the kick-about (this repo's; sandbox.any_way): the stick is not snapped
+	state.pad_any = (sb.any_way or 0) >= 1
 	local players = state.players
 	local body = state.cfg.player.body_radius
 	if not (body > 0) then

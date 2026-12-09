@@ -846,6 +846,139 @@ do
 	check(id and match.side(H, id) == 1, "the pad drives a man of the home side")
 end
 
+-- CONTROL HIM: the match's own kick-about (match.new's about), on the match's pitch, with
+-- its goals, its ball and its keeper
+do
+	local S = match.new({ about = true, seed = 1, any = true })
+	local st = S.st
+	local sized = match.sized()
+	check(st.mode == "sandbox" and S.about == true, "CONTROL HIM is the match's own kick-about")
+	check(#S.men == 2, "it has two men (" .. #S.men .. ")")
+	local s1, k1 = match.side(S, 1)
+	local s2, k2 = match.side(S, 2)
+	check(s1 == 1 and k1 == false and s2 == 2 and k2 == true, "one of yours, and the other side's keeper")
+	check(st.cfg.pitch.length == sized.pitch.length and st.cfg.pitch.width == sized.pitch.width, "on the match's pitch")
+	check(st.cfg.pitch.goal_width == sized.pitch.goal_width and st.cfg.pitch.bar_height == sized.pitch.bar_height, "with the match's goals")
+	check(st.cfg.kick.shot_top == sized.kick.shot_top and st.cfg.kick.bar_in_top == sized.kick.bar_in_top, "and the shots that go with its bar")
+	local F = match.new({ seed = 1, human = false })
+	check(st.cfg.kick.hold_ticks == F.st.cfg.kick.hold_ticks, "the button is held as long as in the match for the power kick")
+	check(st.cfg.ball.radius == F.st.cfg.ball.radius and S.size == F.size and S.r == F.r, "the ball is the match's, and drawn its size")
+	local same = true
+	for key, v in pairs(match.GOAL_KEEPER) do
+		same = same and st.cfg.keeper[key] == v
+	end
+	check(same, "the keeper is the match's keeper for that goal")
+	local L, _, goals = match.pitch(S)
+	check(near(S.men[2].y, goals[2].y, 2 * S.k) and goals[2].y < 0, "he keeps the far goal")
+	local p, b = st.players[1], st.ball
+	local out = st.geom.half_length - st.cfg.pitch.penalty_area_depth - b.x
+	check(near(out, match.ABOUT_OUT, 1e-9), "the ball begins " .. match.ABOUT_OUT .. " m outside the far penalty area (" .. out .. ")")
+	check(near(b.x - p.x, st.cfg.dribble.carry_distance, 1e-9) and near(b.y, p.y, 1e-9), "at his feet")
+	check(match.label(S) == "GOALS  0" and not match.finished(S) and match.driven(S) == nil, "its name bar counts his goals, and it is never over")
+
+	-- the stick: any way at all, or the 8 ways, and changed as it goes
+	local a = math.rad(30)
+	local stick = { mx = math.cos(a), my = math.sin(a), kick = false }
+	for _ = 1, 40 do
+		match.tick(S, stick)
+	end
+	p = S.st.players[1]
+	check(near(math.deg(math.atan2(p.fy, p.fx)), 30, 0.01), "ANY WAY: a stick at 30 degrees runs him at 30 degrees")
+	match.set_any(S, false)
+	for _ = 1, 40 do
+		match.tick(S, stick)
+	end
+	p = S.st.players[1]
+	check(near(math.deg(math.atan2(p.fy, p.fx)), 45, 0.01), "8 WAYS: and then at 45")
+	local E = match.new({ about = true, seed = 1, any = false })
+	check(E.st.cfg.sandbox.any_way == 0 and S.st.cfg.sandbox.any_way == 0, "8 WAYS from the start too")
+
+	-- the ratings: yours are the man's, the other side's the keeper's
+	match.rate(S, { you = { pace = 10, shooting = 1, heading = 5, volley = 5 }, team_2 = { agility = 10, speed = 1, handling = 5 } })
+	local d = S.st.cfg.attrs.default
+	check(d.pace == 1 and d.shooting == 0 and d.agility == 1 and d.speed == 0 and near(d.handling, 4 / 9, 1e-12), "MENU's ratings are his and the keeper's")
+	local R = match.new({ about = true, seed = 1, ratings = { you = { pace = 10 }, team_2 = { handling = 1 } } })
+	check(R.st.cfg.attrs.default.pace == 1 and R.st.cfg.attrs.default.handling == 0 and near(R.st.cfg.attrs.default.shooting, 4 / 9, 1e-12), "from the start too")
+end
+
+-- and played: he runs at the goal and shoots, time after time. The keeper saves some, some
+-- go in, and after a goal he is put back on the ball where he began.
+do
+	local S = match.new({ about = true, seed = 2, any = true })
+	local st = S.st
+	local g = st.geom
+	local x0, y0 = st.ball.x, st.ball.y
+	local shots, saves, dives, hold, wait, back, ok, laid = 0, 0, 0, 0, 0, 0, true, 0
+	local was, waited = 0, 0
+	for t = 1, 9000 do
+		local p, b = st.players[1], st.ball
+		local pad = { mx = 0, my = 0, kick = false }
+		if b.owner == 1 and p.x < g.half_length - 12 then
+			-- (at a part of the goal, a different one each time, and a held shot from 20 m)
+			local dx, dy = g.half_length - p.x, ((shots % 5) - 2) * 2.2 - p.y
+			local n = math.sqrt(dx * dx + dy * dy)
+			pad.mx, pad.my = dx / n, dy / n
+			if n < 20 and wait == 0 and hold == 0 then
+				hold, wait = 20 + (shots % 3) * 4, 90
+			end
+		elseif b.held_by == 0 then
+			-- (after the ball; and with it too near the goal, back out with it first)
+			local tx, ty = b.x, b.y
+			if b.owner == 1 then
+				tx, ty = g.half_length - 30, 0
+			end
+			local dx, dy = tx - p.x, ty - p.y
+			local n = math.max(1e-6, math.sqrt(dx * dx + dy * dy))
+			pad.mx, pad.my = dx / n, dy / n
+		end
+		if hold > 0 then
+			hold = hold - 1
+			pad.kick = true
+		elseif wait > 0 then
+			wait = wait - 1
+			if wait > 30 then
+				pad.mx, pad.my = 0, 0 -- (the stick let go as it leaves him: a shot nothing bends)
+			end
+		end
+		match.tick(S, pad)
+		st = S.st
+		for _, e in ipairs(S.events) do
+			if e.type == "kick" and e.player == 1 and e.kind == "power" then
+				shots = shots + 1
+			elseif e.type == "save" or e.type == "catch" then -- (parried, or held)
+				saves = saves + 1
+			elseif e.type == "dive" then
+				dives = dives + 1
+			end
+		end
+		for _, e in ipairs(S.events) do
+			if e.type == "goal" then
+				was = t
+			elseif e.type == "reset" and e.reason == "goal" then
+				-- (put back on the ball where he began)
+				back, waited = back + 1, math.max(waited, t - was)
+				ok = ok and near(st.ball.x, x0, 1e-9) and near(st.ball.y, y0, 1e-9) and near(st.players[1].x, x0 - st.cfg.dribble.carry_distance, 1e-9)
+			end
+		end
+		for i = 1, 2 do
+			ok = ok and finite(match.pose(S, i, 0.5))
+			local x, y = match.place(S, i, 1)
+			local q = st.players[i]
+			local wx, wy = match.world(S, q.x, q.y, 0)
+			ok = ok and x == wx and y == wy
+		end
+		if match.upright(S, 2, 1) < 0.5 then
+			laid = laid + 1
+		end
+	end
+	check(shots >= 10, "he shoots time after time (" .. shots .. ")")
+	check(dives > 0 and saves > 0, "the keeper dives and saves (" .. dives .. " dives, " .. saves .. " saves)")
+	check(S.st.stats.goals > 0 and S.goals == S.st.stats.goals, "and some go in (" .. S.st.stats.goals .. ")")
+	check(match.label(S) == ("GOALS  %d"):format(S.st.stats.goals), "which the name bar counts")
+	check(back > 0 and ok, "after a goal he is back on the ball where he began (" .. back .. " times, at most " .. waited .. " ticks after it); each is posed, exactly where the match has him")
+	check(laid > 0, "the keeper is drawn off his feet as he dives (" .. laid .. " ticks)")
+end
+
 print(("%d checks, %d failed"):format(checks, failed))
 print(failed == 0 and "match: all good" or "match: FAILED")
 os.exit(failed == 0 and 0 or 1)
