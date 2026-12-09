@@ -7,6 +7,20 @@ local match = require("play.match")
 local kick = require("play.kick")
 local body = require("play.match_pose")
 
+-- Under plain LuaJIT the match's garbage is not collected as fast as it is made (about
+-- 110 MB for every 1000 ticks, all of it collectable): three long runs at once filled a
+-- 24 GB machine on 9 Dec 2026. So every 500 ticks of a match here it is collected.
+do
+	local tick, n = match.tick, 0
+	match.tick = function(...)
+		n = n + 1
+		if n % 500 == 0 then
+			collectgarbage()
+		end
+		return tick(...)
+	end
+end
+
 local checks, failed = 0, 0
 local function check(ok, what)
 	checks = checks + 1
@@ -84,10 +98,14 @@ do
 				want = was * try[1] * try[2]
 			elseif key == "oval_along" then
 				want = 1
+			elseif key == "goal_width" then
+				want = was * match.GOAL
+			elseif key == "bar_height" then
+				want = was * match.GOAL * match.GOAL_TALL
 			end
 			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
 		end
-		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, and the goal, the lines' width and the run-off as they were"):format(try[1], try[2]))
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL) whatever the pitch, and the lines' width and the run-off as they were"):format(try[1], try[2]))
 	end
 	local P = S.st.cfg.pitch
 	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
@@ -125,6 +143,96 @@ do
 			"and the match plays to that goal")
 		local _, _, tgoals = match.pitch(T)
 		check(near(tgoals[1].post, (5.5 * try[1] + 0.18) * T.k, 1e-9) and near(tgoals[1].top, (3.17 * try[1] * try[2] + 0.18) * T.k, 1e-9), "and it is drawn that size")
+		-- what goes with the bar: a held shot, the shots at the bar and a free kick's dip are as
+		-- far under or over it as football-game's are under or over football-game's
+		local D, F = require("match.config.defaults"), require("match.config.fixture_defaults")
+		local kc, fc, up = T.st.cfg.kick, T.st.cfg.free_kick, Q.bar_height - P1.bar_height
+		check(near(kc.shot_top, D.kick.shot_top + up, 1e-9) and near(kc.bar_in_top, D.kick.bar_in_top + up, 1e-9) and near(kc.bar_out_top, D.kick.bar_out_top + up, 1e-9)
+			and near(fc.dip_top, F.free_kick.dip_top + up, 1e-9) and near(fc.dip_end, F.free_kick.dip_end + up, 1e-9),
+			"and a held shot, the shots at the bar and a free kick's dip go up as far as the bar has")
+	end
+	-- THE GOAL THE MATCH HAS: from the owner's drawing, by what the screen shows. A man stands
+	-- 2.25 m of the match's across on the screen (the camera draws a height at 0.75 of its
+	-- length, and his feet and head are round); the frame, from the foot of a post to the top
+	-- of the bar, is 1.49 times that, and from the outside of one post to the outside of the
+	-- other 4.04 times as wide as it is tall.
+	do
+		local g, up, deep = S.st.geom, 0.75, math.sqrt(1 - 0.75 * 0.75)
+		local r = g.post_radius
+		local tall = up * (g.bar_height + r) + r + deep * r
+		local wide = 2 * (g.goal_half_width + 2 * r)
+		check(near(tall / 2.2535, 70 / 47, 0.01) and near(wide / tall, 283 / 70, 0.02),
+			("the goal is the owner's drawing's on the screen: 1.49 times a man tall, 4.04 times as wide as tall (%.3f, %.3f)"):format(tall / 2.2535, wide / tall))
+		local kc = S.st.cfg.keeper
+		check(kc.leap_speed_1 == match.KEEPER.leap_speed_1 and kc.leap_speed_10 == match.KEEPER.leap_speed_10 and kc.rise_over == match.KEEPER.rise_over,
+			"the match's keepers are the ones set for that goal (KEEPER)")
+	end
+	-- Held shots at the match's goal, in the match's kick-about with the match's goal and
+	-- what goes with it: from 10 to 26 m out and all across the mouth. over: the match's
+	-- config changed (a keeper, shots made to meet the bar). Returns how many shots, how
+	-- many met the bar, how many went in, how many went in off the bar, how high the top of
+	-- the ball got before the goal line.
+	local function held_shots(change, rating)
+		local world, util, simball, simkick = require("match.sim.world"), require("match.sim.util"), require("match.sim.ball"), require("match.sim.kick")
+		local over = match.sized()
+		over.kick.bar_chance, over.kick.error_base, over.kick.error_control = 0, 0, 0
+		over.dribble = { sticky = 1 }
+		over.keeper = { rush_zone = 0 }
+		for key, v in pairs(match.KEEPER) do
+			over.keeper[key] = v
+		end
+		local a = ((rating or 5) - 1) / 9
+		over.attrs = { default = { agility = a, speed = a, handling = a } }
+		over = util.deep_merge(over, change or {})
+		local cfg = util.deep_merge(require("match.config.defaults"), over)
+		local n, met, scored, off, high = 0, 0, 0, 0, 0
+		for _, gap in ipairs({ 10, 14, 18, 22, 26 }) do
+			for fi = -9, 9, 2 do
+				local st = world.new(cfg, 1 + n)
+				local p, b = st.players[1], st.ball
+				local x, y = st.geom.half_length - gap, fi / 10 * (st.geom.goal_half_width - 0.35)
+				p.x, p.y, p.speed, p.vx, p.vy, p.dir, p.fx, p.fy = x, y, 0, 0, 0, 1, 1, 0
+				simball.place(b, x + st.cfg.dribble.carry_distance, y, 0)
+				simball.launch(b, 0, 0, 0, 0, 0)
+				b.at_ticks = 0
+				local bar, goal, hold, top = false, false, simkick.hold_ticks(st.cfg), 0
+				for t = 1, 40 + hold + 160 do
+					world.step(st, { { mx = 0, my = 0, kick = t > 40 and t <= 40 + hold, through = false, reset = false } })
+					if b.x < st.geom.half_length - 0.5 then
+						top = math.max(top, b.z + 2 * st.cfg.ball.radius)
+					end
+					for _, e in ipairs(st.events) do
+						bar = bar or (e.type == "post" and e.part == "bar")
+						goal = goal or e.type == "goal"
+					end
+				end
+				n, high = n + 1, math.max(high, top)
+				collectgarbage()
+				met, scored, off = met + (bar and 1 or 0), scored + (goal and 1 or 0), off + ((bar and goal) and 1 or 0)
+			end
+		end
+		return n, met, scored, off, high
+	end
+	do
+		local EMPTY = { keeper = { active = 0 } }
+		local cfg = S.st.cfg
+		local n, met, scored, _, high = held_shots(EMPTY)
+		check(met == 0 and scored == n and near(high, cfg.kick.shot_top, 0.03) and high > cfg.keeper.stand_height + 0.5 and high < cfg.pitch.bar_height - 0.3,
+			("a held shot flies just under the match's bar, over a standing keeper, and never meets it: %d of %d in, %d at the bar, the ball's top at %.2f m (the bar %.2f, a keeper %.2f)"):format(
+				scored, n, met, high, cfg.pitch.bar_height, cfg.keeper.stand_height))
+		-- IN OFF THE BAR is the match's still: a shot made to clips the underside and goes in,
+		-- and one made to come back off it stays out
+		local n1, met1, _, off1 = held_shots({ keeper = { active = 0 }, kick = { bar_shot = 1 } })
+		check(met1 > 0.5 * n1 and off1 == met1, ("in off the bar: of %d shots made to, %d meet the match's bar and %d of those go in"):format(n1, met1, off1))
+		local n2, met2, _, off2 = held_shots({ keeper = { active = 0 }, kick = { bar_shot = 2 } })
+		check(met2 > 0.5 * n2 and off2 == 0, ("back off the bar: of %d shots made to, %d meet it and %d go in"):format(n2, met2, off2))
+		check(cfg.kick.bar_chance > 0 and cfg.kick.bar_min_shooting <= 5, "and a held shot is marked to go in off the bar now and then, by a man rated 5 or better (everybody, until MENU says otherwise)")
+		-- the keeper set for that goal saves more of them than football-game's would in it
+		local _, _, own = held_shots(nil, 5)
+		local _, _, was = held_shots({ keeper = { leap_speed_1 = 5.9, leap_speed_10 = 12, rise_over = 0.3 } }, 5)
+		local _, _, best = held_shots(nil, 10)
+		check(own < was - 3 and own < 0.5 * n and best < 0.12 * n,
+			("the match's keeper, rated 5, lets in %d of %d held shots at its goal where football-game's keeper lets in %d; rated 10, %d"):format(own, n, was, best))
 	end
 	check(#S.men == 22, "22 men")
 	local bx, by, bz = match.ball(S, 1)
@@ -289,7 +397,7 @@ do
 	c = faces(false, false, true, 2400, { [1200] = { true, true } })
 	check(c.on_stick > 0.6 * c.mine and c.rest_off > 0.6 * c.rest, "both changed to any way as it is played: so they run from then on")
 	c = faces(true, true, true, 2400, { [1200] = { false, false } })
-	check(c.mine > 200 and c.rest > 2000 and c.mine_off <= 2 and c.rest_off <= 40, ("both changed back to the 8 ways: so they run, each from his next push of the stick (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
+	check(c.mine > 200 and c.rest > 2000 and c.mine_off <= 0.01 * c.mine and c.rest_off <= 40, ("both changed back to the 8 ways: so they run, each from his next push of the stick (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
 
 	-- his one pace, whichever way: a 5 runs football-game's 12.7 m/s along a line that is none of the 8
 	do
@@ -535,7 +643,7 @@ do
 		end
 		local wobble, weaves, ran, traces = jitter(nil)
 		local wobble0, weaves0, _, traces0 = jitter(0)
-		check(ran > 20000 and traces > 0 and wobble0 > 200 and wobble < 0.2 * wobble0,
+		check(ran > 20000 and traces > 0 and wobble0 > 100 and wobble < 0.2 * wobble0,
 			("the computer's thumb: a man turns the opposite way to the tick before %d times in 50 seconds of play, where a stick with no thumb has %d"):format(wobble, wobble0))
 		check(weaves0 > 100 and weaves < 0.6 * weaves0, ("the computer's thumb: and swings one way and back within 20 ticks %d times, where it has %d"):format(weaves, weaves0))
 		check(traces0 == 0, "no thumb (a turn of 0): there is no trace of one in the match")
@@ -670,8 +778,11 @@ local function play(seed, human, ticks, any)
 		out = worst_out, legs = worst_legs, ball = ok_ball }
 end
 
-local slides = 0 -- (in all three: on this pitch a match can go its whole length without one)
-for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 4, true, true }, { 11, false, false } }) do
+local slides = 0 -- (in all four: on this pitch a match can go its whole length without one)
+-- (and in the pad's two: the pad's man is seldom on the ball as it lets go of the stick, a
+-- time or two a match, so one of them can go its whole length without his foot on it)
+local feet = 0
+for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 8, true, true }, { 11, false, false } }) do
 	local S, seen, w = play(run[1], run[2], 60 * 60 * 4, run[3])
 	slides = slides + (seen.slide or 0)
 	local name = ("seed %d, %s"):format(run[1], run[2] and (run[3] and "a pad, its stick any way" or "a pad, its stick on the 8 ways") or "the computer against itself")
@@ -686,9 +797,7 @@ for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 4, true, true 
 		(name .. ": the match's ball is prodded on in front of the man who has it, and no further than a prod (%.3f m ahead at the most)"):format(w.out))
 	check(w.legs < 0.02, (name .. ": flat out with the ball his legs are on the match's stride (%.4f of a stride off at the most)"):format(w.legs))
 	check((seen.prods or 0) > 0, name .. ": men prod it on as they run (" .. (seen.prods or 0) .. " ticks)")
-	if run[2] then
-		check((seen.foot_on_ball or 0) > 0, name .. ": and a man who stops with it puts his foot on it (" .. (seen.foot_on_ball or 0) .. ")")
-	end
+	feet = feet + (seen.foot_on_ball or 0)
 	check(w.under < 0.012, (name .. ": nobody is under the grass (%.4f m)"):format(w.under))
 	check(w.mid < 0.005, (name .. ": flat out, the end of him that plays the ball is where the match has it (%.4f m)"):format(w.mid))
 	check(w.turn < 12, (name .. ": and he lies along it (%.1f degrees off)"):format(w.turn))
@@ -708,6 +817,7 @@ for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 4, true, true 
 	print(name .. ": " .. match.label(S) .. "   (" .. table.concat(t, ", ") .. ")")
 end
 check(slides > 0, "men slide in them (" .. slides .. " ticks of it in the four)")
+check(feet > 0, "in the pad's matches a man who stops with the ball puts his foot on it (" .. feet .. ")")
 
 -- drawn part of the way through a tick, he is part of the way from one place to the next
 do

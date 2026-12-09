@@ -315,17 +315,42 @@ played by these footballers.
   `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
-- Its goals are `football-game`'s: 11 m between the posts, 3.17 m under the
-  bar, 0.9 m deep (`GOAL` and `GOAL_TALL` in `play/match.lua`, both 1). `GOAL`
-  is how many times that their mouths are, across and up; `GOAL_TALL` how
-  many times taller again, under the bar only. It is the match's own goal, so its ball
-  hits that frame and its keepers and shots are told that mouth; how high a
-  shot flies and how far a keeper reaches are not changed by it. After
-  changing either, `luajit tools/export_goal.lua` makes the goals' models.
+- Its goals are bigger than `football-game`'s: 12.85 m between the posts and
+  3.9 m under the bar, where `football-game`'s are 11 m and 3.17 m (`GOAL`
+  1.168 and `GOAL_TALL` 1.052 in `play/match.lua`: how many times
+  `football-game`'s the mouth is, across and up, and how many times taller
+  again under the bar only; the posts are as thick and the net as deep as
+  they were). The size is from the owner's drawing: on the screen the frame
+  is one and a half times as tall as a footballer standing on its line, and
+  four times as wide as it is tall. It is the match's own goal, so its ball
+  hits that frame and its keepers and brains play to that mouth.
+  What the match flies at a height set against the bar goes up with it, by
+  0.73 m: a held shot (the top of the ball 0.47 m under the bar, as it
+  was), a free kick's dip, and the shot that goes in off the bar. In off the
+  bar is `football-game`'s still: one held shot in ten by a man rated 5 or
+  better for shooting is marked for it, and goes in off the underside of the
+  bar if it would have scored anyway.
+  The keepers are set for that goal (`KEEPER` in `play/match.lua`): a held
+  shot now flies over a standing keeper, so he has to jump for one straight
+  at him, and a post is 0.9 m further off. He throws himself harder (the
+  weakest at 8.5 m/s, the best at 14.4; 5.9 and 12 in `football-game`) and
+  may still be going up as he meets the ball. In a sweep of held shots from
+  10 to 28 m, all across the mouth, keepers rated 1, 5 and 10 let in 62, 35
+  and 4 in a hundred; `football-game`'s goal and keeper let in 56, 27 and 2,
+  and `football-game`'s keeper in this goal 77, 51 and 16.
+  After changing `GOAL` or `GOAL_TALL`, `luajit tools/export_goal.lua` makes
+  the goals' models, and the keepers want setting again.
   `tools/goal_sizes.sh FOLDER 1 1.25 1.5 1.5:0.8` takes pictures of both
   goals at those sizes, each at a moment of the computer's match against
-  itself with the keeper on his line and men about him, to choose one by eye. It builds its pages in a
-  folder of its own, so the page a phone has open is not touched.
+  itself with the keeper on his line and men about him, to choose one by
+  eye. It builds its pages in a folder of its own, so the page a phone has
+  open is not touched.
+- Run headless under plain LuaJIT (the tests, the tools), the match makes
+  garbage faster than it is collected: about 110 MB for every 1000 ticks,
+  all of it collectable. Anything that ticks a match more than a few
+  thousand times calls `collectgarbage()` every 500 ticks, as
+  `test/match_spec.lua` and `tools/goal_moment.lua` do, and such runs are
+  made one at a time. (Three long ones at once filled a 24 GB machine.)
 - It is played 1.75 times as fast as `football-game` plays its own (`SPEED` in
   `play/match.lua`; it is the one speed there is: `MENU` had a choice of 1 to
   2 times, and 1.75 was the one kept). The match's men and ball go exactly as

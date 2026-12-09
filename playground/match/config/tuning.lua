@@ -329,7 +329,7 @@ return {
 		["kick.punt_short"] = { 0, 40, 1 }, -- m (plan 71)
 		["kick.punt_min_pitch"] = { 0, 150, 1 }, -- m of pitch length (plan 22)
 		["kick.punt_loft"] = { 0, 0.9, 0.01 },
-		["kick.shot_top"] = { 0.6, 3.2, 0.05 }, -- m
+		["kick.shot_top"] = { 0.6, 6.5, 0.01 }, -- m (to 6.5, and by 0.01: under a bar up to twice football-game's, play/match.lua GOAL)
 		["ball.net_lift"] = { 0, 1, 0.05 }, -- share of the pace into the net that becomes rise (plan 38)
 		["ball.net_give"] = { 0, 1, 0.05 }, -- m a full shot pushes the net out (plan 40). 0 = a dead wall
 		["ball.net_return"] = { 1, 20, 0.5 }, -- how quickly the net brings the ball back
@@ -337,10 +337,10 @@ return {
 		["ball.bar_in_pace"] = { 0, 1.5, 0.05 }, -- 0 off; 1 keeps all its pace (plan 37)
 		["ball.bar_in_land"] = { 0, 0.6, 0.05 }, -- m beyond the line
 		["kick.bar_shot"] = { 0, 2, 1 }, -- 0 off, 1 in off the bar, 2 back off the bar (plan 33)
-		["kick.bar_in_top"] = { 2.8, 3.6, 0.01 }, -- m
+		["kick.bar_in_top"] = { 2.8, 7.5, 0.01 }, -- m (to 7.5: as shot_top)
 		["kick.bar_chance"] = { 0, 1, 0.01 }, -- 0 never; in off the bar now and then (plan 99)
 		["kick.bar_min_shooting"] = { 1, 10, 1 }, -- rating, 1 to 10
-		["kick.bar_out_top"] = { 3.2, 4.2, 0.01 }, -- m
+		["kick.bar_out_top"] = { 3.2, 8, 0.01 }, -- m (to 8: as shot_top)
 		["kick.punt_lift"] = { 0, 3, 0.05 }, -- times gravity
 		["kick.shot_climb_ticks"] = { 1, 60, 1 },
 		["kick.shot_jump"] = { 0, 1, 0.05 },
@@ -469,8 +469,8 @@ return {
 		["keeper.getup_ticks_1"] = { 0, 180, 1 },
 		["keeper.getup_ticks_10"] = { 0, 180, 1 },
 		["keeper.getup_min_ticks"] = { 0, 60, 1 },
-		["keeper.leap_speed_1"] = { 0, 15, 0.1 }, -- m/s
-		["keeper.leap_speed_10"] = { 0, 15, 0.1 },
+		["keeper.leap_speed_1"] = { 0, 20, 0.1 }, -- m/s (to 20: a bigger goal to get across)
+		["keeper.leap_speed_10"] = { 0, 20, 0.1 },
 		["keeper.feet_speed_1"] = { 0, 10, 0.1 }, -- m/s
 		["keeper.feet_speed_10"] = { 0, 10, 0.1 },
 		["keeper.hold_sure_1"] = { 0, 60, 0.5 }, -- m/s

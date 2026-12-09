@@ -27,6 +27,9 @@ for seed = 1, SEEDS do
 	local line = abs(g.goals[1].line_x)
 	for t = 1, st.cfg.fixture.half_ticks - 60 do
 		match.tick(S, nil)
+		if t % 500 == 0 then
+			collectgarbage() -- (the match's garbage is not collected as fast as it is made: 110 MB for every 1000 ticks)
+		end
 		local b = st.ball
 		if t % 6 == 0 and b.z < 1.5 and abs(b.y) < WIDE and abs(b.x) < line and abs(b.x) > line - DEEP then
 			local e = b.x > 0 and 1 or 2

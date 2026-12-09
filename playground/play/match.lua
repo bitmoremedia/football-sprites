@@ -130,18 +130,46 @@ end
 -- only. Their posts are as thick and their nets as deep as they were. It is the match's
 -- own goal (its config): its ball hits that frame and its keepers and shots are told that
 -- mouth. (A footballer is drawn 2.69 m of the match's tall: tools/goal_sizes.sh.)
+-- 1.168 and 1.052: 12.85 m between the posts and 3.9 m under the bar, from the owner's
+-- drawing of 9 Dec 2026 ("the yellow block is our sprite height with keeper on the line
+-- and the red box is the relative goal height to that sprite and then width of posts
+-- relative to the bar height"): on the screen the frame is 1.49 times as tall as a man
+-- standing on its line, and 4.04 times as wide as that.
 -- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH,
 -- LONG, GOAL or GOAL_TALL.
+--
+-- WHAT GOES WITH THE BAR (M.sized): everything the match flies at a height set against
+-- football-game's bar goes up as far as the bar has (0.73 m): a held shot (kick.shot_top,
+-- the top of the ball 0.47 m under the bar as it was), the shot that goes IN OFF THE BAR
+-- now and then and the one made to come back off it (kick.bar_in_top, bar_out_top: 0.10
+-- and 0.28 m over its underside, as they were), and a free kick's dip (free_kick.dip_top,
+-- dip_end). What is already told the bar by the match follows by itself: a free kick's
+-- red, a high penalty, how high a keeper goes.
+--
+-- THE KEEPER FOR THAT GOAL (M.KEEPER, the match's keeper.*; the owner, 9 Dec 2026: "lets
+-- update everything else. shot height and keeper saves"). A held shot now flies over a
+-- standing keeper (he is 2.55 m to his hands, the ball's underside 2.89 m up), where
+-- football-game's met the top of him: so he has to jump for one straight at him, and has
+-- 0.9 m further to go to a post. leap_speed_1 and _10 (5.9 and 12 in football-game): how
+-- hard the weakest and the best keeper can throw himself. rise_over (0.3): how far he may
+-- still be going up as he meets the ball, so that a jump at a ball over his head is in
+-- time. They are set by a sweep of held shots at a keeper on his line, from 10 to 28 m
+-- and all across the mouth: with these a keeper rated 1, 5 and 10 lets in 62, 35 and 4
+-- in a hundred, where football-game's goal and keeper let in 56, 27 and 2; with
+-- football-game's keeper in this goal it is 77, 51 and 16. They are for GOAL and GOAL_TALL
+-- as they are: a goal of another size wants them set again.
 M.PITCH = 1.5
 M.LONG = 1.33
-M.GOAL = 1
-M.GOAL_TALL = 1
+M.GOAL = 1.168
+M.GOAL_TALL = 1.052
 M.ARC = 1
+M.KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
 local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
 local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
 --- The match's config for a pitch that many times football-game's, that many times
--- longer again, its penalty arcs that many times bigger again
+-- longer again, its penalty arcs that many times bigger again; its goals that many times
+-- football-game's and that many times taller again, and what goes with the bar
 function M.sized(times, long, arc, goal, tall)
 	times, long, arc = times or M.PITCH, long or M.LONG, arc or M.ARC
 	goal, tall = goal or M.GOAL, tall or M.GOAL_TALL
@@ -155,7 +183,14 @@ function M.sized(times, long, arc, goal, tall)
 	pitch.penalty_arc_radius = pitch.penalty_arc_radius * arc
 	pitch.goal_width = defaults.pitch.goal_width * goal
 	pitch.bar_height = defaults.pitch.bar_height * goal * tall
-	return { pitch = pitch }
+	local rise = pitch.bar_height - defaults.pitch.bar_height
+	local kick = defaults.kick
+	local free = fixture_defaults.free_kick
+	return {
+		pitch = pitch,
+		kick = { shot_top = kick.shot_top + rise, bar_in_top = kick.bar_in_top + rise, bar_out_top = kick.bar_out_top + rise },
+		free_kick = { dip_top = free.dip_top + rise, dip_end = free.dip_end + rise },
+	}
 end
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
@@ -166,7 +201,11 @@ function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
 	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall)
-	over.kick = { hold_ticks = hold_ticks() }
+	over.kick.hold_ticks = hold_ticks()
+	over.keeper = {}
+	for key, v in pairs(M.KEEPER) do
+		over.keeper[key] = v
+	end
 	local any, any_cpu = opts.any, opts.any_cpu
 	if any == nil then
 		any = M.ANY_YOU
