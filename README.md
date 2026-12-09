@@ -330,7 +330,7 @@ played by these footballers.
   bar is `football-game`'s still: one held shot in ten by a man rated 5 or
   better for shooting is marked for it, and goes in off the underside of the
   bar if it would have scored anyway.
-  The keepers are set for that goal (`KEEPER` in `play/match.lua`): a held
+  The keepers are set for that goal (`GOAL_KEEPER` in `play/match.lua`): a held
   shot now flies over a standing keeper, so he has to jump for one straight
   at him, and a post is 0.9 m further off. He throws himself harder (the
   weakest at 8.5 m/s, the best at 14.4; 5.9 and 12 in `football-game`) and

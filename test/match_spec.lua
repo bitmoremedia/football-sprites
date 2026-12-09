@@ -164,8 +164,12 @@ do
 		check(near(tall / 2.2535, 70 / 47, 0.01) and near(wide / tall, 283 / 70, 0.02),
 			("the goal is the owner's drawing's on the screen: 1.49 times a man tall, 4.04 times as wide as tall (%.3f, %.3f)"):format(tall / 2.2535, wide / tall))
 		local kc = S.st.cfg.keeper
-		check(kc.leap_speed_1 == match.KEEPER.leap_speed_1 and kc.leap_speed_10 == match.KEEPER.leap_speed_10 and kc.rise_over == match.KEEPER.rise_over,
-			"the match's keepers are the ones set for that goal (KEEPER)")
+		check(kc.leap_speed_1 == match.GOAL_KEEPER.leap_speed_1 and kc.leap_speed_10 == match.GOAL_KEEPER.leap_speed_10 and kc.rise_over == match.GOAL_KEEPER.rise_over,
+			"the match's keepers are the ones set for that goal (GOAL_KEEPER)")
+		-- (and MENU's ratings still have a keeper's three: the settings above once took their name)
+		local names, r = table.concat(match.KEEPER, " "), match.ratings()
+		check(names == "agility speed handling" and r.team_1.agility == 5 and r.team_1.speed == 5 and r.team_1.handling == 5 and r.team_2.handling == 5 and r.you.handling == nil,
+			"the ratings have a keeper's agility, speed and handling for each side (KEEPER: " .. names .. ")")
 	end
 	-- Held shots at the match's goal, in the match's kick-about with the match's goal and
 	-- what goes with it: from 10 to 26 m out and all across the mouth. over: the match's
@@ -178,7 +182,7 @@ do
 		over.kick.bar_chance, over.kick.error_base, over.kick.error_control = 0, 0, 0
 		over.dribble = { sticky = 1 }
 		over.keeper = { rush_zone = 0 }
-		for key, v in pairs(match.KEEPER) do
+		for key, v in pairs(match.GOAL_KEEPER) do
 			over.keeper[key] = v
 		end
 		local a = ((rating or 5) - 1) / 9

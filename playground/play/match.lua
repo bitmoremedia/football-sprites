@@ -146,7 +146,7 @@ end
 -- dip_end). What is already told the bar by the match follows by itself: a free kick's
 -- red, a high penalty, how high a keeper goes.
 --
--- THE KEEPER FOR THAT GOAL (M.KEEPER, the match's keeper.*; the owner, 9 Dec 2026: "lets
+-- THE KEEPER FOR THAT GOAL (M.GOAL_KEEPER, the match's keeper.*; the owner, 9 Dec 2026: "lets
 -- update everything else. shot height and keeper saves"). A held shot now flies over a
 -- standing keeper (he is 2.55 m to his hands, the ball's underside 2.89 m up), where
 -- football-game's met the top of him: so he has to jump for one straight at him, and has
@@ -163,7 +163,7 @@ M.LONG = 1.33
 M.GOAL = 1.168
 M.GOAL_TALL = 1.052
 M.ARC = 1
-M.KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
+M.GOAL_KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
 local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
 local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
@@ -203,7 +203,7 @@ function M.new(opts)
 	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall)
 	over.kick.hold_ticks = hold_ticks()
 	over.keeper = {}
-	for key, v in pairs(M.KEEPER) do
+	for key, v in pairs(M.GOAL_KEEPER) do
 		over.keeper[key] = v
 	end
 	local any, any_cpu = opts.any, opts.any_cpu
