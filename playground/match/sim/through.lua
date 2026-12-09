@@ -2124,6 +2124,7 @@ local function low(state, p, kick)
 	end
 	local e = kick.strike(state, p, kick.PASS)
 	p.fx, p.fy = fx, fy
+	kick.at_line(b, p, fx, fy) -- (ANY WAY, kick.lua: his stick bends it against the way he faces)
 	local cfg = state.cfg
 	local base = kick.launch_speed(cfg, p, kick.PASS, kick.PASS)
 	if base > 0 and speed >= 0 then
@@ -2172,6 +2173,7 @@ local function high(state, p, kick)
 	local z0 = b.z
 	local e = kick.strike(state, p, kick.PASS)
 	p.fx, p.fy = fx, fy
+	kick.at_line(b, p, fx, fy) -- (ANY WAY, kick.lua: his stick bends it against the way he faces)
 	-- on the line it left on (the kick's error has nudged it), at the pace
 	-- and on the plan that bring it down where it was aimed
 	local vh = sqrt(b.vx * b.vx + b.vy * b.vy)
@@ -2216,7 +2218,7 @@ local function grow_high(state, p, kick, ctl)
 	local z0 = b.z
 	ball.launch(b, b.vx, b.vy, b.vz, 0, p.id) -- (a new kick of it: no spin, its last flight over)
 	M.loft(state, b, ux, uy, v, z0, top, M.pace_of(state.cfg, cross))
-	kick.open_aftertouch(state, p, ctl.tps_dir, kick.PASS)
+	kick.open_aftertouch(state, p, ctl.tps_dir, kick.PASS, ctl.tps_fx, ctl.tps_fy)
 	local e = events.emit(state, "kick")
 	e.player = p.id
 	e.x, e.y, e.z = b.x, b.y, b.z

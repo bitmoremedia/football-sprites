@@ -250,6 +250,10 @@ return {
 		["through.cross_low_share"] = { 0, 1, 0.05 }, -- team match: share of crosses to a man played low, to be volleyed (plan 87, the roll)
 		["through.cross_front_by"] = { 0.5, 6.5, 0.25 }, -- team match: m goal side of him an in-front cross comes down through head height
 		["through.cross_low_meet"] = { 0.2, 1.0, 0.05 }, -- team match: m, the bottom of the ball where a low cross gets to him
+		["fixture.any_way"] = { 0, 1, 1 }, -- team match only (this repo's spike): 1 = a person's stick is not snapped to the 8 ways
+		["fixture.any_way_cpu"] = { 0, 1, 1 }, -- team match only (this repo's spike): 1 = the computer's men run any way at all
+		["fixture.any_curl_from"] = { 0, 44, 1 }, -- team match only: degrees off the kick's line within which a stick not snapped bends nothing
+		["fixture.any_curl_full"] = { 1, 90, 1 }, -- team match only: degrees off it from which it bends all it can
 		["fixture.steady"] = { 0, 0.92, 0.01 }, -- team match only: cosine of the angle within which a computer-run man keeps his direction (the rig's "Computer's men keep their direction"); 0 = the nearest way every tick, as before
 		["fixture.out_wait_ticks"] = { 0, 600, 10 }, -- team match only: ticks a ball that has gone out runs on before its restart (the rig's "Ball out: wait before the restart")
 		["fixture.switch_their_first"] = { 0, 20, 0.5 }, -- team match: m; a loose ball their man gets first: control goes to your man nearest where he gets it, if this much nearer than the one you have (match/sim/fixture.lua THEIR MAN GETS IT FIRST). 0 = off

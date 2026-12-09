@@ -260,6 +260,16 @@
 --   lift), and neither does a stick at rest (nor the stick of a kicker the
 --   keeper has floored, plan 65: player.lua). On a diagonal curl builds at
 --   aftertouch.diagonal_factor of its rate (1 = in full).
+--   ANY WAY (this repo's spike; the team match's fixture.any_way and
+--   any_way_cpu, player.lua). A stick that is not snapped (pad.ux, pad.uy)
+--   bends the ball by its angle off the line the kicker faced as he kicked,
+--   whatever line that is (ball.at_ux, at_uy: only there where his facing
+--   was not one of the 8 ways; else at_dir's own): nothing within
+--   fixture.any_curl_from degrees of that line, ahead or straight back, so
+--   that a thumb still pointing where he ran does not bend it; more the
+--   further round it is; all it can from fixture.any_curl_full on. And a
+--   kick on a line that is not one of the 8 is no diagonal: it may be given
+--   the whole limit.
 --   Nothing fades. Curl builds for as long as a side is held and stops where
 --   it is when the stick leaves it, so a short hold adds a little and a long
 --   hold adds a lot. Holding for the whole window gives exactly the limit,
@@ -397,6 +407,7 @@ function M.init_ball(b)
 	b.at_ticks = 0
 	b.at_player = 0
 	b.at_dir = 0
+	b.at_ux, b.at_uy = nil, nil
 	b.at_kind = M.PASS
 	b.at_curl = 0
 	b.at_long, b.at_full = nil, nil
@@ -407,6 +418,21 @@ end
 function M.cancel_aftertouch(b)
 	b.at_ticks = 0
 end
+
+--- ANY WAY (see the header): the line a stick that is not snapped bends the
+-- ball against is (ux, uy), the way kicker p faced as he kicked it, where
+-- his facing may be off the 8 ways (p.any) and that is not at_dir's own
+-- vector; else it is at_dir's. Called wherever at_dir is set.
+local function at_line(b, p, ux, uy)
+	local d = b.at_dir
+	if p.any and ux ~= nil and (ux ~= trig.DIR_X[d] or uy ~= trig.DIR_Y[d]) then
+		b.at_ux, b.at_uy = ux, uy
+	else
+		b.at_ux, b.at_uy = nil, nil
+	end
+end
+
+M.at_line = at_line
 
 --- True when `kind` names one of the two kicks.
 function M.is_kind(kind)
@@ -1000,6 +1026,7 @@ function M.strike(state, p, kind, style)
 	b.at_ticks = whole(cfg.aftertouch.window_ticks, 0)
 	b.at_player = p.id
 	b.at_dir = p.dir
+	at_line(b, p, p.fx, p.fy) -- (a kick aimed for him off his facing: its caller says his facing after)
 	b.at_kind = kind
 	b.at_curl = 0
 	b.at_long, b.at_full = nil, nil
@@ -1184,12 +1211,15 @@ local function emit_kick(state, p, dir, kind, style, speed, volley)
 	return e
 end
 
--- Open the kicker's aftertouch window on the ball, as a strike does.
-local function open_aftertouch(state, p, dir, kind)
+-- Open the kicker's aftertouch window on the ball, as a strike does. (ux,
+-- uy): the way he faced as he kicked it, if that is not his facing now
+-- (ANY WAY: at_line).
+local function open_aftertouch(state, p, dir, kind, ux, uy)
 	local b = state.ball
 	b.at_ticks = whole(state.cfg.aftertouch.window_ticks, 0)
 	b.at_player = p.id
 	b.at_dir = dir
+	at_line(b, p, ux or p.fx, uy or p.fy)
 	b.at_kind = kind
 	b.at_curl = 0
 	b.at_long, b.at_full = nil, nil
@@ -1373,7 +1403,7 @@ local function grow(state, p, ctl)
 		b.fly_n = 1
 		b.fly_h, b.fly_up, b.fly_jump, b.fly_hang = fly_h, climb, fly_jump, fly_hang
 	end
-	open_aftertouch(state, p, ctl.ps_dir, M.POWER)
+	open_aftertouch(state, p, ctl.ps_dir, M.POWER, ctl.ps_fx, ctl.ps_fy)
 	if climb > 0 and bar_roll(state, p, style, ctl.ps_fx) then
 		b.bar_wait = 1 -- (in off the bar, now and then: plan 99)
 	end
@@ -1396,7 +1426,7 @@ local function settle(state, p, ctl)
 		local loft = M.launch_loft(cfg, M.PASS, M.FINISH)
 		local vh = speed * sqrt(1 - loft * loft)
 		ball.launch(b, ctl.ps_fx * vh, ctl.ps_fy * vh, speed * loft, 0, p.id)
-		open_aftertouch(state, p, ctl.ps_dir, M.PASS)
+		open_aftertouch(state, p, ctl.ps_dir, M.PASS, ctl.ps_fx, ctl.ps_fy)
 		watch(state, p)
 		e = emit_kick(state, p, ctl.ps_dir, M.PASS, M.FINISH, speed, volley)
 	else
@@ -1414,7 +1444,7 @@ local function settle(state, p, ctl)
 			e.sought = true
 		else
 			-- into space: today's pass into space, its stick from now
-			open_aftertouch(state, p, ctl.ps_dir, M.PASS)
+			open_aftertouch(state, p, ctl.ps_dir, M.PASS, ctl.ps_fx, ctl.ps_fy)
 			e = emit_kick(state, p, ctl.ps_dir, M.PASS, M.PASS, sqrt(b.vx * b.vx + b.vy * b.vy), volley)
 		end
 	end
@@ -2005,6 +2035,34 @@ function M.full_turn(cfg)
 	return (ac.curl_turn + bc.curl_strength * ac.curl_max / decay) * cfg.free_kick.curl
 end
 
+-- ANY WAY (see the header): the share of the curl rate a stick that is not
+-- snapped gives, + = left of the kick, by its angle off the line the kicker
+-- faced as he kicked.
+local function any_side(state, b, pad)
+	local lx, ly = b.at_ux, b.at_uy
+	if lx == nil then
+		lx, ly = trig.dir_vec(b.at_dir)
+	end
+	local off = lx * pad.uy - ly * pad.ux -- the sine of the stick's angle off that line, + = to its left
+	local s = off
+	if s < 0 then
+		s = -s
+	end
+	local fc = state.cfg.fixture
+	local from = trig.sin_deg(vec.clamp(fc and fc.any_curl_from or 0, 0, 89))
+	local full = trig.sin_deg(vec.clamp(fc and fc.any_curl_full or 0, 0, 90))
+	local side
+	if full > from then
+		side = vec.clamp((s - from) / (full - from), 0, 1)
+	else
+		side = (s > from) and 1 or 0
+	end
+	if off < 0 then
+		side = -side
+	end
+	return side
+end
+
 -- One tick of the kicker's stick bending the ball he has struck: curl from
 -- any sideways part, building steadily up to its limit (see the header).
 local function curl(state)
@@ -2074,7 +2132,15 @@ local function curl(state)
 			side = -diag
 		end
 		-- a whole window of one side gives exactly the limit
-		local curl_max = M.aftertouch_limits(state.cfg, b.at_kind, p, b.at_dir)
+		local limit_dir = b.at_dir
+		if pad ~= nil and not kp and pad.ux ~= nil then
+			-- ANY WAY: by the stick's angle off the kick's own line
+			side = any_side(state, b, pad)
+			if b.at_ux ~= nil then
+				limit_dir = nil -- (no kick on such a line is a diagonal)
+			end
+		end
+		local curl_max = M.aftertouch_limits(state.cfg, b.at_kind, p, limit_dir)
 
 		if side ~= 0 then
 			local sign = 1

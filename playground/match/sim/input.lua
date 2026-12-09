@@ -22,12 +22,20 @@
 --   through_pressed, through_released    edges this tick
 --   reset_pressed, ends_pressed          edges this tick
 --   kick_ticks         ticks the kick has been held so far, counting this one (0 = up)
+--   any, ux, uy        ANY WAY (this repo's spike; the team match's
+--                      fixture.any_way and any_way_cpu, match/sim/control.lua):
+--                      only there on a pad that is not snapped. any = true;
+--                      ux, uy the unit vector of the stick as it is pushed
+--                      (absent while it is let go). dir is still the nearest
+--                      of the 8 ways to it, for every rule that counts in them.
 
 local trig = require("match.sim.trig")
 
 local M = {}
 
 local snap8 = trig.snap8
+local sqrt = math.sqrt
+local DIR_X, DIR_Y = trig.DIR_X, trig.DIR_Y
 
 function M.new_pad()
 	return {
@@ -84,13 +92,15 @@ function M.clear(pad)
 	pad.through_pressed, pad.through_released = false, false
 	pad.reset_pressed = false
 	pad.kick_ticks = 0
+	pad.any, pad.ux, pad.uy = nil, nil, nil
 end
 
 --- The one pad routine: one tick of frame `f` (a table in the input frame
 -- shape, or nil = neutral) into `pad`: sanitise, 8-way snap with `deadzone`,
 -- press and release edges, kick hold count. Used by input.read for every
--- slot and by match/sim/control.lua for every player's pad.
-function M.apply(pad, f, deadzone)
+-- slot and by match/sim/control.lua for every player's pad. `any` true = ANY
+-- WAY: the pad is not snapped (see the header's any, ux, uy).
+function M.apply(pad, f, deadzone, any)
 	if type(f) ~= "table" then
 		f = nil
 	end
@@ -111,6 +121,24 @@ function M.apply(pad, f, deadzone)
 		end
 	else
 		pad.dir_age = (pad.dir_age or 0) + 1
+	end
+	if any then
+		pad.any = true
+		local d = pad.dir
+		if d ~= 0 then
+			local l = sqrt(mx * mx + my * my)
+			local ux, uy = mx / l, my / l
+			-- (a stick exactly on one of the 8 ways is that way exactly)
+			local ex, ey = ux - DIR_X[d], uy - DIR_Y[d]
+			if ex * ex + ey * ey < 1e-18 then
+				ux, uy = DIR_X[d], DIR_Y[d]
+			end
+			pad.ux, pad.uy = ux, uy
+		else
+			pad.ux, pad.uy = nil, nil
+		end
+	elseif pad.any ~= nil then
+		pad.any, pad.ux, pad.uy = nil, nil, nil
 	end
 
 	pad.kick_pressed = kick and not pad.kick

@@ -737,6 +737,7 @@ local function own_corner(state, r, p)
 	ball.played(b, p.id)
 	kick.cancel_aftertouch(b)
 	p.ctl_dir = p.dir
+	p.ctl_ax, p.ctl_ay = nil, nil -- (ANY WAY, dribble.lua: he faces one of the 8 ways here)
 	p.ctl_ticks = 1
 	p.ctl_roll = 0
 	p.ctl_run = 0

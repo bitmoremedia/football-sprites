@@ -174,6 +174,10 @@ function M.step(state, p, dribble)
 	b.vx, b.vy, b.vz = 0, 0, 0
 	b.spin = 0
 	p.ctl_dir = p.dir
+	p.ctl_ax, p.ctl_ay = nil, nil -- (ANY WAY, dribble.lua: the line he carries it along)
+	if p.any then
+		p.ctl_ax, p.ctl_ay = p.fx, p.fy
+	end
 	local settle = cfg.dribble.settle_ticks
 	if not (settle >= 1) then
 		settle = 1

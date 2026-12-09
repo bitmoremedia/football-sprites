@@ -41,6 +41,7 @@ local M = {}
 
 local dir_vec = trig.dir_vec
 local floor = math.floor
+local sqrt = math.sqrt
 local snap8 = trig.snap8
 
 local FOLLOW_MAX = 40 -- ticks: the longest follow-through (a swing window and an aftertouch window)
@@ -88,6 +89,15 @@ function M.keeps(cur, dx, dy, k)
 	return dot * dot >= k * k * (dx * dx + dy * dy) * (ux * ux + uy * uy)
 end
 
+--- ANY WAY (this repo's spike: M.any, set by the brain every tick from
+-- config fixture.any_way_cpu; match/sim/player.lua). With it `go` pushes the
+-- stick straight at the point, any way at all, and the pad (which is then not
+-- snapped: match/sim/control.lua) runs him along exactly that. Nothing to
+-- keep steady: the way to the point is the way he goes. Everything else a
+-- brain does with the stick (M.stick: carrying the ball, a kick's direction
+-- and its curl) is still one of the 8 ways.
+M.any = false
+
 function M.go(f, p, tx, ty, band_in, band_out)
 	local dx, dy = tx - p.x, ty - p.y
 	local band = band_in
@@ -95,6 +105,16 @@ function M.go(f, p, tx, ty, band_in, band_out)
 		band = band_out
 	end
 	local d = 0
+	if M.any and dx * dx + dy * dy > band * band then
+		d = snap8(dx, dy, 0)
+		if d ~= 0 then
+			local l = sqrt(dx * dx + dy * dy)
+			f.mx, f.my = dx / l, dy / l
+			f.kick = false
+			f.through = false
+			return d
+		end
+	end
 	if dx * dx + dy * dy > band * band then
 		d = snap8(dx, dy, 0)
 		if d ~= p.move_dir and M.keeps(p.move_dir, dx, dy, M.steady) then

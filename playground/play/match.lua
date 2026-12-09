@@ -55,6 +55,15 @@ M.SPEEDS = { 1, 1.25, 1.5, 1.75, 2 }
 -- 10.8 and strikes at 26.4. (MENU, RATINGS. A free kick's dial is not drawn here, so its
 -- rating is not offered.)
 M.OUTFIELD = { "pace", "shooting", "heading", "volley" }
+
+-- ANY WAY (a spike; the match's fixture.any_way and any_way_cpu, match/sim/player.lua).
+-- football-game's stick is snapped to 8 ways, and so every man runs one of 8 ways. With
+-- these a man faces and runs exactly where his stick points: yours (M.ANY_YOU), and the
+-- men the computer runs (M.ANY_CPU: off the ball they go straight to where they are
+-- going; on it they still carry it one of the 8 ways). Keepers are 8 ways whatever.
+-- (MENU, YOU and CPU.)
+M.ANY_YOU = true
+M.ANY_CPU = false
 M.KEEPER = { "agility", "speed", "handling" }
 
 --- A set of ratings with everybody a 5
@@ -137,14 +146,21 @@ end
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), speed
--- (M.SPEED) and ratings (as M.ratings())
+-- (M.SPEED), ratings (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU)
 function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
 	local speed = opts.speed or M.SPEED
 	local over = M.sized(opts.pitch, opts.long, opts.arc)
 	over.kick = { hold_ticks = hold_ticks(speed) }
-	over.fixture = { half_ticks = half_ticks(speed) }
+	local any, any_cpu = opts.any, opts.any_cpu
+	if any == nil then
+		any = M.ANY_YOU
+	end
+	if any_cpu == nil then
+		any_cpu = M.ANY_CPU
+	end
+	over.fixture = { half_ticks = half_ticks(speed), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0 }
 	over.attrs = rated(opts.ratings)
 	local m, err = api.new(over, {
 		seed = opts.seed or 1,
@@ -180,6 +196,13 @@ end
 function M.set_speed(S, speed)
 	S.speed = speed
 	assert(S.m:set_tuning("kick.hold_ticks", hold_ticks(speed)))
+end
+
+--- ANY WAY from now on: your stick (any) and the computer's men (any_cpu), each true for
+-- any way at all and false for the 8 ways
+function M.set_any(S, any, any_cpu)
+	assert(S.m:set_tuning("fixture.any_way", any and 1 or 0))
+	assert(S.m:set_tuning("fixture.any_way_cpu", any_cpu and 1 or 0))
 end
 
 --- Give its men those ratings from now on (as M.ratings())
@@ -227,7 +250,7 @@ local function ball_turn(S, b, spin)
 end
 
 --- One tick of the match. pad: { mx, my, kick, through }, the stick up the pitch and to its left
--- (the match snaps it to its 8 ways itself), or nil with nobody on it.
+-- (the match snaps it to its 8 ways itself, unless it is played ANY WAY), or nil with nobody on it.
 function M.tick(S, pad)
 	local st, f = S.st, S.frame
 	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false

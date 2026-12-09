@@ -241,6 +241,7 @@ local frames = { {}, {} }
 local held_up = { mx = 0, my = 0, kick = false, through = false, reset = false }
 local chosen = {}
 local human = {}
+local free = {} -- by pad slot: ANY WAY, his pad is not snapped this tick (written before it is read)
 local heading = {} -- by controller: its press this tick is a header (written before it is read)
 local recv_frame = { mx = 0, my = 0, kick = false, through = false, reset = false }
 local bend_frame = { mx = 0, my = 0, kick = false, through = false, reset = false }
@@ -835,6 +836,10 @@ function M.read(state, inputs, probe)
 
 	-- 3. the pads
 	local paused = M.stopped(state)
+	-- ANY WAY (this repo's spike; fixture.any_way, any_way_cpu): is the stick
+	-- of a man a person drives snapped to the 8 ways, and a man's the game runs?
+	local any_h = whole(state.cfg.fixture.any_way or 0, 0) >= 1
+	local any_c = whole(state.cfg.fixture.any_way_cpu or 0, 0) >= 1
 	-- KEEP IN (see the header)
 	local kin = whole(state.cfg.fixture.keep_in or 0, 0) >= 1 and race.edges(state) == true
 	local hl, hw, reach = 0, 0, 0
@@ -879,8 +884,10 @@ function M.read(state, inputs, probe)
 				control[c].wait_up = 1
 				c = 0
 			end
+			local own = c > 0 -- (ANY WAY: is his frame a person's stick?)
 			if p.id == bend_id then
 				f = bend_frame -- (ON THE RECEIVER AT THE PASS: his stick bends his pass)
+				own = true
 			end
 			if p.id == recv and not (c > 0 and (heading[c] or p.head ~= nil or control[c].rv == 2)) then
 				-- the game brings him to the ball, whoever drives him (until a
@@ -893,6 +900,7 @@ function M.read(state, inputs, probe)
 					c = 0
 				end
 				f = receive.frame(state, p, recv_frame)
+				own = false
 			elseif c > 0 and control[c].rv == 1 and not (heading[c] or p.head ~= nil) then
 				-- ON THE RECEIVER AT THE PASS, a through ball's or a high
 				-- ball's man: his brain runs him onto it until the person
@@ -900,6 +908,7 @@ function M.read(state, inputs, probe)
 				human_frame(control[c], inputs and inputs[c])
 				control[c].wait_up = 1
 				c = 0
+				own = false
 			end
 			if c > 0 then
 				f = human_frame(control[c], inputs and inputs[c])
@@ -924,6 +933,11 @@ function M.read(state, inputs, probe)
 			end
 			chosen[p.slot] = f or false
 			human[p.slot] = c > 0
+			if own then
+				free[p.slot] = any_h
+			else
+				free[p.slot] = any_c
+			end
 		end
 	end
 	if not paused then
@@ -938,7 +952,7 @@ function M.read(state, inputs, probe)
 			if f == false then
 				f = nil
 			end
-			apply(pads[slot], f, deadzone)
+			apply(pads[slot], f, deadzone, free[slot])
 			chosen[slot] = false -- scratch: nothing kept to the next tick
 		end
 	end

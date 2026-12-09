@@ -209,6 +209,143 @@ do
 		("a 5 runs football-game's 12.7 m/s, a 10 its 14.6, a 1 its 10.8 (%.2f, %.2f, %.2f)"):format(mid, fast, slow))
 end
 
+-- ANY WAY (a spike): the stick not snapped to football-game's 8 ways. Yours and the
+-- computer's men's are said apart, and each can be changed as the match is played.
+do
+	local trig = require("match.sim.trig")
+	-- a match of `ticks`, and how its running outfield men faced: yours (the man the pad
+	-- drives) and the rest, how many ticks each ran and how many of those off the 8 ways
+	local function faces(any, any_cpu, human, ticks, change)
+		local S = match.new({ seed = 5, human = human, any = any, any_cpu = any_cpu })
+		local c = { mine = 0, mine_off = 0, on_stick = 0, rest = 0, rest_off = 0, unit = true, nearest = true, side = 0, carried = 0 }
+		for t = 1, ticks do
+			if change and change[t] then
+				match.set_any(S, change[t][1], change[t][2])
+				c = { mine = 0, mine_off = 0, on_stick = 0, rest = 0, rest_off = 0, unit = c.unit, nearest = c.nearest, side = 0, carried = 0 }
+			end
+			local pad = human and pad_at(t) or nil
+			match.tick(S, pad)
+			local st = S.st
+			local mine = match.driven(S)
+			for i, p in ipairs(st.players) do
+				if p.move_dir ~= 0 and p.role == "outfield" then
+					local off = p.fx ~= trig.DIR_X[p.dir] or p.fy ~= trig.DIR_Y[p.dir]
+					c.unit = c.unit and near(p.fx * p.fx + p.fy * p.fy, 1, 1e-12)
+					c.nearest = c.nearest and p.fx * trig.DIR_X[p.dir] + p.fy * trig.DIR_Y[p.dir] > 0.9238 -- (within 22.5 degrees of it)
+					if i == mine then
+						c.mine, c.mine_off = c.mine + 1, c.mine_off + (off and 1 or 0)
+						local l = pad and math.sqrt(pad.mx * pad.mx + pad.my * pad.my) or 0
+						if l > 0.25 and near(p.fx, pad.mx / l, 1e-12) and near(p.fy, pad.my / l, 1e-12) then
+							c.on_stick = c.on_stick + 1
+						end
+					else
+						c.rest, c.rest_off = c.rest + 1, c.rest_off + (off and 1 or 0)
+					end
+					-- the ball at the feet of a man running with it is on the line he faces
+					if st.ball.owner == i and st.ball.held_by == 0 and p.ctl_tick == st.tick and math.abs(p.vx - p.speed * p.fx) < 1e-9 and math.abs(p.vy - p.speed * p.fy) < 1e-9 then
+						c.carried = c.carried + 1
+						c.side = math.max(c.side, math.abs((st.ball.x - p.x) * p.fy - (st.ball.y - p.y) * p.fx))
+					end
+				end
+			end
+		end
+		return c
+	end
+	local c = faces(false, false, true, 3000)
+	check(c.mine > 500 and c.mine_off == 0 and c.rest_off == 0, ("both on the 8 ways: every running man is on one of them (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
+	c = faces(true, false, true, 3000)
+	check(c.on_stick > 0.6 * c.mine and c.mine_off > 0.6 * c.mine, ("your stick any way: the man you drive faces and runs where it points (%d of his %d running ticks exactly on it)"):format(c.on_stick, c.mine))
+	check(c.rest_off == 0, ("your stick any way: and the computer's men keep to the 8 ways (%d of %d ticks off them)"):format(c.rest_off, c.rest))
+	check(c.unit and c.nearest, "your stick any way: his facing is a unit vector, and the way the match counts him as going is the nearest of the 8")
+	check(c.carried > 50 and c.side < 0.02, ("your stick any way: the ball at his feet is on the line he faces (%.4f m off it at the most, in %d ticks)"):format(c.side, c.carried))
+	c = faces(false, true, false, 3000)
+	check(c.rest_off > 0.6 * c.rest and c.unit and c.nearest, ("the computer's men any way: they run straight to where they are going (%d of %d running ticks off the 8 ways)"):format(c.rest_off, c.rest))
+	c = faces(true, false, false, 3000)
+	check(c.rest_off == 0, "your stick any way, and nobody playing: the computer's match is on the 8 ways")
+	-- changed as it is played: from the next tick
+	c = faces(false, false, true, 2400, { [1200] = { true, true } })
+	check(c.on_stick > 0.6 * c.mine and c.rest_off > 0.6 * c.rest, "both changed to any way as it is played: so they run from then on")
+	c = faces(true, true, true, 2400, { [1200] = { false, false } })
+	check(c.mine > 200 and c.rest > 2000 and c.mine_off <= 2 and c.rest_off <= 40, ("both changed back to the 8 ways: so they run, each from his next push of the stick (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
+
+	-- his one pace, whichever way: a 5 runs football-game's 12.7 m/s along a line that is none of the 8
+	do
+		local S = match.new({ seed = 2, any = true })
+		local most, along = 0, true
+		for t = 1, 900 do
+			match.tick(S, { mx = 0.8, my = 0.6, kick = t < 300 and t % 100 < 3 })
+			local p = S.st.players[match.driven(S) or 0]
+			if t > 360 and p and p.move_dir ~= 0 and p.fx == 0.8 then
+				most = math.max(most, math.sqrt(p.vx * p.vx + p.vy * p.vy))
+				along = along and near(p.vx * 0.6, p.vy * 0.8, 1e-9)
+			end
+		end
+		check(near(most, 12.7, 0.05) and along, ("any way he runs at his one pace, along the stick (%.2f m/s)"):format(most))
+	end
+
+	-- A held kick by the man you drive, running with the ball along a line that is none of
+	-- the 8 (0.8, 0.6), and the stick turned so many degrees to the left of that line from
+	-- the strike on: the curl it has been given when the stick's time is up, as a share of
+	-- the most there is, and the line the match has for the kick.
+	local function held_kick(turned, any)
+		local S = match.new({ seed = 2, speed = 1, any = any })
+		local ux, uy = 0.8, 0.6
+		local phase, with, out = 0, 0, {}
+		for t = 1, 2400 do
+			local st = S.st
+			local me = st.players[match.driven(S) or 0]
+			local pad = { mx = ux, my = uy, kick = false }
+			if phase == 0 then
+				-- (after the ball, wherever it is; a tap for a kick-off or to have it from his keeper)
+				pad.kick = t % 100 < 3 and (st.fixture.restart ~= nil or st.ball.held_by ~= 0)
+				if me and st.ball.owner ~= me.id then
+					local dx, dy = st.ball.x - me.x, st.ball.y - me.y
+					local l = math.sqrt(dx * dx + dy * dy)
+					if l > 0.01 then
+						pad.mx, pad.my = dx / l, dy / l
+					end
+				end
+				with = (t > 120 and me and st.ball.owner == me.id and me.move_dir ~= 0 and st.fixture.restart == nil) and with + 1 or 0
+				if with > 12 then
+					phase = 1
+				end
+			end
+			if phase == 1 then
+				pad.kick = true
+				if st.ball.at_ticks > 0 and st.ball.at_player == me.id then
+					phase = 2
+					out.fx, out.fy, out.ux, out.uy, out.kind = me.fx, me.fy, st.ball.at_ux, st.ball.at_uy, st.ball.at_kind
+					local v = math.sqrt(st.ball.vx * st.ball.vx + st.ball.vy * st.ball.vy)
+					out.vx, out.vy = st.ball.vx / v, st.ball.vy / v
+				end
+			end
+			if phase == 2 then
+				local a = math.rad(turned)
+				pad.mx, pad.my = ux * math.cos(a) - uy * math.sin(a), ux * math.sin(a) + uy * math.cos(a)
+				out.curl = st.ball.at_curl / st.cfg.aftertouch.curl_max
+				if st.ball.at_ticks == 0 or st.ball.at_player ~= me.id then
+					break
+				end
+			end
+			match.tick(S, pad)
+		end
+		return out
+	end
+	local k = held_kick(0, true)
+	check(k.kind == "power" and k.fx == 0.8 and k.fy == 0.6 and near(k.vx, 0.8, 1e-9) and near(k.vy, 0.6, 1e-9),
+		"any way: a held kick leaves exactly along the line he faces")
+	check(k.ux == 0.8 and k.uy == 0.6 and k.curl == 0, "any way: the stick still on that line bends nothing")
+	check(held_kick(10, true).curl == 0 and held_kick(180, true).curl == 0, "any way: nor does it a little off the line, or straight back")
+	local part = held_kick(30, true).curl
+	check(part > 0.4 and part < 0.7, ("any way: part of the way round it bends it some (%.2f of all it can)"):format(part))
+	check(near(held_kick(90, true).curl, 1, 1e-9) and near(held_kick(-90, true).curl, -1, 1e-9) and near(held_kick(45, true).curl, 1, 1e-9),
+		"any way: square to the line it bends it all it can, to that side, and so it does from 45 degrees round")
+	-- and the 8 ways are football-game's still: he is on the diagonal, a stick 30 degrees round is the same way, and a diagonal kick has less curl
+	k = held_kick(90, false)
+	check(k.kind == "power" and k.fx == trig.DIR_X[2] and k.ux == nil and near(k.curl, 0.7, 1e-9) and held_kick(30, false).curl == 0,
+		("the 8 ways: the same kick is on the diagonal, with a diagonal's curl (%.2f)"):format(k.curl or -1))
+end
+
 -- a pose as the rig takes it, and the trunk's turn it stands for
 local function finite(p)
 	for _, t in pairs(p) do
@@ -221,10 +358,11 @@ local function finite(p)
 	return true
 end
 
--- Four minutes of the computer against itself, and four with a pad: every man, every
--- tick, drawn where the match has him, in one piece, on or over the grass.
-local function play(seed, human, ticks)
-	local S = match.new({ seed = seed, human = human })
+-- Four minutes of the computer against itself, and four with a pad (its stick snapped
+-- to the 8 ways, and any way at all): every man, every tick, drawn where the match has
+-- him, in one piece, on or over the grass.
+local function play(seed, human, ticks, any)
+	local S = match.new({ seed = seed, human = human, any = any })
 	local st = S.st
 	local seen, worst_under, worst_mid, worst_step, worst_turn = {}, 0, 0, 0, 0
 	local ok_finite, ok_place, ok_face = true, true, true
@@ -335,10 +473,10 @@ local function play(seed, human, ticks)
 end
 
 local slides = 0 -- (in all three: on this pitch a match can go its whole length without one)
-for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
-	local S, seen, w = play(run[1], run[2], 60 * 60 * 4)
+for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 4, true, true }, { 11, false, false } }) do
+	local S, seen, w = play(run[1], run[2], 60 * 60 * 4, run[3])
 	slides = slides + (seen.slide or 0)
-	local name = ("seed %d, %s"):format(run[1], run[2] and "a pad" or "the computer against itself")
+	local name = ("seed %d, %s"):format(run[1], run[2] and (run[3] and "a pad, its stick any way" or "a pad, its stick on the 8 ways") or "the computer against itself")
 	local st = S.st
 	check(S.goals > 0 and st.fixture.score[1] + st.fixture.score[2] == S.goals, name .. ": goals, and the score counts them (" .. S.goals .. ")")
 	check(w.finite, name .. ": every pose is whole numbers of angles")
@@ -371,7 +509,7 @@ for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	table.sort(t)
 	print(name .. ": " .. match.label(S) .. "   (" .. table.concat(t, ", ") .. ")")
 end
-check(slides > 0, "men slide in them (" .. slides .. " ticks of it in the three)")
+check(slides > 0, "men slide in them (" .. slides .. " ticks of it in the four)")
 
 -- drawn part of the way through a tick, he is part of the way from one place to the next
 do

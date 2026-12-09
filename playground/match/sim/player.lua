@@ -81,6 +81,17 @@
 --     press strike, Triangle's through ball); a strike during the lock
 --     does not stop him to watch it (kick.lua), and Triangle does not
 --     switch a person away from him (control.lua).
+--   * ANY WAY (this repo's spike; the team match's fixture.any_way and
+--     any_way_cpu). A pad that is not snapped (match/sim/input.lua: pad.ux,
+--     pad.uy) runs him exactly where its stick points: his facing (fx, fy)
+--     and his travel are that unit vector, on that tick, at his one pace, as
+--     above. dir and move_dir are still the nearest of the 8 ways to it, for
+--     every rule that counts in them; nothing may take (fx, fy) to be dir's
+--     vector. Where "he keeps running the way he was" is said below, it is
+--     that vector he keeps. A snapped pad, or anything else that runs him by
+--     one of the 8 ways, puts him back on it exactly. p.any (true, only
+--     there on a man who has been run this way) says his facing may be off
+--     the 8 ways.
 --   * The player is kept inside the walls and cannot run through the side
 --     or back netting of a goal (he can run in through the mouth). At a wall
 --     or railing end the barrier on the goal line keeps him in. While a
@@ -231,6 +242,7 @@ function M.init(p)
 	p.weave_side = 0
 	p.back_x, p.back_y, p.cel_at, p.cel_end = nil, nil, nil, nil -- (plan 79: only while he runs back after a goal)
 	p.floored, p.floor_dir, p.run_lock = nil, nil, nil -- on his feet, his stick his own (plan 65)
+	p.any = nil -- (ANY WAY: on one of the 8 ways)
 	M.end_head(p)
 	M.end_slide(p)
 	return p
@@ -423,8 +435,9 @@ end
 
 --- Move player p one tick toward direction `dir` (1..8), or let him slow to
 -- a stop when dir is 0. This is the whole movement model; AI code drives its
--- players through the same call.
-function M.move(state, p, dir)
+-- players through the same call. ANY WAY (see the header): with (ux, uy), a
+-- unit vector whose nearest way is dir, he faces and runs along that.
+function M.move(state, p, dir, ux, uy)
 	local cfg = state.cfg
 	local pc = cfg.player
 	local dt = state.dt
@@ -443,9 +456,14 @@ function M.move(state, p, dir)
 
 	if dir >= 1 and dir <= 8 and DIR_X[dir] ~= nil then
 		-- Instant turn: facing and travel switch together, this tick.
-		if dir ~= p.dir then
+		if ux ~= nil then
+			p.dir = dir
+			p.fx, p.fy = ux, uy -- (ANY WAY)
+			p.any = true
+		elseif dir ~= p.dir or p.any then
 			p.dir = dir
 			p.fx, p.fy = DIR_X[dir], DIR_Y[dir]
+			p.any = nil
 		end
 		p.move_dir = dir
 		-- One pace only: full speed on the tick the stick is pushed.
@@ -853,6 +871,18 @@ function M.run_locked(state, p)
 	return false
 end
 
+-- He carries on as he was: the way he was told to run a tick ago (or
+-- slowing, or standing). ANY WAY: along the line he was on, if it is not
+-- one of the 8.
+local function as_was(state, p)
+	local d = p.move_dir
+	if p.any and d ~= 0 and d == p.dir then
+		M.move(state, p, d, p.fx, p.fy)
+	else
+		M.move(state, p, d)
+	end
+end
+
 --- World step 4 for one player: players on an input slot follow their pad.
 -- Players without a slot (AI) are moved by their own module via player.move.
 -- A floored man (plan 65) only lies there, whoever drives him; a man the
@@ -868,7 +898,7 @@ function M.step(state, p)
 	local pad = state.pads[p.slot]
 	if pad == nil then
 		if locked then
-			M.move(state, p, p.move_dir)
+			as_was(state, p)
 		end
 		return
 	end
@@ -877,7 +907,7 @@ function M.step(state, p)
 		return
 	end
 	if locked then
-		M.move(state, p, p.move_dir) -- as he was at the keeper's commit: the stick does nothing
+		as_was(state, p) -- as he was at the keeper's commit: the stick does nothing
 		return
 	end
 	local wait = p.chip_wait
@@ -885,21 +915,27 @@ function M.step(state, p)
 		-- THE CHIP (kick.lua): his tap finish is waiting for a second tap.
 		-- The press's lock holds right through it, and through that second
 		-- press's tick: the chip or the finish leaves the way he was going.
-		M.move(state, p, p.move_dir)
+		as_was(state, p)
 		return
 	end
 	local dir = pad.dir
 	-- The kick button locks the run (see the header): from the tick after
 	-- the press until that press's kick has gone or the button is let go,
 	-- he carries on as he was and the stick is left to aftertouch.
+	local held = false
 	if pad.kick then
 		if not pad.kick_pressed and (p.kick_spent == 0 or p.swing_ticks > 0) then
-			dir = p.move_dir
+			held = true
 		end
 	elseif pad.kick_released and p.kick_spent == 0 then
-		dir = p.move_dir -- the release tick: the pass leaves the way he was going
+		held = true -- the release tick: the pass leaves the way he was going
 	end
-	M.move(state, p, dir)
+	if held then
+		dir = p.move_dir
+		as_was(state, p)
+	else
+		M.move(state, p, dir, pad.ux, pad.uy) -- (ANY WAY: a pad not snapped has its stick's own line)
+	end
 	if dir == 0 and state.cfg.fixture ~= nil then
 		-- team match only: a CPU man standing turns to watch the ball
 		-- (match/sim/watch.lua; the kick-about's config has no fixture section)

@@ -28,3 +28,14 @@ Changed here since:
   config of a team match nobody plays in too (api.lua; in football-game only of one
   somebody plays in): the playground's MENU sets them for either. The defaults are as
   they were (attrs.sides 0), so such a match plays as it did.
+- ANY WAY, a spike (config fixture.any_way, any_way_cpu, any_curl_from, any_curl_full;
+  both switches 0 by default, and with them 0 every man and the ball are where they were,
+  tick for tick). A pad that is not snapped keeps its stick's own unit vector beside the
+  snapped way (input.lua: pad.any, ux, uy; control.lua says which pads: a person's with
+  any_way, a man the game runs with any_way_cpu). player.move takes that vector: his
+  facing and travel are it, his dir and move_dir the nearest of the 8 (players[i].any says
+  his facing may be off them). dribble.lua carries the ball along it (ctl_ax, ctl_ay) and
+  has him step round it on a turn of less than an eighth too. kick.lua keeps the line he
+  faced as he kicked (ball.at_ux, at_uy) and bends the ball by the stick's angle off it.
+  brains/pad.lua's go pushes the stick straight at the point (pad.any, from any_way_cpu).
+  Keepers, slides, headers, restarts and the game's own run to a pass are 8 ways still.

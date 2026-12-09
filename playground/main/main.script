@@ -203,7 +203,7 @@ local function matching(self, on)
 	if on then
 		self.seed = self.seed + 1
 		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
-			speed = self.speed, ratings = self.ratings })
+			speed = self.speed, ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -358,7 +358,7 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { speed = self.speed, ratings = self.ratings })
+		pcall(sys.save, KEPT, { speed = self.speed, ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 	end
 end
 
@@ -372,6 +372,12 @@ local function kept(self)
 		if was.speed == speed then
 			self.speed = speed
 		end
+	end
+	if type(was.any) == "boolean" then
+		self.any = was.any
+	end
+	if type(was.any_cpu) == "boolean" then
+		self.any_cpu = was.any_cpu
 	end
 	for who, set in pairs(self.ratings) do
 		for name in pairs(set) do
@@ -402,13 +408,13 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. tostring(self.speed) .. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil)
+		.. tostring(self.speed) .. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			speed = self.speed, ratings = self.ratings,
+			speed = self.speed, ratings = self.ratings, any_cpu = self.any_cpu,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
 end
@@ -497,6 +503,17 @@ local function command(self, id, amount, said)
 		if self.kick then
 			self.kick.any = self.any
 		end
+		if self.match then
+			match.set_any(self.match, self.any, self.any_cpu)
+		end
+		keep(self)
+	elseif id == "any_cpu" then
+		-- (a spike: the computer's men run any way at all, or the game's 8 ways)
+		self.any_cpu = not self.any_cpu
+		if self.match then
+			match.set_any(self.match, self.any, self.any_cpu)
+		end
+		keep(self)
 	elseif id == "foot" then
 		self.left = not self.left
 		if self.kick then
@@ -596,8 +613,11 @@ function init(self)
 	self.human = cfg("human", 1) == 1
 	-- (how fast the match is played and its men's ratings: play/match.lua's, or as MENU last had them)
 	self.speed, self.ratings = match.SPEED, match.ratings()
+	self.any_cpu = match.ANY_CPU
 	kept(self)
 	self.speed = cfg("speed", self.speed)
+	self.any = cfg("any", self.any and 1 or 0) == 1
+	self.any_cpu = cfg("any_cpu", self.any_cpu and 1 or 0) == 1
 	self.cost = cfg("cost", 0) == 1
 	self.one_camera = cfg("one", 1) == 1
 	-- (for pictures, tools/pitch_sizes.sh: the pitch that many times football-game's, that many
@@ -632,11 +652,12 @@ function update(self, dt)
 			command(self, "speed")
 			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })
 			command(self, "rating", nil, { who = "you", name = "shooting", by = -1 })
+			command(self, "any_cpu") -- (and the spike's: the computer's men any way at all)
 		end
 		if self.smoke > 0 and self.frame >= self.smoke then
 			print(match_mode.report(self))
-			print(("MATCH MENU speed=%s hold_ticks=%d away_pace=%d your_shooting=%d"):format(tostring(self.match.speed), self.match.st.cfg.kick.hold_ticks,
-				self.match.st.cfg.attrs.team_2.pace, self.match.st.cfg.attrs.you.shooting))
+			print(("MATCH MENU speed=%s hold_ticks=%d away_pace=%d your_shooting=%d any_way=%d any_way_cpu=%d"):format(tostring(self.match.speed), self.match.st.cfg.kick.hold_ticks,
+				self.match.st.cfg.attrs.team_2.pace, self.match.st.cfg.attrs.you.shooting, self.match.st.cfg.fixture.any_way, self.match.st.cfg.fixture.any_way_cpu))
 			print(("SMOKE OK frames=%d match"):format(self.frame))
 			sys.exit(0)
 		end

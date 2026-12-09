@@ -313,6 +313,7 @@ local function own(state, p, bx, by)
 	ball.played(b, p.id)
 	kick.cancel_aftertouch(b)
 	p.ctl_dir = p.dir
+	p.ctl_ax, p.ctl_ay = nil, nil -- (ANY WAY, dribble.lua: he faces one of the 8 ways here)
 	p.ctl_ticks = 1
 	p.ctl_roll = 0
 	p.ctl_run = 0
@@ -534,6 +535,7 @@ local function strike(state, p, side, hold)
 	b.at_ticks = 0
 	b.at_player = p.id
 	b.at_dir = p.dir
+	b.at_ux, b.at_uy = nil, nil -- (ANY WAY, kick.lua: a penalty is struck along one of the 8 ways)
 	b.at_kind = kind
 	b.at_curl = 0
 	p.touch_cooldown = whole(cfg.kick.cooldown_ticks, 0)

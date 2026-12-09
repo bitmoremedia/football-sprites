@@ -340,6 +340,28 @@ played by these footballers.
   they are the `HOME TEAM`'s and the `AWAY TEAM`'s. (A free kick's rating is
   not offered: its dial is not drawn here.) The speed and the ratings are
   kept between visits.
+- A spike, on branch `any-direction`: the stick any way at all. `football-game`'s
+  stick is snapped to 8 ways and every man runs one of them. Two switches under
+  `MENU` change that in the match's own rules (`fixture.any_way` and
+  `fixture.any_way_cpu`, both 0 in the match's config; `ANY_YOU` and `ANY_CPU`
+  in `play/match.lua` say what the playground opens with), each from the next
+  tick, and both are kept between visits:
+  - `YOU: ANY WAY` (what it opens with) or `YOU: 8 WAYS`. Any way, the man you
+    drive faces and runs exactly where the stick points, at his one pace and
+    turning at once, as ever; the ball is at his feet on that line; a kick
+    leaves along it. After a kick the stick bends the ball by its angle off the
+    line he faced as he kicked: nothing within 15 degrees of it, ahead or
+    straight back, all it can from 45 degrees round, and no such kick is a
+    diagonal with a diagonal's lesser curl. The arrow keys are 8 ways whatever.
+  - `CPU: 8 WAYS` (what it opens with) or `CPU: ANY WAY`. Any way, a man the
+    computer runs goes straight to where he is going. On the ball he still
+    carries it one of the 8 ways, and his kicks are aimed as before.
+  What is still 8 ways whatever these say: the keepers; a slide, a header and a
+  volley (the nearest of the 8 to how he faces); a kick-off, corner, throw-in,
+  free kick and penalty; a man the game itself runs to a pass; and every rule
+  that counts turns (the match keeps the nearest of the 8 beside his real
+  facing for those). With both off the match plays exactly as it did, tick for
+  tick.
 - There is one ball: it is drawn exactly where the match has it. For that the
   match is seen by one camera (`VIEW: ONE CAMERA` under `MENU`, what it
   starts in): the grass, the men and the ball all as the camera the men are
@@ -368,11 +390,7 @@ played by these footballers.
   showing, 1.5 + 6.4 ms. On a phone, `COST` says.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
-(that is tied to its one-player rules); the stick is the match's 8 ways, not
-kicking's `STICK: ANY WAY`: the match's running, turning, dribbling, kicking
-and the computer's play are all built on 8 ways (about 190 places in 21
-files), and now that the match is this repo's that can be changed here, but
-it has not been; the ball is drawn half as big again as the ball the match
+(that is tied to its one-player rules); the ball is drawn half as big again as the ball the match
 plays; and he is a little tall for the goal, as he is in kicking, because
 the match's man is 2.4 of its metres to a ball of 0.27.
 

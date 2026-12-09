@@ -931,6 +931,8 @@ function M.pads(state, team, out, probe, place)
 	-- this match's config, so nothing is carried between matches
 	local steady = state.cfg.fixture.steady
 	pad.steady = (type(steady) == "number" and steady > 0) and steady or 0
+	local any = state.cfg.fixture.any_way_cpu
+	pad.any = type(any) == "number" and any >= 1 -- (ANY WAY: brains/pad.lua)
 	local squad = fx.squads[team]
 	local players = state.players
 	local b = state.ball

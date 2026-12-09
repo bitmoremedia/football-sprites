@@ -105,6 +105,17 @@
 --   standing; 2 = every turn, running too; 0 = off, the ball swings round.
 --   He is never put through a wall, a post or a net (player.hold_in), and
 --   never moved at all if the ball is not at his feet.
+-- ANY WAY (this repo's spike, sticky only; the team match's fixture.any_way
+--   and any_way_cpu, player.lua). A man whose stick is not snapped faces any
+--   way at all, and everything above goes by his facing (fx, fy) as it is:
+--   the carry spot, the prod, a kick. A TURN is still counted in the 8 ways
+--   (ctl_dir: the nearest of them to the line he carries it along), so a
+--   "turn" event is a turn through one of their borders. A turn of less than
+--   that is a turn all the same to HE STEPS ROUND IT: he is put behind the
+--   ball for his new facing where a turn of the 8 would put him, and
+--   otherwise the ball is in front of him the new way at once, as on any
+--   turn; no event. ctl_ax, ctl_ay (only there on such a man) are the line he
+--   carried it along a tick ago.
 --
 -- BODY CONTACT. A ball he does not own, below body_height, that meets his
 --   body (a circle of body_radius + ball radius; the path inside the tick is
@@ -264,8 +275,21 @@ local function emit(state, p, b, kind)
 	return e
 end
 
+-- ANY WAY: the line player p carries the ball along from now, where his
+-- facing may be off the 8 ways (p.any); absent = ctl_dir's own.
+local function carry_line(p)
+	if p.any then
+		p.ctl_ax, p.ctl_ay = p.fx, p.fy
+	else
+		p.ctl_ax, p.ctl_ay = nil, nil
+	end
+end
+
+M.carry_line = carry_line
+
 local function clear(p)
 	p.ctl_dir = 0
+	p.ctl_ax, p.ctl_ay = nil, nil
 	p.ctl_ticks = 0
 	p.ctl_roll = 0
 	p.ctl_run = 0
@@ -734,6 +758,7 @@ local function control(state, p, b, ox, oy)
 			p.turn_from, p.turn_ticks = 0, 0
 		end
 		p.ctl_dir = p.dir
+		carry_line(p)
 		if not kept then
 			local e = M.release(state, "turn")
 			if e then
@@ -751,6 +776,17 @@ local function control(state, p, b, ox, oy)
 		p.ctl_roll = 0
 		ball.played(b, p.id)
 		emit(state, p, b, "turn").steps = steps
+	elseif sticky and (p.any or p.ctl_ax ~= nil) and (p.fx ~= (p.ctl_ax or trig.DIR_X[p.ctl_dir]) or p.fy ~= (p.ctl_ay or trig.DIR_Y[p.ctl_dir])) then
+		-- ANY WAY (see the top): a turn of less than one of the 8 ways
+		local standing = p.ctl_run == 0
+		carry_line(p)
+		local pivot = whole(dc.pivot or 0, 0)
+		if pivot >= 2 or (pivot == 1 and standing) then
+			step_round(state, p, b, length(dc.carry_distance) + prod_lead(state, p))
+		end
+		if p.turn_ticks > 0 then
+			p.turn_ticks = p.turn_ticks - 1
+		end
 	elseif p.turn_ticks > 0 then
 		p.turn_ticks = p.turn_ticks - 1
 	end
@@ -877,6 +913,7 @@ local function gather(state, p, b, ox, oy)
 	b.spin = 0
 	clear(p)
 	p.ctl_dir = p.dir
+	carry_line(p)
 	p.ctl_ticks = whole(state.cfg.dribble.settle_ticks, 1)
 	if p.move_dir ~= 0 then
 		p.ctl_run = 1

@@ -215,6 +215,8 @@ local function layout(self, force)
 		ids[#ids + 1] = "view"
 		ids[#ids + 1] = "speed"
 		ids[#ids + 1] = "ratings"
+		ids[#ids + 1] = "any_you"
+		ids[#ids + 1] = "any_cpu"
 	end
 	ids[#ids + 1] = "kick"
 	if kicking then
@@ -295,6 +297,9 @@ function init(self)
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
 	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true })
 	button(self, "speed", "SPEED", { menu = true, matching = true })
+	-- (a spike: the stick any way at all, or the game's 8 ways; yours, and the computer's men's)
+	button(self, "any_you", "YOU: ANY WAY", { menu = true, matching = true, cmd = "stick" })
+	button(self, "any_cpu", "CPU: 8 WAYS", { menu = true, matching = true })
 	button(self, "ratings", "RATINGS", { menu = true, matching = true })
 	button(self, "who", "FOR: YOU", { menu = true, matching = true, page = "ratings" })
 	for _, r in ipairs(RATINGS) do
@@ -425,6 +430,8 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
 		gui.set_text(self.by_id.stick.text, message.any and "STICK: ANY WAY" or "STICK: 8 WAYS")
+		gui.set_text(self.by_id.any_you.text, message.any and "YOU: ANY WAY" or "YOU: 8 WAYS")
+		gui.set_text(self.by_id.any_cpu.text, message.any_cpu and "CPU: ANY WAY" or "CPU: 8 WAYS")
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		if was ~= message.pad then
 			-- (the pad comes or goes: nothing is left held on it)
