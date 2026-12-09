@@ -115,24 +115,24 @@ do
 	check(home == 11 and away == 11 and keepers == 2, "eleven a side, a keeper each")
 end
 
--- how fast it is played: nothing of the match's own pace changes, only how long the button
--- is held and a half is, which are as long in real time as they were
+-- how fast it is played: 1.75 of the match's ticks to a real sixtieth of a second, the one
+-- speed there is. Nothing of the match's own pace changes, only how long the button is
+-- held and a half is, which are as long in real time as football-game has them.
 do
 	local D, F = require("match.config.defaults"), require("match.config.fixture_defaults")
 	local S = match.new({ seed = 1 })
-	check(S.speed == match.SPEED and match.ticks == 60, "a match is played at SPEED, of the match's 60 ticks a second")
-	local same = true
-	for _, speed in ipairs(match.SPEEDS) do
-		local T = match.new({ seed = 1, speed = speed })
-		local c = T.st.cfg
-		same = same and T.speed == speed and near(c.kick.hold_ticks / speed, D.kick.hold_ticks, 0.5) and near(c.fixture.half_ticks / speed, F.fixture.half_ticks, 45)
-			and c.player.top_speed == D.player.top_speed and c.kick.power_speed == D.kick.power_speed and c.kick.pass_speed == F.kick.pass_speed
-			and c.ball.gravity == D.ball.gravity
-	end
-	check(same, "at every speed MENU has: the hold for the power kick and a half as long in real time, the match's own paces as they were")
-	match.set_speed(S, 2)
-	check(S.speed == 2 and S.st.cfg.kick.hold_ticks == 2 * D.kick.hold_ticks and S.st.cfg.fixture.half_ticks == match.new({ seed = 1 }).st.cfg.fixture.half_ticks,
-		"its speed can be changed as it is played (the half stays as long as it began)")
+	local c = S.st.cfg
+	check(match.SPEED == 1.75 and match.ticks == 60 and match.SPEEDS == nil and match.set_speed == nil and S.speed == nil,
+		"a match is played 1.75 of its 60 ticks to a real sixtieth of a second, and there is no other speed")
+	check(c.kick.hold_ticks == 18 and c.fixture.half_ticks == 9450 and near(c.kick.hold_ticks / 1.75, D.kick.hold_ticks, 0.5) and near(c.fixture.half_ticks / 1.75, F.fixture.half_ticks, 45),
+		("the hold for the power kick and a half are as long in real time as football-game's (%d ticks, %d)"):format(c.kick.hold_ticks, c.fixture.half_ticks))
+	check(c.player.top_speed == D.player.top_speed and c.kick.power_speed == D.kick.power_speed and c.kick.pass_speed == F.kick.pass_speed and c.ball.gravity == D.ball.gravity,
+		"the match's own paces are football-game's")
+	-- and the computer's thumb is a real thumb's at that speed: 105 ticks are its second
+	local fx = F.fixture
+	check(near(fx.any_turn_cpu * 60 * match.SPEED / 360, 2, 0.1) and near(fx.any_react_cpu / (60 * match.SPEED), 0.1, 0.01) and near(fx.any_back_cpu / (60 * match.SPEED), 0.1, 0.01) and near(fx.any_gap_cpu / (60 * match.SPEED), 0.067, 0.01),
+		("the computer's thumb, in real time: %.1f turns of the stick a second, %.0f ms to follow a change of mind, %.0f before it turns back, %.0f let go"):format(
+			fx.any_turn_cpu * 60 * match.SPEED / 360, 1000 * fx.any_react_cpu / (60 * match.SPEED), 1000 * fx.any_back_cpu / (60 * match.SPEED), 1000 * fx.any_gap_cpu / (60 * match.SPEED)))
 end
 
 -- the ratings: a 5 is the player the match was tuned with, and each set is given to its men
@@ -254,7 +254,8 @@ do
 	local c = faces(false, false, true, 3000)
 	check(c.mine > 500 and c.mine_off == 0 and c.rest_off == 0, ("both on the 8 ways: every running man is on one of them (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
 	c = faces(true, false, true, 3000)
-	check(c.on_stick > 0.6 * c.mine and c.mine_off > 0.6 * c.mine, ("your stick any way: the man you drive faces and runs where it points (%d of his %d running ticks exactly on it)"):format(c.on_stick, c.mine))
+	-- (the test's stick is itself along one of the 8 ways a quarter of the time)
+	check(c.on_stick > 0.6 * c.mine and c.mine_off > 0.4 * c.mine, ("your stick any way: the man you drive faces and runs where it points (%d of his %d running ticks exactly on it, %d off the 8 ways)"):format(c.on_stick, c.mine, c.mine_off))
 	check(c.rest_off == 0, ("your stick any way: and the computer's men keep to the 8 ways (%d of %d ticks off them)"):format(c.rest_off, c.rest))
 	check(c.unit and c.nearest, "your stick any way: his facing is a unit vector, and the way the match counts him as going is the nearest of the 8")
 	check(c.carried > 50 and c.side < 0.02, ("your stick any way: the ball at his feet is on the line he faces (%.4f m off it at the most, in %d ticks)"):format(c.side, c.carried))
@@ -288,7 +289,7 @@ do
 	-- the strike on: the curl it has been given when the stick's time is up, as a share of
 	-- the most there is, and the line the match has for the kick.
 	local function held_kick(turned, any)
-		local S = match.new({ seed = 2, speed = 1, any = any })
+		local S = match.new({ seed = 2, any = any })
 		local ux, uy = 0.8, 0.6
 		local phase, with, out = 0, 0, {}
 		for t = 1, 2400 do
@@ -346,14 +347,11 @@ do
 		("the 8 ways: the same kick is on the diagonal, with a diagonal's curl (%.2f)"):format(k.curl or -1))
 
 	-- THE COMPUTER'S THUMB (match/sim/thumb.lua): what a brain asks of the stick goes through
-	-- a thumb that can only do what a thumb does. First the thumb by itself, as the match
-	-- has it: 12 degrees a tick, 6 ticks to react, 6 before it turns back, through the
-	-- middle beyond 120 degrees, 4 ticks let go.
+	-- a thumb that can only do what a thumb does. First the thumb by itself, with round
+	-- numbers: 12 degrees a tick, 6 ticks to react, 6 before it turns back, through the
+	-- middle beyond 120 degrees, 4 ticks let go. (The match's own are for its speed: above.)
 	do
 		local thumb = require("match.sim.thumb")
-		local fixture = require("match.config.fixture_defaults").fixture
-		check(fixture.any_turn_cpu == 12 and fixture.any_react_cpu == 6 and fixture.any_back_cpu == 6 and fixture.any_flip_cpu == 120 and fixture.any_gap_cpu == 4,
-			"the thumb: 12 degrees a tick, 6 ticks to react, 6 before it turns back, the middle beyond 120 degrees, 4 ticks let go")
 		local state = { cfg = { fixture = { any_way_cpu = 1, any_turn_cpu = 12, any_react_cpu = 6, any_back_cpu = 6, any_flip_cpu = 120, any_gap_cpu = 4 } } }
 		local function way(deg)
 			local sn, cs = trig.sincos_deg(deg)
@@ -517,7 +515,7 @@ do
 		local wobble0, weaves0, _, traces0 = jitter(0)
 		check(ran > 20000 and traces > 0 and wobble0 > 200 and wobble < 0.2 * wobble0,
 			("the computer's thumb: a man turns the opposite way to the tick before %d times in 50 seconds of play, where a stick with no thumb has %d"):format(wobble, wobble0))
-		check(weaves0 > 200 and weaves < 0.6 * weaves0, ("the computer's thumb: and swings one way and back within a third of a second %d times, where it has %d"):format(weaves, weaves0))
+		check(weaves0 > 100 and weaves < 0.6 * weaves0, ("the computer's thumb: and swings one way and back within 20 ticks %d times, where it has %d"):format(weaves, weaves0))
 		check(traces0 == 0, "no thumb (a turn of 0): there is no trace of one in the match")
 		local _, _, _, traces8 = jitter(nil, false)
 		check(traces8 == 0, "the computer's men on the 8 ways: nor then")

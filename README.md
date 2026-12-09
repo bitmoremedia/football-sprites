@@ -315,21 +315,23 @@ played by these footballers.
   `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
-- It is played one and a half times as fast as `football-game` plays its own
-  (`SPEED` in `play/match.lua`; `SPEED` under `MENU`: 1, 1.25, 1.5, 1.75 or 2
-  times). The match's men and ball go exactly as fast as `football-game`'s in
-  its metres a second: a man rated 5 runs 12.7 m/s and his shot leaves at 33.
-  But the pitch is 1.5 times as wide and twice as long with the men no bigger,
-  and the one camera draws a metre up the pitch 0.66 as long as
-  `football-game`'s map does, so the same run looked slower and took longer to
-  get anywhere. The speed is that many of the match's ticks to a sixtieth of a
-  second: every man, the ball and the keepers alike, nothing between them
-  changed. At 1.5 a man crosses this pitch in the time `football-game`'s
-  crosses its own (5.4 s), and goes up the screen as fast as that one does;
-  end to end still takes a third longer, and a run across the screen is half
-  as fast again. Two things are given that many times the ticks, to be as long
-  in real time as they were: how long the button is held for the power kick,
-  and a half.
+- It is played 1.75 times as fast as `football-game` plays its own (`SPEED` in
+  `play/match.lua`; it is the one speed there is: `MENU` had a choice of 1 to
+  2 times, and 1.75 was the one kept). The match's men and ball go exactly as
+  fast as `football-game`'s in the match's own metres a second: a man rated 5
+  runs 12.7 m/s and his shot leaves at 33. But the pitch is 1.5 times as wide
+  and twice as long with the men no bigger, and the one camera draws a metre
+  up the pitch 0.66 as long as `football-game`'s map does, so the same run
+  looked slower and took longer to get anywhere. The speed is that many of the
+  match's ticks to a real sixtieth of a second, 105 a second: every man, the
+  ball and the keepers alike, nothing between them changed. So a second of the
+  match's is 0.57 of a real one. What the match counts in ticks for a person's
+  sake is given 1.75 times the ticks, to be as long in real time as
+  `football-game` has it: the hold for the power kick (18 ticks), a half, and
+  the computer's thumb (below). Everything else the match times is 1.75 times
+  as quick in real time as `football-game`'s, as it has been played here: the
+  time the stick has to bend a kick, a kick-off's pause, how long a man lies
+  floored.
 - `RATINGS` under `MENU` opens a page of the match's ratings, 1 to 10, each
   between a `-` and a `+`: `FOR: YOU` (the man the pad drives, whoever he is at
   the moment: pace, shooting, heading, volley), `YOUR TEAM` (the rest of them,
@@ -338,8 +340,8 @@ played by these footballers.
   5 is the player the game was tuned with; a 10 runs 14.6 m/s and strikes at
   39.6, a 1 runs 10.8 and strikes at 26.4. With the computer against itself
   they are the `HOME TEAM`'s and the `AWAY TEAM`'s. (A free kick's rating is
-  not offered: its dial is not drawn here.) The speed and the ratings are
-  kept between visits.
+  not offered: its dial is not drawn here.) The ratings are kept between
+  visits.
 - A spike, on branch `any-direction`: the stick any way at all. `football-game`'s
   stick is snapped to 8 ways and every man runs one of them. Two switches under
   `MENU` change that in the match's own rules (`fixture.any_way` and
@@ -361,16 +363,18 @@ played by these footballers.
     a tick or two, a few times a second somewhere on the pitch; on the 8 ways
     most of that falls inside one way, but a stick that is not snapped showed
     all of it as jitter no person's thumb could make. The thumb:
-    - turns the stick 12 degrees a tick at the most (two turns a second), so
-      a turn is a curve;
+    - turns the stick two turns a second at the most (7 degrees a tick of the
+      match's), so a turn is a curve: a quarter turn in an eighth of a second;
     - follows a change of mind (a way more than 25 degrees from where it is)
-      only once it has been asked for 6 ticks, a tenth of a second, so one
+      only once it has been asked for a tenth of a second (10 ticks), so one
       taken back sooner is no move at all;
-    - having turned one way, does not turn back the other way for 6 ticks;
-    - for a turn sharper than 120 degrees lets go and pushes the new way 4
-      ticks later, as a thumb crosses the middle of the stick: he slows and
-      sets off the new way, a stop and a turn;
+    - having turned one way, does not turn back the other way for a tenth of
+      a second;
+    - for a turn sharper than 120 degrees lets go and pushes the new way a
+      fifteenth of a second later (7 ticks), as a thumb crosses the middle of
+      the stick: he slows and sets off the new way, a stop and a turn;
     - lets go at once, and from standing pushes any way at once.
+    Its numbers are for the match's speed here (105 ticks a second).
     A tick with a button down does not go through it (the stick is the
     kick's aim), nor the stick after a kick (its curl). On the ball the
     computer still chooses among the 8 ways, and now turns between them.
@@ -398,7 +402,7 @@ played by these footballers.
 - `II`, beside `MENU` whenever something is being played (the match, kicking,
   keepie-uppies), stops it where it is; it is then `>`, which lets it go on.
   The camera can still be moved while it is stopped.
-- Under `MENU` while it is on, beside `VIEW`, `SPEED` and `RATINGS`: `PLAY`
+- Under `MENU` while it is on, beside `VIEW` and `RATINGS`: `PLAY`
   (you against the computer, or the computer against itself) and `COST`, which
   has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in

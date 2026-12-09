@@ -98,7 +98,7 @@ function M.zoom_out()
 	return ZOOM_OUT_M / kick.game.view.landscape_span_m
 end
 
---- Begin a match: opts as play/match.lua's new (seed, human, speed, ratings, ...)
+--- Begin a match: opts as play/match.lua's new (seed, human, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
 	local D = self.match_dolls
@@ -169,7 +169,7 @@ function M.update(self, dt, tools)
 	local began = now()
 	if not self.fixed_t and not self.paused then -- (II, beside MENU: it stops where it is)
 		-- (the smoke run gets on with it: six ticks a frame)
-		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * S.speed)
+		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * match.SPEED)
 		local n = 0
 		while self.match_part > 1 and n < 8 do
 			local pad = S.human and tools.pad(self) or nil
