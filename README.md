@@ -246,17 +246,20 @@ and the frames a second. `tools/playground.sh smoke --config=playground.dolls=22
 --config=display.vsync=0 --config=display.update_frequency=0` prints the same
 for the desktop with the frame rate uncapped.
 
-**The 11 v 11 match** (`MENU`, `11 v 11 MATCH`): a test of whether the whole of
-`football-game`'s match can be played by these footballers. It can.
+**The 11 v 11 match** (`MENU`, `11 v 11 MATCH`): `football-game`'s whole match,
+played by these footballers.
 
-- The match is that game's, unchanged. Its `match/api.lua`, `match/config/` and
-  `match/sim/` are the whole game as plain Lua with no engine calls: the rules,
-  the ball, the goals as the ball meets them, the keepers, both teams' brains,
-  throw-ins, corners, free kicks, penalties, the clock and the score.
-  `tools/sync_match.sh` copies those three into `playground/match/` and writes
-  which commit they are in `playground/match/SOURCE`. Nothing there is edited
-  here; run it again for a newer one. That game's view, input and art are not
-  brought over.
+- The match came from `football-game` and is this repo's now, to change here.
+  `playground/match/` (`api.lua`, `config/`, `sim/`) is the whole game as plain
+  Lua with no engine calls: the rules, the ball, the goals as the ball meets
+  them, the keepers, both teams' brains, throw-ins, corners, free kicks,
+  penalties, the clock and the score. Its own tests came with it
+  (`test/match/`, run by `luajit test/match/run.lua`), and so did the check
+  that keeps it pure and the same on every machine
+  (`tools/check_sim_purity.sh`). `playground/match/SOURCE` says which commit of
+  `football-game` it was taken at and what has been changed here since. That
+  game's view, input and art were not brought over, and nothing is copied
+  from it any more.
 - `playground/play/match.lua` is the way in and out of it: a pad in (the same
   pad as kicking, driving a man of the home side; the match moves it from man
   to man itself), and every man and the ball out, in this world's places and
@@ -288,14 +291,17 @@ for the desktop with the frame rate uncapped.
   (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
   the grass (a keeper down, a slide, a man floored) throws his much less
   (`LAID` in `main/match_mode.lua`). The ball's is straight under it.
-- A man with the ball prods it on as he runs and puts his foot on it when he
-  stops, as in kicking and with kicking's numbers. This is the drawing's and
-  not the match's: the match pins the ball 0.3 of its metres in front of his
-  middle, which here is inside his boots, so while he has it the ball is
-  drawn in front of them (up to 0.35 m here from the match's own, at the far
-  end of a touch) and comes back to the match's own as it leaves him. At a
-  restart it stays on its spot. Tackles, the lines and the goals all go by
-  the match's ball, so a ball can look a touch over a line and still be in.
+- A man with the ball prods it on as he runs, as in kicking. That is the
+  match's own now (`match/sim/dribble.lua`, THE PROD; `dribble.prod*` in
+  `match/config/defaults.lua`): once a stride, as his kicking foot comes
+  through, the ball is knocked 0.38 of the match's metres further ahead and he
+  catches it up. It is still his all the while. The match keeps each man's
+  stride and his legs here run by it, so a boot is at the ball when it is
+  touched. The ball is carried 0.86 m ahead of his middle
+  (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
+  boots). The ball is drawn exactly where the match has it.
+- As he stops with it he puts his foot on it, as in kicking: that is his
+  pose, and nothing of the match's.
 - Under `MENU` while it is on: `PLAY` (you against the computer, or the
   computer against itself) and `COST`, which has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in
@@ -306,10 +312,12 @@ for the desktop with the frame rate uncapped.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
 (that is tied to its one-player rules); the stick is the match's 8 ways, not
-kicking's `STICK: ANY WAY`, because the match's running, turning, dribbling
-and kicking are all built on 8 ways and that would have to be done in
-`football-game` first; and he is a little tall for that game's goal, as he is
-in kicking, because its man is 2.4 of its metres to a ball of 0.27.
+kicking's `STICK: ANY WAY`: the match's running, turning, dribbling, kicking
+and the computer's play are all built on 8 ways (about 190 places in 21
+files), and now that the match is this repo's that can be changed here, but
+it has not been; the ball is drawn half as big again as the ball the match
+plays; and he is a little tall for the goal, as he is in kicking, because
+the match's man is 2.4 of its metres to a ball of 0.27.
 
 How it works:
 
@@ -330,7 +338,8 @@ luajit test/rig_spec.lua                           # the Lua rig against rig.py,
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
-luajit test/match_spec.lua                         # the match: football-game's own canary on the copy, the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass (a minute or two)
+luajit test/match/run.lua -q                       # the match's own tests (373 of them, from football-game, and this repo's since): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
 .venv/bin/python tools/export_engine.py --check    # rigid pieces against rig.py's own build of each pose
 tools/playground.sh smoke                          # the engine through every pose, some keepie-uppies, a run and a pass, no errors in its log
@@ -345,7 +354,8 @@ tools/shot.mjs out.png 'pose=cheer_1&still=1'      # a still of the browser buil
 | `playground/play/keepy.lua` | keepie-uppies: the ball, the touches (feet, knees, head), his body |
 | `playground/play/kick.lua` | kicking: the game's run, dribble, button, ball and aftertouch, and his pose from them |
 | `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`, and `THRU` in the match) |
-| `playground/match/` | `football-game`'s match, copied by `tools/sync_match.sh`; do not edit |
+| `playground/match/` | the match (rules, ball, keepers, brains): from `football-game`, this repo's now |
+| `test/match/`, `tools/check_sim_purity.sh` | the match's own tests and its purity check |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |

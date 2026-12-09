@@ -115,6 +115,19 @@
 --   ctl_roll        1 while the ball rolls freely between two carry touches
 --   ctl_run         1 while he is running with the ball, 0 while standing
 --   ctl_idle        ticks in a row the stick has been let go while running
+--   ctl_lead, ctl_l0, ctl_bump, ctl_since, ctl_pace, ctl_tick
+--                   THE PROD (dribble.prod, dribble.lua): how far beyond the
+--                   carry spot the ball is; the touch it is on (from ctl_l0,
+--                   knocked ctl_bump on, ctl_since of a stride ago); his pace
+--                   a tick ago; the tick all that was last worked out on
+-- His stride, kept by M.move for every player, whoever has the ball:
+--   stride          how far through the two steps of his run he is, 0 to 1
+--                   (dribble.prod_stride metres to the whole of it). The foot
+--                   he kicks with comes through to the ball at
+--                   dribble.prod_at, and from standing he sets off at
+--                   dribble.prod_from. A view runs his legs by it, so that a
+--                   boot is at the ball when the ball is touched.
+--   stride_step     how much of that this tick's step was
 --   up_t            (plan 83) the tick he last took a ball out of the air on
 --                   his body (dribble.lua, THE BALL NEVER HITS A MAN); absent
 --                   = never. head.lua: a ball he is bringing down is headed
@@ -201,6 +214,14 @@ function M.init(p)
 	p.ctl_roll = 0
 	p.ctl_run = 0
 	p.ctl_idle = 0
+	p.ctl_lead = 0
+	p.ctl_l0 = 0
+	p.ctl_bump = 0
+	p.ctl_since = 0
+	p.ctl_pace = 0
+	p.ctl_tick = -1
+	p.stride = 0
+	p.stride_step = 0
 	p.turn_from = 0
 	p.turn_ticks = 0
 	p.turn_lead = 0
@@ -412,6 +433,7 @@ function M.move(state, p, dir)
 	if not finite(speed) or speed < 0 then
 		speed = 0
 	end
+	local stood = not (speed > 0)
 	if p.watch_ticks > 0 then
 		-- standing on the spot, watching his shot: no step and no turn
 		p.watch_ticks = p.watch_ticks - 1
@@ -459,6 +481,26 @@ function M.move(state, p, dir)
 		p.x, p.y = 0, 0
 		p.speed, p.vx, p.vy = 0, 0, 0
 	end
+
+	-- His stride, by the ground he has really covered. From standing he sets
+	-- off on the foot he kicks with: it is the first through, and to the ball
+	-- if he has it (dribble.lua THE PROD).
+	local whole_stride = cfg.dribble.prod_stride or 0
+	local step = 0
+	if whole_stride > 0 then
+		local dx, dy = p.x - x0, p.y - y0
+		step = sqrt(dx * dx + dy * dy) / whole_stride
+		if not finite(step) or step > 0.5 then
+			step = 0
+		end
+		local at = p.stride or 0
+		if stood and step > 0 then
+			at = cfg.dribble.prod_from or 0
+		end
+		at = at + step
+		p.stride = at - floor(at)
+	end
+	p.stride_step = step
 end
 
 -- The aeroplane's S (plan 42): which way he runs this tick, or nil once

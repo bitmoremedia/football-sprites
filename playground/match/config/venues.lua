@@ -44,7 +44,7 @@ return {
 			-- ball), so a reset gives the same shot. Move them with
 			-- pitch.length to keep that.
 			ball_spawn_x = -3.0, -- m
-			player_spawn_x = -3.3, -- m (-3.3 since plan 91, was -3.54)
+			player_spawn_x = -3.86, -- m (-3.86 in this repo, with its carry_distance 0.86; football-game's was -3.3 since plan 91, -3.54 before)
 		},
 	},
 }

@@ -26,10 +26,15 @@ do
 	check(ok, "football-game's own canary passes on the copy: " .. tostring(why))
 end
 
--- the pad a spec plays with: up the pitch, round a bit, a tap now and then and a hold now and then
+-- the pad a spec plays with: up the pitch, round a bit, a tap now and then and a hold now
+-- and then, and the stick let go for most of a second every few (he stops, with the ball
+-- if he has it)
 local function pad_at(t)
 	local a = math.floor(t / 90) % 8 * math.pi / 4
 	local kick = (t % 150) < 3 or (t % 400 > 380)
+	if t % 210 >= 160 then
+		return { mx = 0, my = 0, kick = false }
+	end
 	return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = kick }
 end
 
@@ -92,19 +97,32 @@ local function play(seed, human, ticks)
 	local st = S.st
 	local seen, worst_under, worst_mid, worst_step, worst_turn = {}, 0, 0, 0, 0
 	local ok_finite, ok_place, ok_face = true, true, true
-	local worst_out, waiting, ok_spot = 0, 0, true
+	local worst_out, worst_legs, running, ok_ball = 0, 0, 0, true
 	local last = {}
 	for t = 1, ticks do
 		match.tick(S, human and pad_at(t) or nil)
 		st = S.st
-		-- the ball as it is drawn: in front of the boots of the man who has it, never far
-		-- from the match's own, and on its spot at a restart
-		local mx, my = match.ball(S, 1)
-		local sx, sy = match.ball_shown(S, 1)
-		local out = math.sqrt((sx - mx) ^ 2 + (sy - my) ^ 2)
-		worst_out = math.max(worst_out, out)
-		waiting = st.fixture.restart and waiting + 1 or 0
-		ok_spot = ok_spot and (waiting < 20 or out == 0)
+		-- the ball is drawn exactly where the match has it (bigger, and that much higher)
+		local mx, my, mz = match.ball(S, 1)
+		local sx, sy, sz = match.ball_shown(S, 1)
+		ok_ball = ok_ball and sx == mx and sy == my and near(sz - mz, (S.size - 1) * S.r, 1e-12)
+		-- and the match has it in front of the boots of the man who has it, prodded on as he runs
+		local own = st.ball.owner ~= 0 and st.ball.held_by == 0 and st.players[st.ball.owner]
+		if own and own.ctl_tick == st.tick then
+			local ahead = (st.ball.x - own.x) * own.fx + (st.ball.y - own.y) * own.fy
+			worst_out = math.max(worst_out, ahead)
+			-- flat out with it for a while, his legs are on the match's stride: a boot is there at the touch
+			local b = S.men[st.ball.owner].body
+			running = (own.move_dir ~= 0 and own.stride_step > 0.02) and running + 1 or 0
+			if running > 20 then
+				worst_legs = math.max(worst_legs, math.abs((b.phase - own.stride + 0.5) % 1 - 0.5))
+			end
+			if own.ctl_lead > 0.1 then
+				seen.prods = (seen.prods or 0) + 1
+			end
+		else
+			running = 0
+		end
 		for i, pl in ipairs(st.players) do
 			local c, b = S.men[i], S.men[i].body
 			local p = match.pose(S, i, 1)
@@ -116,9 +134,6 @@ local function play(seed, human, ticks)
 			local gx, gy = match.world(S, pl.x, pl.y, 0)
 			ok_place = ok_place and x == gx and y == gy
 			ok_face = ok_face and near(yaw, math.atan2(pl.fy, pl.fx), 1e-12)
-			if b.lead > 0.05 then
-				seen.prods = (seen.prods or 0) + 1
-			end
 			if b.trap and not b.trap.off and st.tick - b.trap.t == kick.tune.trap_on then
 				seen.foot_on_ball = (seen.foot_on_ball or 0) + 1
 			end
@@ -185,7 +200,7 @@ local function play(seed, human, ticks)
 		end
 	end
 	return S, seen, { under = worst_under, mid = worst_mid, step = worst_step, turn = worst_turn, finite = ok_finite, place = ok_place, face = ok_face,
-		out = worst_out, spot = ok_spot }
+		out = worst_out, legs = worst_legs, ball = ok_ball }
 end
 
 for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
@@ -196,10 +211,11 @@ for _, run in ipairs({ { 3, false }, { 3, true }, { 11, false } }) do
 	check(w.finite, name .. ": every pose is whole numbers of angles")
 	check(w.place, name .. ": every man is drawn exactly where the match has him")
 	check(w.face, name .. ": and facing exactly as it has him")
-	-- (a touch made before the last is quite caught up is a little further than one touch: the 0.01)
-	local reach = kick.tune.carry + (S.size - 1) * S.r - S.k * st.cfg.dribble.carry_distance + kick.tune.push
-	check(w.out > 0.2 and w.out <= reach + 0.01, (name .. ": the ball is drawn in front of the boots of the man who has it, and no further than a touch on (%.3f of %.3f m)"):format(w.out, reach))
-	check(w.spot, name .. ": and on its spot at a restart")
+	local dc = st.cfg.dribble
+	check(w.ball, name .. ": the ball is drawn exactly where the match has it")
+	check(w.out > dc.carry_distance + dc.prod_distance * 0.9 and w.out <= dc.carry_distance + dc.prod_distance * 1.05,
+		(name .. ": the match's ball is prodded on in front of the man who has it, and no further than a prod (%.3f m ahead at the most)"):format(w.out))
+	check(w.legs < 0.02, (name .. ": flat out with the ball his legs are on the match's stride (%.4f of a stride off at the most)"):format(w.legs))
 	check((seen.prods or 0) > 0, name .. ": men prod it on as they run (" .. (seen.prods or 0) .. " ticks)")
 	if run[2] then
 		check((seen.foot_on_ball or 0) > 0, name .. ": and a man who stops with it puts his foot on it (" .. (seen.foot_on_ball or 0) .. ")")

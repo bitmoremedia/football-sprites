@@ -79,6 +79,22 @@
 --   velocity the ball is WRITTEN to the carry spot every tick (and given his
 --   velocity), no turn is judged and stopping keeps it. It is never written
 --   across the netting or onto the woodwork of a goal: that is a contact.
+-- THE PROD (dribble.prod = 1, sticky only; this repo's, from the playground's
+--   kicking: play/kick.lua). The sticky ball is not dead on the carry spot as
+--   he runs: he prods it on. Once a stride, as the foot he kicks with comes
+--   through (his stride passes dribble.prod_at: player.lua keeps it), the
+--   ball is knocked prod_distance further ahead of the carry spot, quickly
+--   away from him and slowly back, and he has caught it up by the next. The
+--   touch is timed by his stride and not by the grass, so that a boot is
+--   there to make it. It is still his all the while: nothing about who has
+--   the ball changes, no turn loses it, and on a turn it is in front of him
+--   the new way at once, as far on as it was. Not while a kick swing is
+--   open: the touch he is on runs out and no new one is made. With the
+--   stick let go the ball slows quicker than he does and has stopped on the
+--   carry spot when he has. Held up by a wall or a net he makes no touch.
+--   The ball is written where that puts it, as sticky writes it, and never
+--   nearer a wall, the netting or a post than the carry spot may be.
+--   0 = the ball is dead on the carry spot, as football-game ships it.
 -- HE STEPS ROUND IT (dribble.pivot, sticky only; plan 91: the
 --   owner, 2 Dec 2026: "the ball woudl stay in the same position and the
 --   player would just move around the static ball ever so slightly in the 8
@@ -227,6 +243,7 @@ local player = require("match.sim.player")
 local M = {}
 
 local sqrt = math.sqrt
+local floor = math.floor
 local whole = vec.whole
 local clamp = vec.clamp
 
@@ -607,6 +624,67 @@ local function step_round(state, p, b, dist)
 	player.hold_in(state, p)
 end
 
+-- THE PROD: how far beyond the carry spot player p's ball is now, as he left
+-- it a tick ago (0 if he did not have it then).
+local function prod_lead(state, p)
+	if (p.ctl_tick or -1) ~= state.tick - 1 then
+		return 0
+	end
+	return p.ctl_lead or 0
+end
+
+-- THE PROD, one tick of it for the man who has the ball: returns how far
+-- beyond the carry spot it is to be at the end of this tick.
+local function prod(state, p)
+	local dc = state.cfg.dribble
+	local lead = prod_lead(state, p)
+	if lead == 0 and (p.ctl_tick or -1) ~= state.tick - 1 then
+		p.ctl_l0, p.ctl_bump, p.ctl_since, p.ctl_pace = 0, 0, 0, 0
+	end
+	local push = (dc.prod or 0) >= 1 and length(dc.prod_distance or 0) or 0
+	local pace = sqrt(p.vx * p.vx + p.vy * p.vy)
+	local speed = p.speed
+	if not (push > 0) then
+		lead = 0
+	elseif p.move_dir ~= 0 and speed > 0 and p.vx == speed * p.fx and p.vy == speed * p.fy then
+		-- really running: has his boot come to it in this tick's ground?
+		local step = p.stride_step or 0
+		local now = (p.stride or 0) - (dc.prod_at or 0)
+		now = now - floor(now)
+		if step > 0 and now < step and not (p.swing_ticks > 0) then
+			p.ctl_l0, p.ctl_bump, p.ctl_since = lead, push, now
+		else
+			p.ctl_since = (p.ctl_since or 0) + step
+		end
+		local u = p.ctl_since
+		if u > 1 then
+			u = 1
+		end
+		-- knocked on and caught up within a stride: quickly away, slowly back
+		lead = (p.ctl_l0 or 0) * (1 - u) + (p.ctl_bump or 0) * 6.75 * u * (1 - u) * (1 - u)
+	else
+		-- the stick let go (or a wall holds him up): it slows quicker than he
+		-- does, and stops where he does
+		local was = p.ctl_pace or 0
+		local q = 0
+		if was > 0 and pace > 0 then
+			q = pace / was
+			if q > 1 then
+				q = 1
+			end
+		end
+		lead = lead * q * q
+		p.ctl_l0, p.ctl_bump, p.ctl_since = lead, 0, 0
+	end
+	if not (lead >= 0) then
+		lead = 0
+	end
+	p.ctl_pace = pace
+	p.ctl_lead = lead
+	p.ctl_tick = state.tick
+	return lead
+end
+
 -- Player p owns the ball: range, turn, stop, then what his feet do to it.
 -- (ox, oy) is given only on the tick he gathers it (see guide): the ball
 -- counts as being at the point where his foot meets it.
@@ -666,7 +744,7 @@ local function control(state, p, b, ox, oy)
 		if sticky then
 			local pivot = whole(dc.pivot or 0, 0)
 			if pivot >= 2 or (pivot == 1 and standing) then
-				step_round(state, p, b, length(dc.carry_distance))
+				step_round(state, p, b, length(dc.carry_distance) + prod_lead(state, p))
 			end
 		end
 		p.ctl_ticks = whole(dc.turn_drag_ticks, 1)
@@ -699,7 +777,7 @@ local function control(state, p, b, ox, oy)
 	-- 3. The ball.
 	local dist = length(dc.carry_distance)
 	if sticky then
-		if pin(state, p, b, dist) then
+		if pin(state, p, b, dist + prod(state, p)) then
 			p.ctl_ticks = 0
 			p.ctl_roll = 0
 		end

@@ -29,6 +29,7 @@ return {
 	whole = {
 		"dribble.release_on_stop",
 		"dribble.sticky",
+		"dribble.prod",
 		"dribble.pivot", -- (plan 91)
 		"kick.bar_min_shooting", -- (plan 99: a rating, 1 to 10)
 		"sandbox.player_spawn_dir",
@@ -208,6 +209,11 @@ return {
 		["dribble.regather_lockout_ticks"] = { 0, 120, 1 },
 		["dribble.lose_radius"] = { 0.5, 8, 0.05 }, -- m
 		["dribble.sticky"] = { 0, 1, 1 },
+		["dribble.prod"] = { 0, 1, 1 },
+		["dribble.prod_distance"] = { 0, 2, 0.01 }, -- m
+		["dribble.prod_stride"] = { 1, 12, 0.01 }, -- m
+		["dribble.prod_at"] = { 0, 1, 0.01 },
+		["dribble.prod_from"] = { 0, 1, 0.01 },
 		-- not below 2: at 1 the press tick itself is already the power kick, so
 		-- no press could be a pass. 30 is half a second, already a slow button
 		["kick.hold_ticks"] = { 2, 30, 1 },

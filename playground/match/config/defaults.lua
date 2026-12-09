@@ -172,7 +172,7 @@ return {
 		settle_ticks = 6, -- ticks a gathered ball takes to come to his feet in front of him. UP: a slower, softer first touch you can see. DOWN: it snaps to his feet (1 = at once).
 
 		-- running with it
-		carry_distance = 0.3, -- (0.3 since plan 91, was 0.54: the owner, 2 Dec 2026, "the ball much closer to the players feet", and after playing it, "this is so much better, klets make it offical". The full model, sticky 0, was built and is tested at 0.54 and is NOT sound this close: a ball run into a post can come back through him, and turn_reach_135 no longer sits inside the band. Re-work it before sticky 0 is ever shipped.) m ahead of him: the closest the ball comes while he runs, and where it rests when he stands. UP: he carries it further from his body. DOWN: tighter to his toes. [size trial, 22 Nov 2026: was 0.5]
+		carry_distance = 0.86, -- (0.86 in this repo, for its footballer: football-game's 0.3 is inside his boots. The playground's kicking carries it 0.27 of its metres ahead, 0.73 here, and the match's ball is drawn half as big again, which wants 0.13 more.) m ahead of him: the closest the ball comes while he runs, and where it rests when he stands. UP: he carries it further from his body. DOWN: tighter to his toes. What football-game said of its own 0.3: (0.3 since plan 91, was 0.54: the owner, 2 Dec 2026, "the ball much closer to the players feet", and after playing it, "this is so much better, klets make it offical". The full model, sticky 0, was built and is tested at 0.54 and is NOT sound this close: a ball run into a post can come back through him, and turn_reach_135 no longer sits inside the band. Re-work it before sticky 0 is ever shipped.) m ahead of him: the closest the ball comes while he runs, and where it rests when he stands. UP: he carries it further from his body. DOWN: tighter to his toes. [size trial, 22 Nov 2026: was 0.5]
 		push_distance = 0.33, -- m further ahead that each touch knocks it before he catches it up. The band and the touch rhythm (about 2.4 touches a second) come from this and the grass, not from his pace: plan 10 measured the same at 12.7 m/s as at 8. UP: bigger, rarer touches, the ball runs away from him more, it rolls on faster when he lets go, and fewer sharp turns come off (see turn_reach). DOWN: little pitter-patter touches, close to glued. [size trial, 22 Nov 2026: was 0.25]
 
 		-- turning. The ball runs between carry_distance and carry_distance +
@@ -196,6 +196,11 @@ return {
 		regather_lockout_ticks = 20, -- ticks after losing or letting go of the ball before he can gather any ball again. UP: a lost ball really is lost, he cannot snatch it straight back. DOWN: he is on it again almost at once.
 		lose_radius = 2.65, -- m. If the ball ever gets further from him than this it is no longer his. UP: he keeps a ball that has got away from him for longer. Keep it above gather_radius. [size trial, 22 Nov 2026: was 2.0]
 		pivot = 1, -- (plan 91; only with sticky 1) 1 = when he turns from standing, the ball stays where it lies and he steps round it to stand behind it for his new facing; 2 = the same on every turn, running too; 0 = as before: he turns on the spot and the ball swings round to the front of him
+		prod = 1, -- (this repo's; sticky only) 1 = THE PROD (match/sim/dribble.lua): running with the sticky ball he prods it on, once a stride, and catches it up; it is still pinned to him in every other way. 0 = the ball is dead on the carry spot, as football-game ships it.
+		prod_distance = 0.38, -- m further ahead of the carry spot that each prod knocks the ball (the playground's kicking: 0.14 of its metres). UP: bigger touches, the ball gets further from him. DOWN: closer to glued. 0 = no prod.
+		prod_stride = 5.67, -- m, the ground the two steps of his run cover (the playground's run cycle, 2.1 of its metres; football-game's own figure for its sprites was 5.7). The prods are this far apart. A view must run his legs by state.players[i].stride for a boot to be at the ball when it is touched.
+		prod_at = 0.66, -- 0..1, how far through his stride the foot he kicks with comes through to the ball: that is when it is prodded
+		prod_from = 0.44, -- 0..1, where in his stride he sets off from standing: his kicking foot is the first through, and the first prod comes at once
 		sticky = 1, -- 1 = assist mode: the ball is pinned in front of his feet, no turn loses it and stopping keeps it. 0 = everything above applies. 1 since 22 Nov 2026 by the owner's call, to make testing shots easier; the sim tests still run the full model (test/support.lua).
 
 		-- a ball he cannot gather (too high, or one that comes back at him
@@ -478,7 +483,7 @@ return {
 		ball_spawn_mode = 0, -- 0 = respawn on the point above; 1 = in front of player 1
 		ball_spawn_ahead = 2.0, -- m ahead of player 1 along his facing (mode 1) [size trial, 22 Nov 2026: was 1.5]
 		spawn_inset = 2.0, -- m inside the pitch lines the respawn point is kept
-		player_spawn_x = 25.2, -- (25.2 since plan 91, was 24.96) m (dribble.carry_distance behind the ball spawn; move the two together: he has the ball at his feet at once and can shoot straight from a reset)
+		player_spawn_x = 24.64, -- (24.64 in this repo, with its carry_distance 0.86; football-game's was 25.2 since plan 91, 24.96 before) m (dribble.carry_distance behind the ball spawn; move the two together: he has the ball at his feet at once and can shoot straight from a reset)
 		player_spawn_y = -4.0, -- m (in line with the ball)
 		player_spawn_dir = 1, -- direction index 1..8 the player faces at start
 		keeper_spawn_depth = 1.6, -- m in front of the +x goal line: his set position at the start and after a respawn [size trial, 22 Nov 2026: was 1.2]

@@ -359,7 +359,9 @@ end
 
 -- Fields that may be absent (absent reads as 0), but are numbers when there:
 -- plan 65's and plan 67's, so a snapshot from before them still restores.
-local MAYBE_PLAYER_NUMBERS = { "floored", "floor_dir", "run_lock", "chip_wait", "back_x", "back_y", "cel_at", "cel_end", "up_t" } -- (plan 79: back_x .. cel_end only while he runs back after a goal; plan 83: up_t)
+local MAYBE_PLAYER_NUMBERS = { "floored", "floor_dir", "run_lock", "chip_wait", "back_x", "back_y", "cel_at", "cel_end", "up_t",
+	"stride", "stride_step", "ctl_lead", "ctl_l0", "ctl_bump", "ctl_since", "ctl_pace", "ctl_tick" } -- (the prod: absent in a snapshot from before it)
+local _ = nil -- (plan 79: back_x .. cel_end only while he runs back after a goal; plan 83: up_t)
 local MAYBE_KEEPER_NUMBERS = { "k_take", "k_got", "k_foul", "k_man", "k_owe", "k_vx", "k_back", "k_shot", "k_beat", "k_beat_y", "k_beat_z", "k_fp", "k_fd", "k_ft" } -- (k_fp, k_fd, k_ft: plan 82 B, keeper_feet.lua)
 local MAYBE_BALL_NUMBERS = { "chip_by", "chip_t", "chip_s", "chip_k", "at_long", "at_full", "fly_dn", "fly_drop", "bend", "bend_i", "bend_n", "bend_late", "bar_wait" } -- (plan 67, match/sim/chip.lua; plan 68; plan 69, match/sim/free_kick.lua)
 

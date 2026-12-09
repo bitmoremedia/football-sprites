@@ -205,9 +205,18 @@
 --   does. A free ball within config.dribble.gather_radius of his centre, from
 --   any side, becomes his and the speed it had is thrown away; it then comes
 --   to the CARRY SPOT config.dribble.carry_distance in front of his feet
---   (0.3 m since plan 91; with dribble.sticky 1, what the game ships with,
---   it is held there, and with dribble.pivot a turn leaves the ball where it
---   lies and moves HIM round it: match/sim/dribble.lua HE STEPS ROUND IT).
+--   (0.86 m in this repo, 0.3 in football-game since its plan 91; with
+--   dribble.sticky 1, what the game ships with, it is held there, and with
+--   dribble.pivot a turn leaves the ball where it lies and moves HIM round
+--   it: match/sim/dribble.lua HE STEPS ROUND IT). With dribble.prod 1, this
+--   repo's and shipped, the sticky ball is not dead on the carry spot as he
+--   runs: once a stride he prods it up to dribble.prod_distance further
+--   ahead and catches it up (match/sim/dribble.lua THE PROD). Every player
+--   has a stride (0..1, how far through the two steps of his run he is) and
+--   stride_step (how much of it this tick was): the prod comes as it passes
+--   dribble.prod_at, so a view that runs his legs by it has a boot at the
+--   ball when the ball is touched. ctl_lead (and ctl_l0, ctl_bump,
+--   ctl_since, ctl_pace, ctl_tick) are the prod's bookkeeping: internal.
 --   Running, he plays it on with small touches so that it stays between
 --   carry_distance and carry_distance + push_distance ahead of him; standing,
 --   it lies dead on the carry spot. Turning keeps the ball only if it was

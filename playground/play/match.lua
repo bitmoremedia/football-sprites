@@ -1,9 +1,9 @@
 -- football-game's 11 v 11 match, for the playground's footballers to play.
 --
--- The match itself is football-game's, brought over unchanged in playground/match/
--- (tools/sync_match.sh): its rules, its ball, its goals, its keepers, and both teams'
--- brains. This is only the way in and out of it: a pad in, and what it has decided out,
--- in this world's places. Plain Lua, no engine calls (test/match_spec.lua runs it).
+-- The match itself is playground/match/ (from football-game, and this repo's now: see
+-- its SOURCE): its rules, its ball, its goals, its keepers, and both teams' brains. This
+-- is only the way in and out of it: a pad in, and what it has decided out, in this
+-- world's places. Plain Lua, no engine calls (test/match_spec.lua runs it).
 --
 -- Nothing here writes to the match's state, and nothing it says is smoothed: a man is
 -- where the match has him and faces as it has him. Between two of its ticks he is drawn
@@ -56,9 +56,7 @@ function M.new(opts)
 		frame = {}, inputs = {},
 	}
 	local b = st.ball
-	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 },
-		-- (the view's, play/match_pose.lua: how far from the match's ball it is drawn while a man has it, and which way)
-		ox = 0, oy = 0, pox = 0, poy = 0, out = 0, own = 0, hx = 0, hy = -1, cut = false }
+	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
 	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
 	S.ball.px, S.ball.py, S.ball.pz = S.ball.x, S.ball.y, S.ball.z
 	for i, p in ipairs(st.players) do
@@ -142,8 +140,7 @@ function M.tick(S, pad)
 	b.x, b.y, b.z = M.world(S, g.x, g.y, g.z + st.cfg.ball.radius)
 	b.vx, b.vy = S.k * g.vy, -S.k * g.vx
 	local dx, dy, dz = b.x - b.px, b.y - b.py, b.z - b.pz
-	b.cut = dx * dx + dy * dy + dz * dz > cut2
-	if b.cut then
+	if dx * dx + dy * dy + dz * dz > cut2 then
 		b.px, b.py, b.pz = b.x, b.y, b.z
 	end
 	ball_turn(S, b, g.spin or 0)
@@ -174,14 +171,11 @@ function M.ball(S, part)
 	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
 end
 
---- The ball then, as it is drawn: M.BALL times the size (and that much higher, to be on
--- the grass when the match's is), and while a man has it at his feet, in front of his
--- boots and prodded on as he runs (play/match_pose.lua). The match's own ball is M.ball.
+--- The ball then, as it is drawn: where the match has it, M.BALL times the size, and
+-- that much higher, to be on the grass when the match's is.
 function M.ball_shown(S, part)
-	local b = S.ball
-	local u = part or 1
-	local x, y, z, q = M.ball(S, u)
-	return x + b.pox + (b.ox - b.pox) * u, y + b.poy + (b.oy - b.poy) * u, z + (S.size - 1) * S.r, q
+	local x, y, z, q = M.ball(S, part or 1)
+	return x, y, z + (S.size - 1) * S.r, q
 end
 
 --- How fast the ball is going over the grass (m/s here): for a camera to look ahead by
