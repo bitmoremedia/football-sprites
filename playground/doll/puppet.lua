@@ -13,7 +13,7 @@ local V4 = vmath.vector4
 -- A footballer's shadow is thrown by a low sun: this far along the ground (x, y here: in
 -- the game's view, to the screen's right and down it) for each metre a point of him is up.
 -- The ball's shadow is not thrown: it is straight under the ball.
-M.CAST = { -0.83, 0.67 }
+M.CAST = { -0.62, 0.5 }
 
 --- A puppet of the model component at `model`, with its shadow's at `shadow` (or nil)
 function M.new(model, shadow)
@@ -24,6 +24,7 @@ function M.new(model, shadow)
 	end
 	len = math.sqrt(len)
 	go.set(model, "light", V4(L[1] / len, L[2] / len, L[3] / len, data.look.band))
+	c.shadow, c.thrown = shadow, 1
 	if shadow then
 		go.set(shadow, "thrown", V4(M.CAST[1], M.CAST[2], 0, 0))
 	end
@@ -78,6 +79,15 @@ function M.shape(c, x, y, z, deep, tall, tilt)
 	for j = 1, #c.urls do
 		go.set(c.urls[j], "stand", stand)
 		go.set(c.urls[j], "shape", shape)
+	end
+end
+
+--- A footballer's shadow thrown k of the way it is (1: as CAST has it; 0: straight under
+-- him). A man laid on the grass is all but on his shadow.
+function M.thrown(c, k)
+	if c.shadow and math.abs(k - c.thrown) > 0.004 then
+		c.thrown = k
+		go.set(c.shadow, "thrown", V4(M.CAST[1] * k, M.CAST[2] * k, 0, 0))
 	end
 end
 

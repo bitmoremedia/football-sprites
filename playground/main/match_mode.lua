@@ -30,6 +30,7 @@ local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
 local RING_M, RING_REACH_M = 0.66, 0.2
 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
+local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
 local BALL = 1.5 -- the ball is drawn this many times the match's own (which is hard to see from the match's distance)
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
 
@@ -211,6 +212,7 @@ function M.update(self, dt, tools)
 		if seen then
 			drawn = drawn + 1
 			puppet.pose(c, match.pose(S, i, u), false)
+			puppet.thrown(c, LAID + (1 - LAID) * match.upright(S, i, u))
 			if game then
 				puppet.shape(c, x, y, 0, gameview.depth, gameview.tall, gameview.tilt)
 			else

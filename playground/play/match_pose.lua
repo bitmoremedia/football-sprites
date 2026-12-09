@@ -377,6 +377,13 @@ function M.end_of(p, far, hands)
 	return h.x + h.R[3] * 0.1, h.y + h.R[6] * 0.1, h.z + h.R[9] * 0.1
 end
 
+--- How upright man i is a part of the way through the latest tick: 1 on his feet, 0 laid
+-- flat (a keeper down, a slide, a man floored), and between as he goes over or gets up
+function M.upright(S, i, u)
+	local b = S.men[i].body
+	return max(0, min(1, b.paz + (b.az - b.paz) * u))
+end
+
 --- Man i's pose a part (0 to 1) of the way through the latest tick, for doll/rig.lua (its
 -- root is placed: show it with ground = false). Reads S and changes nothing but its own
 -- scratch tables: the pose returned is his until the next call for him.

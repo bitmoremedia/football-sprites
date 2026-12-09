@@ -168,6 +168,11 @@ function M.pose(S, i, part)
 	return body.pose(S, i, part or 1)
 end
 
+--- How upright he is then: 1 on his feet, 0 laid flat on the grass
+function M.upright(S, i, part)
+	return body.upright(S, i, part or 1)
+end
+
 --- The man the pad drives (his index), or nil
 function M.driven(S)
 	local c = S.human and S.st.control and S.st.control[1]

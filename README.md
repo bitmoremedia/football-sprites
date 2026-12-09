@@ -285,8 +285,9 @@ for the desktop with the frame rate uncapped.
   `main/match_mode.lua`), to be seen from the match's distance. The match
   itself still plays its own ball.
 - Every footballer's shadow is thrown long across the grass by a low sun
-  (`CAST` in `doll/puppet.lua`), in the match and out of it. The ball's is
-  straight under it.
+  (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
+  the grass (a keeper down, a slide, a man floored) throws his much less
+  (`LAID` in `main/match_mode.lua`). The ball's is straight under it.
 - Under `MENU` while it is on: `PLAY` (you against the computer, or the
   computer against itself) and `COST`, which has the name bar say how many men
   were drawn, what the match's ticks and the posing cost a frame in
