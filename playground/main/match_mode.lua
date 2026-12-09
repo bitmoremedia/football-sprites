@@ -34,6 +34,13 @@ local RING_M, RING_REACH_M = 0.66, 0.2
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
 local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
+-- CONTROL HIM's CROSSES (this repo's camera; football-game's goes after the ball there too,
+-- on a pitch two thirds as wide): the ball is put down 41 to 47 m from him, far outside a
+-- picture that follows it, and is on him two thirds of a second after it is struck. So with
+-- crosses on the picture holds both: it is aimed half way between him and the ball, and
+-- drawn back as far as keeps them both in it with this much of the match's to spare round
+-- them (quickly out, at OUT a second, and in again at IN), never further than ZOOM goes.
+local CROSS_SPARE_M, CROSS_OUT, CROSS_IN = 5, 6.0, 2.0
 
 local KITS = {
 	data.colours, -- the home side: as he is
@@ -125,7 +132,7 @@ function M.start(self, opts)
 	lines(match.lines(S)) -- (the match's pitch on the grass)
 	self.match, self.match_part = S, 1
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
-	self.cx, self.cy = nil, nil
+	self.cx, self.cy, self.cross_wide = nil, nil, nil
 end
 
 --- Run it on n ticks with nobody at the pad (a picture of a moment of it)
@@ -198,6 +205,12 @@ function M.update(self, dt, tools)
 	end
 	local L, W = match.pitch(S)
 	local wx, wy = math.max(-W, math.min(W, bx + ax)), math.max(-L, math.min(L, by + ay))
+	local both = match.crosses(S) and game -- (the kick-about's crosses: him and the ball, see CROSS_SPARE_M)
+	local hx, hy
+	if both then
+		hx, hy = match.place(S, 1, u)
+		wx, wy = (hx + bx) / 2, (hy + by) / 2
+	end
 	if self.match_end == 1 then -- (for pictures: the far end's penalty area, not the ball)
 		local _, area = match.lines(S)
 		wx, wy = 0, -(L - area[1] * 0.75)
@@ -205,7 +218,7 @@ function M.update(self, dt, tools)
 		wx, wy = 0, (self.match_end == 3 and 1 or -1) * (L - END_M * S.k)
 	end
 	local k = 1 - math.exp(-FOLLOW_RATE * dt)
-	if self.fixed_t or not self.cx or (wx - self.cx) ^ 2 + (wy - self.cy) ^ 2 > (SNAP_M * S.k) ^ 2 then
+	if self.fixed_t or not self.cx or (not both and (wx - self.cx) ^ 2 + (wy - self.cy) ^ 2 > (SNAP_M * S.k) ^ 2) then
 		k = 1
 	end
 	self.cx = (self.cx or wx) + (wx - (self.cx or wx)) * k
@@ -225,6 +238,21 @@ function M.update(self, dt, tools)
 	if game then
 		local v, Wd, H = kick.game.view, window.get_size()
 		local z = (self.game_zoom or 1) * S.k
+		-- (with crosses: drawn back as far as holds him and the ball)
+		local wide = 1
+		if both then
+			local deep = self.one_camera and gameview.depth or 1
+			local h0 = (H > Wd and v.portrait_span_m * z / 2 * H / math.max(Wd, 1) or v.landscape_span_m * z / 2) / deep
+			local w0 = H > Wd and v.portrait_span_m * z / 2 or v.landscape_span_m * z / 2 * Wd / math.max(H, 1)
+			local spare = CROSS_SPARE_M * S.k
+			-- (a ball in the air is drawn up the picture by its height)
+			wide = math.max(1, (math.abs(hx - bx) / 2 + spare) / w0, (math.abs(hy - by) / 2 + bz / deep + spare) / h0)
+			wide = math.min(wide, math.max(1, M.zoom_out() / (self.game_zoom or 1)))
+		end
+		local was = self.cross_wide or wide
+		local rate = self.fixed_t and 1 or 1 - math.exp(-(wide > was and CROSS_OUT or CROSS_IN) * dt)
+		self.cross_wide = was + (wide - was) * rate
+		z = z * self.cross_wide
 		local view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, self.cx, self.cy, 0)
 		local stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
 		if H > Wd then

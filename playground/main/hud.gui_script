@@ -52,6 +52,18 @@ local RATINGS = {
 local WHO = { "you", "team_1", "team_2" }
 local WHO_NAME = { you = "YOU", team_1 = "YOUR TEAM", team_2 = "OPPOSITION" }
 local WHO_NAME_CPU = { team_1 = "HOME TEAM", team_2 = "AWAY TEAM" } -- (nobody at the pad)
+-- CONTROL HIM (the match's kick-about) has two men: yours, with a man's ratings, and the
+-- other side's keeper, with a keeper's. They are the match's own YOU and OPPOSITION.
+local WHO_ABOUT = { "you", "team_2" }
+local WHO_NAME_ABOUT = { you = "YOU", team_2 = "KEEPER" }
+
+-- is this row of the ratings page (one of RATINGS) one of whoever the page is showing?
+local function row_shown(self, r)
+	if self.state.about then
+		return (r[3] == true) == (self.who == "team_2") -- (the keeper has a keeper's, and you a man's)
+	end
+	return not (r[3] and self.who == "you") -- (the man you drive is never the keeper)
+end
 local LOST_FRAMES = 30 -- a finger not heard of for this long has gone
 
 -- the page's safe-area insets as "top,right,bottom,left,canvas width" in CSS pixels
@@ -116,11 +128,15 @@ end
 
 -- what the ratings page says: whose it is showing, and each of their ratings
 local function ratings_text(self)
-	local human = self.state.human
+	local about = self.state.about
+	local human = self.state.human or about
 	if not human and self.who == "you" then
 		self.who = "team_1"
 	end
-	gui.set_text(self.by_id.who.text, "FOR: " .. ((not human and WHO_NAME_CPU[self.who]) or WHO_NAME[self.who]))
+	if about and self.who == "team_1" then
+		self.who = "you" -- (CONTROL HIM has no team of yours)
+	end
+	gui.set_text(self.by_id.who.text, "FOR: " .. ((about and WHO_NAME_ABOUT[self.who]) or (not human and WHO_NAME_CPU[self.who]) or WHO_NAME[self.who]))
 	local set = (self.state.ratings or {})[self.who] or {}
 	for _, r in ipairs(RATINGS) do
 		gui.set_text(self.by_id["rate_" .. r[1]].text, ("%s  %s"):format(r[2], tostring(set[r[1]] or "")))
@@ -135,8 +151,8 @@ local function style(self)
 		if b.menu and b.page ~= self.page then
 			shown = false -- (MENU's own list, or the page that has its place)
 		end
-		if b.keeper and self.who == "you" then
-			shown = false -- (the man you drive is never the keeper)
+		if b.row and not row_shown(self, b.row) then
+			shown = false -- (the man you drive is never the keeper; CONTROL HIM's keeper has only a keeper's)
 		end
 		if (b.kicking or b.matching or b.about) and not ((b.kicking and kicking) or (b.matching and matching) or (b.about and about)) then
 			shown = false -- (kicking's own buttons while he is kicking, the match's while it is on, CONTROL HIM's in it)
@@ -219,8 +235,10 @@ local function layout(self, force)
 	end
 	ids[#ids + 1] = "kick"
 	if about then
+		ids[#ids + 1] = "crosses"
 		ids[#ids + 1] = "stick"
 		ids[#ids + 1] = "view"
+		ids[#ids + 1] = "ratings"
 	end
 	if kicking then
 		ids[#ids + 1] = "half"
@@ -243,7 +261,7 @@ local function layout(self, force)
 		local pw, side = 250 * u, 46 * u
 		local rows = { "who" }
 		for _, r in ipairs(RATINGS) do
-			if not (r[3] and self.who == "you") then
+			if row_shown(self, r) then
 				rows[#rows + 1] = r
 			end
 		end
@@ -302,19 +320,20 @@ function init(self)
 	-- (a spike: the stick any way at all, or the game's 8 ways; yours, and the computer's men's)
 	button(self, "any_you", "YOU: ANY WAY", { menu = true, matching = true, cmd = "stick" })
 	button(self, "any_cpu", "CPU: 8 WAYS", { menu = true, matching = true })
-	button(self, "ratings", "RATINGS", { menu = true, matching = true })
-	button(self, "who", "FOR: YOU", { menu = true, matching = true, page = "ratings" })
+	button(self, "ratings", "RATINGS", { menu = true, matching = true, about = true })
+	button(self, "who", "FOR: YOU", { menu = true, matching = true, about = true, page = "ratings" })
 	for _, r in ipairs(RATINGS) do
-		local o = { menu = true, matching = true, page = "ratings", keeper = r[3], cmd = "rating", name = r[1] }
+		local o = { menu = true, matching = true, about = true, page = "ratings", row = r, cmd = "rating", name = r[1] }
 		button(self, "less_" .. r[1], "-", o).by = -1
-		button(self, "rate_" .. r[1], r[2], { menu = true, matching = true, page = "ratings", keeper = r[3], quiet = true })
+		button(self, "rate_" .. r[1], r[2], { menu = true, matching = true, about = true, page = "ratings", row = r, quiet = true })
 		button(self, "more_" .. r[1], "+", o).by = 1
 	end
-	button(self, "back", "BACK", { menu = true, matching = true, page = "ratings" })
+	button(self, "back", "BACK", { menu = true, matching = true, about = true, page = "ratings" })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
 	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true, about = true })
+	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
@@ -345,13 +364,13 @@ local function down(self, ptr, b)
 			b.turn = true
 		elseif b.id == "who" then
 			-- (the next of them; with nobody at the pad, of the two sides)
-			local i = 1
-			for n, who in ipairs(WHO) do
+			local i, whose = 1, self.state.about and WHO_ABOUT or WHO
+			for n, who in ipairs(whose) do
 				if who == self.who then
 					i = n
 				end
 			end
-			self.who = WHO[i % #WHO + 1]
+			self.who = whose[i % #whose + 1]
 			ratings_text(self)
 			layout(self)
 		elseif not b.quiet then
@@ -420,9 +439,10 @@ function on_message(self, message_id, message)
 		self.touch.second = message.match == true -- (THRU: the match has a through ball, kicking has not)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
+		gui.set_text(self.by_id.crosses.text, message.crosses and "CROSSES: ON" or "CROSSES: OFF")
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
-		if not message.match then
-			self.page = nil -- (the ratings are the match's)
+		if not (message.match or message.about) then
+			self.page = nil -- (the ratings are the match's, and CONTROL HIM's)
 		end
 		ratings_text(self)
 		layout(self)

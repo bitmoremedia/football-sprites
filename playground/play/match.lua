@@ -216,13 +216,20 @@ end
 -- goals; the ball cannot leave (it comes back off a wall nobody sees, the run-off's width
 -- outside the lines); after a goal he is put back on the ball where he began, M.ABOUT_OUT
 -- m outside the far penalty area and 4 m right of its middle.
+-- CROSSES (opts.crosses, M.set_crosses; the match's sandbox.crosses, football-game's header
+-- practice, match/sim/cross.lua): the ball is crossed in from each wing in turn, again and
+-- again, for him to head or volley (FIRE as it gets to him). It is put down out wide a
+-- moment before it is struck; most are whipped in across the goal in front of him, some
+-- driven in low, the rest played to where he stands. He begins on the edge of the penalty
+-- area, in the middle, and is put back there after a goal.
 M.ABOUT_OUT = 3
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
 -- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
 -- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU); about = true for the
--- kick-about instead (seed, ratings, any and the sizes are its too)
+-- kick-about instead (seed, ratings, any and the sizes are its too), and with it
+-- crosses = true for the ball crossed in to him
 function M.new(opts)
 	opts = opts or {}
 	local about = opts.about == true
@@ -244,7 +251,7 @@ function M.new(opts)
 	if about then
 		over.free_kick = nil -- (the team match's)
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
-		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0 }
+		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0 }
 		over.attrs = { default = about_rated(opts.ratings) }
 		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })
 	else
@@ -290,6 +297,21 @@ function M.set_any(S, any, any_cpu)
 	end
 	assert(S.m:set_tuning("fixture.any_way", any and 1 or 0))
 	assert(S.m:set_tuning("fixture.any_way_cpu", any_cpu and 1 or 0))
+end
+
+--- The kick-about's crosses on or off from now on. It is begun again as its own restart
+-- has it (the match's "reset" of a pad): him on the edge of the penalty area for the first
+-- cross, or back on the ball where he began.
+function M.set_crosses(S, on)
+	if S.about then
+		assert(S.m:set_tuning("sandbox.crosses", on and 1 or 0))
+		S.restart = true
+	end
+end
+
+--- Are they on?
+function M.crosses(S)
+	return S.about == true and S.st.cfg.sandbox.crosses >= 1
 end
 
 --- Give its men those ratings from now on (as M.ratings())
@@ -348,6 +370,7 @@ function M.tick(S, pad)
 	local st, f = S.st, S.frame
 	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false
 	f.through = pad and pad.through or false -- (the pad's second button: the through ball)
+	f.reset, S.restart = S.restart == true, nil -- (the kick-about's own restart, for a tick: M.set_crosses)
 	S.inputs[1] = S.human and f or nil
 	S.events = S.m:step(S.inputs) or S.events
 	st = S.m:state()
@@ -359,6 +382,8 @@ function M.tick(S, pad)
 			S.men[e.player].kick_tick = e.tick or st.tick
 		elseif e.type == "goal" then
 			S.goals = S.goals + 1
+		elseif e.type == "cross" then
+			S.crossed = (S.crossed or 0) + 1 -- (the kick-about's crosses)
 		end
 	end
 

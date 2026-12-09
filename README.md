@@ -149,12 +149,26 @@ heights, held kick and keeper as that match (`match.sized()`,
 - There are no throw-ins or corners: the ball stays in play past the lines, as
   far as the run-off (5 m), where a wall nobody sees turns it back. One lying
   still behind a goal line is fetched back to where he began.
+- `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
+  and volleys (`FIRE` as it gets to him): the match's own header practice
+  (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment
+  before it is struck, each wing in turn: most are whipped in across the goal
+  in front of him, some driven in low, the rest played to where he stands. He
+  begins on the edge of the penalty area, is put back there after a goal, and
+  the next cross comes once the ball is finished with (one that comes to his
+  feet is his to shoot first). On this pitch they come from 41 to 47 m out,
+  further than a picture that follows the ball holds, so with crosses on the
+  camera holds both him and the ball, drawing back as far as that takes
+  (`main/match_mode.lua`, `CROSS_SPARE_M`).
 - `STICK` under `MENU` is the 8 ways or any way at all (the match's
   `sandbox.any_way`, which this repo added), and `VIEW` is the match's.
-- His ratings are `YOU`'s and the keeper's are the `OPPOSITION`'s, as the
-  match's `RATINGS` page last had them.
+- `RATINGS` under `MENU` sets his (`FOR: YOU`: pace, shooting, heading,
+  volley) and the keeper's (`FOR: KEEPER`: agility, speed, handling), 1 to 10,
+  as it goes. They are the match's own `YOU` and `OPPOSITION` ratings, so a
+  change here is the 11 v 11 match's too, and they are kept between visits.
 - `?about=1` (or `--config=playground.about=1`) opens on it, for pictures and
-  the smoke run; with `demo=1` the pad plays by itself.
+  the smoke run; with `demo=1` the pad plays by itself, and `crosses=1` has the
+  crosses on.
 
 **Kicking** (`playground/play/kick.lua`) is what `CONTROL HIM` was before: his
 own session with its own copy of the game's kicking rules, its own ball and

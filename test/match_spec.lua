@@ -979,6 +979,84 @@ do
 	check(laid > 0, "the keeper is drawn off his feet as he dives (" .. laid .. " ticks)")
 end
 
+-- CONTROL HIM's CROSSES: the match's own header practice, switched as it goes
+do
+	local S = match.new({ about = true, seed = 3, any = true })
+	check(not match.crosses(S) and S.st.cfg.sandbox.crosses == 0, "CONTROL HIM begins with the ball at his feet, not crossed in")
+	local x0, y0 = S.st.ball.x, S.st.ball.y
+	for _ = 1, 30 do
+		match.tick(S, { mx = 1, my = 0, kick = false })
+	end
+	match.set_crosses(S, true)
+	match.tick(S, nil)
+	local st = S.st
+	local g = st.geom
+	local p = st.players[1]
+	check(match.crosses(S), "CROSSES has them on")
+	check(near(p.x, g.half_length - st.cfg.pitch.penalty_area_depth, 1e-9) and near(p.y, 0, 1e-9), "and him on the edge of the penalty area, in the middle")
+	local wings, heads, press, wide, served, ok = { 0, 0 }, 0, 0, true, false, true
+	for t = 1, 9000 do
+		local b = st.ball
+		p = st.players[1]
+		local pad = { mx = 0, my = 0, kick = false }
+		if served and b.owner == 0 and b.held_by == 0 then
+			-- (to where the ball will be in a third of a second, and FIRE as it gets to him)
+			local dx, dy = b.x + b.vx * 0.33 - p.x, b.y + b.vy * 0.33 - p.y
+			local n = math.sqrt(dx * dx + dy * dy)
+			if n > 0.4 then
+				pad.mx, pad.my = dx / n, dy / n
+			end
+			if (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2 < 4.5 ^ 2 and press == 0 then
+				press = 4
+			end
+		elseif b.owner == 1 then
+			-- (it came to his feet: at the goal with it, and a shot)
+			local dx, dy = g.half_length - p.x, -p.y
+			local n = math.sqrt(dx * dx + dy * dy)
+			pad.mx, pad.my = dx / n, dy / n
+			if press == 0 and t % 40 == 0 then
+				press = 20
+			end
+		end
+		if press > 0 then
+			press = press - 1
+			pad.kick = true
+		end
+		match.tick(S, pad)
+		st = S.st
+		for _, e in ipairs(S.events) do
+			if e.type == "cross" then
+				served = true
+				wings[e.y > 0 and 1 or 2] = wings[e.y > 0 and 1 or 2] + 1
+				wide = wide and math.abs(e.y) > g.half_width - 10.5 and math.abs(e.y) < g.half_width - 3
+			elseif e.type == "head" then
+				heads = heads + 1
+			end
+		end
+		for i = 1, 2 do
+			ok = ok and finite(match.pose(S, i, 0.5))
+		end
+	end
+	check(wings[1] >= 10 and math.abs(wings[1] - wings[2]) <= 1, "the ball is crossed in again and again, from each wing in turn (" .. wings[1] .. " and " .. wings[2] .. ")")
+	check(S.crossed == wings[1] + wings[2] and wide, "from out wide, 3.5 to 10 m in from the touchline")
+	check(heads > 0 and ok, "he gets his head or his foot to them (" .. heads .. "), and is posed all the while")
+	match.set_crosses(S, false)
+	match.tick(S, nil)
+	st = S.st
+	check(not match.crosses(S) and near(st.ball.x, x0, 1e-9) and near(st.ball.y, y0, 1e-9) and st.ball.owner == 1, "CROSSES off: he is back on the ball where he began")
+	local was = S.crossed
+	for _ = 1, 600 do
+		match.tick(S, nil)
+	end
+	check(S.crossed == was, "and no more come")
+	local C = match.new({ about = true, seed = 3, crosses = true })
+	check(match.crosses(C), "and they may be on from the start")
+	local F = match.new({ seed = 3, human = false })
+	match.set_crosses(F, true)
+	match.tick(F)
+	check(not match.crosses(F), "the 11 v 11 match has none")
+end
+
 print(("%d checks, %d failed"):format(checks, failed))
 print(failed == 0 and "match: all good" or "match: FAILED")
 os.exit(failed == 0 and 0 or 1)
