@@ -176,6 +176,7 @@ local function layout(self, force)
 	if matching then
 		ids[#ids + 1] = "human"
 		ids[#ids + 1] = "cost"
+		ids[#ids + 1] = "view"
 	end
 	ids[#ids + 1] = "kick"
 	if kicking then
@@ -229,6 +230,7 @@ function init(self)
 	button(self, "match", "11 v 11 MATCH", { menu = true, flag = "match" })
 	button(self, "human", "PLAY: YOU v CPU", { menu = true, matching = true })
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
+	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true })
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
@@ -315,6 +317,7 @@ function on_message(self, message_id, message)
 		self.state = message
 		self.touch.second = message.match == true -- (THRU: the match has a through ball, kicking has not)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
+		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
 		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")

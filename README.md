@@ -299,7 +299,20 @@ played by these footballers.
   stride and his legs here run by it, so a boot is at the ball when it is
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
-  boots). The ball is drawn exactly where the match has it.
+  boots).
+- There is one ball: it is drawn exactly where the match has it. For that the
+  match is seen by one camera (`VIEW: ONE CAMERA` under `MENU`, what it
+  starts in): the grass, the men and the ball all as the camera the men are
+  drawn from sees them, so the grass is 0.66 as long up the screen as across
+  it, a run up the pitch covers that much less screen than one across it,
+  and a diagonal run goes 33 degrees up the screen, not 45. `VIEW: MAP` is
+  `football-game`'s way, kept to compare: the grass flat as a map, as long up
+  the screen as across, and each man in his own picture on it
+  (`play/gameview.lua`). No one camera sees both like that, so there a ball
+  within a man's reach is drawn where he is drawn to have it and not where the
+  match has it: off its place about half the time, by 0.25 m on average and
+  0.5 m at the most, and shifting as he steps round it (at a kick-off, as the
+  stick goes round). Kicking's game view (`CONTROL HIM`) is still the map.
 - As he stops with it he puts his foot on it, as in kicking: that is his
   pose, and nothing of the match's.
 - Under `MENU` while it is on: `PLAY` (you against the computer, or the

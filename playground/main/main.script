@@ -55,6 +55,7 @@
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
 --   cost = 1   the name bar says what a frame of it costs
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
+--   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
 local anim = require("doll.anim")
@@ -354,7 +355,7 @@ local function hud(self)
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
-			match = self.match ~= nil, human = self.human, cost = self.cost, pad = self.kick ~= nil or self.match ~= nil })
+			match = self.match ~= nil, human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil })
 	end
 end
 
@@ -395,6 +396,8 @@ local function command(self, id, amount)
 		end
 	elseif id == "cost" then
 		self.cost = not self.cost
+	elseif id == "view" then
+		self.one_camera = not self.one_camera
 	elseif id == "demo" then
 		-- (the next of them, and after the last, none)
 		local i = 0
@@ -517,6 +520,7 @@ function init(self)
 	end
 	self.human = cfg("human", 1) == 1
 	self.cost = cfg("cost", 0) == 1
+	self.one_camera = cfg("one", 1) == 1
 	if cfg("match", 0) == 1 then
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true)

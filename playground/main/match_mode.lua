@@ -30,6 +30,7 @@ local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
 local RING_M, RING_REACH_M = 0.66, 0.2
 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
+local P_OVAL = kick.game.pitch.oval_along -- how round the game's view draws the centre circle and the arcs (the map's stand-in for a camera)
 local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
 local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
 
@@ -123,6 +124,8 @@ function M.stop(self)
 	goals(self, false)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
+	go.set(GROUND, "pitch_c.w", P_OVAL)
+	self.match_oval = P_OVAL
 	self.match = nil
 end
 
@@ -165,7 +168,7 @@ function M.update(self, dt, tools)
 	end
 	local ticked = now()
 	local u, game = self.match_part, self.game
-	local bx, by, bz, bq = match.ball_shown(S, u) -- (bigger than the match's, and in front of the boots of the man who has it)
+	local bx, by, bz, bq = match.ball_shown(S, u) -- (where the match has it; bigger than the match's)
 
 	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
 	local vx, vy = match.ball_pace(S)
@@ -184,19 +187,33 @@ function M.update(self, dt, tools)
 	self.cy = (self.cy or wy) + (wy - (self.cy or wy)) * k
 	-- (the game's view is football-game's own nearness: so much of the pitch up a window on
 	-- its side, so much across an upright one; and what of the pitch that shows is known)
+	-- VIEW: ONE CAMERA (self.one_camera, what the match starts in): the grass, the men and
+	-- the ball all as one camera sees them, the camera the men are drawn from. Everything
+	-- is drawn where the match has it, the ball too. The grass is 0.66 as long up the
+	-- screen as across it, and the centre circle is a circle on it.
+	-- VIEW: MAP is football-game's: the grass flat, as long up the screen as across, and
+	-- each man in his own picture on it (play/gameview.lua). There a ball within a man's
+	-- reach is not drawn where the match has it but where he is drawn to have it, up to
+	-- half a metre up or down the screen, and it shifts as he goes round it.
+	local one = game and self.one_camera
 	local half_w, half_h
+	if (one and 1 or P_OVAL) ~= self.match_oval then
+		self.match_oval = one and 1 or P_OVAL
+		go.set(GROUND, "pitch_c.w", self.match_oval)
+	end
 	if game then
 		local v, Wd, H = kick.game.view, window.get_size()
 		local z = (self.game_zoom or 1) * S.k
-		local view = tools.view_matrix(self.yaw, self.pitch, 0, 0, self.cx, self.cy, 0)
+		local view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, self.cx, self.cy, 0)
+		local stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
 		if H > Wd then
 			half_w = v.portrait_span_m * z / 2
-			half_h = half_w * H / math.max(Wd, 1)
-			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = gameview.stretch })
+			half_h = half_w * H / math.max(Wd, 1) / deep
+			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = stretch })
 		else
-			half_h = v.landscape_span_m * z / 2
-			half_w = half_h * Wd / math.max(H, 1)
-			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = gameview.stretch })
+			half_h = v.landscape_span_m * z / 2 / deep
+			half_w = half_h * deep * Wd / math.max(H, 1)
+			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = stretch })
 		end
 	else
 		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
@@ -214,15 +231,16 @@ function M.update(self, dt, tools)
 			drawn = drawn + 1
 			puppet.pose(c, match.pose(S, i, u), false)
 			puppet.thrown(c, LAID + (1 - LAID) * match.upright(S, i, u))
-			if game then
+			if game and not one then
 				puppet.shape(c, x, y, 0, gameview.depth, gameview.tall, gameview.tilt)
 			else
 				puppet.shape(c)
 			end
 		end
 	end
-	-- the ball, in the picture of the man who has it (or the nearest, while it is within his reach)
-	if game then
+	-- the ball: where the match has it; on the map, in the picture of the man who has it (or
+	-- the nearest, while it is within his reach)
+	if game and not one then
 		local x, y, z = bx, by, bz
 		local who = match.nearest(S, gameview.far)
 		if who then
