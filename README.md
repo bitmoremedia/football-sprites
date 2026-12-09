@@ -315,6 +315,17 @@ played by these footballers.
   `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
+- Its goals are `football-game`'s: 11 m between the posts, 3.17 m under the
+  bar, 0.9 m deep (`GOAL` and `GOAL_TALL` in `play/match.lua`, both 1). `GOAL`
+  is how many times that their mouths are, across and up; `GOAL_TALL` how
+  many times taller again, under the bar only. It is the match's own goal, so its ball
+  hits that frame and its keepers and shots are told that mouth; how high a
+  shot flies and how far a keeper reaches are not changed by it. After
+  changing either, `luajit tools/export_goal.lua` makes the goals' models.
+  `tools/goal_sizes.sh FOLDER 1 1.25 1.5 1.5:0.8` takes pictures of both
+  goals at those sizes, each at a moment of the computer's match against
+  itself with the keeper on his line and men about him, to choose one by eye. It builds its pages in a
+  folder of its own, so the page a phone has open is not touched.
 - It is played 1.75 times as fast as `football-game` plays its own (`SPEED` in
   `play/match.lua`; it is the one speed there is: `MENU` had a choice of 1 to
   2 times, and 1.75 was the one kept). The match's men and ball go exactly as
@@ -455,6 +466,7 @@ tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's 
 | `playground/match/` | the match (rules, ball, keepers, brains): from `football-game`, this repo's now |
 | `test/match/`, `tools/check_sim_purity.sh` | the match's own tests and its purity check |
 | `tools/pitch_sizes.sh` | pictures of the match on pitches of several sizes |
+| `tools/goal_sizes.sh`, `tools/goal_moment.lua` | pictures of the match's goals at several sizes, and the moments they are taken at |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |

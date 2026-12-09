@@ -57,6 +57,8 @@
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
 --   size = 1.5 the match on a pitch that many times football-game's, long = 1.33 that many times
 --              longer again, end = 1 looking at the far end (pictures of sizes: tools/pitch_sizes.sh)
+--   goal = 1.5 the match's goals that many times football-game's, tall = 1.2 that many times
+--              taller again, end = 2 looking at the far goal, 3 at the near one (tools/goal_sizes.sh)
 --   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
 --   page = ratings with menu = 1: MENU open on the ratings
 --   t also holds the match at that many seconds in; seed says which match it is
@@ -202,6 +204,7 @@ local function matching(self, on)
 	if on then
 		self.seed = self.seed + 1
 		match_mode.start(self, { seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
@@ -604,7 +607,11 @@ function init(self)
 	-- times longer again, and the view on the far end's penalty area; the goals' models are
 	-- for PITCH and LONG in play/match.lua)
 	self.pitch_size, self.pitch_long, self.pitch_arc = cfg("size", nil), cfg("long", nil), cfg("arc", nil)
-	self.match_end = cfg("end", 0) == 1
+	-- (and tools/goal_sizes.sh: the goals that many times football-game's, that many times
+	-- taller again; the view on the far end's area, 1, on the far goal, 2, or the near one, 3)
+	self.goal_size, self.goal_tall = cfg("goal", nil), cfg("tall", nil)
+	self.match_end = cfg("end", 0)
+	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
 	if cfg("match", 0) == 1 then
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true)

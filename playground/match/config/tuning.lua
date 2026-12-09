@@ -170,8 +170,8 @@ return {
 		["fixture.watch_ball"] = { 0, 1, 1 }, -- team match only: 1 = a standing CPU man turns to face the ball
 		["fixture.watch_keep"] = { 0, 1, 0.01 }, -- team match only: how near his facing the ball must stay for him to keep it
 		["pitch.width"] = { 15, 120, 1 }, -- m (100 in football-game)
-		["pitch.goal_width"] = { 1, 16, 0.02 }, -- m
-		["pitch.bar_height"] = { 0.5, 4, 0.02 }, -- m
+		["pitch.goal_width"] = { 1, 24, 0.02 }, -- m (to 24: goals up to twice football-game's, play/match.lua GOAL)
+		["pitch.bar_height"] = { 0.5, 7, 0.02 }, -- m (to 7: as goal_width)
 		["pitch.goal_depth"] = { 0.5, 4, 0.05 }, -- m
 		["pitch.post_radius"] = { 0.01, 0.3, 0.005 }, -- m
 		["pitch.pole_out"] = { 0, 3, 0.05 }, -- m

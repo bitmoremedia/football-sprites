@@ -125,17 +125,26 @@ end
 -- pitch (its config), so its rules and both brains play on that one.
 -- M.ARC: the arc on each penalty area (the D) that many times bigger again, a circle about
 -- the spot still (a deeper area shows less of it). 1: as it is.
--- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH or LONG.
+-- M.GOAL: the goals' mouths that many times football-game's (11 m between the posts,
+-- 3.17 m under the bar) in both; M.GOAL_TALL: that many times taller again, under the bar
+-- only. Their posts are as thick and their nets as deep as they were. It is the match's
+-- own goal (its config): its ball hits that frame and its keepers and shots are told that
+-- mouth. (A footballer is drawn 2.69 m of the match's tall: tools/goal_sizes.sh.)
+-- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH,
+-- LONG, GOAL or GOAL_TALL.
 M.PITCH = 1.5
 M.LONG = 1.33
+M.GOAL = 1
+M.GOAL_TALL = 1
 M.ARC = 1
 local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
 local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
 --- The match's config for a pitch that many times football-game's, that many times
 -- longer again, its penalty arcs that many times bigger again
-function M.sized(times, long, arc)
+function M.sized(times, long, arc, goal, tall)
 	times, long, arc = times or M.PITCH, long or M.LONG, arc or M.ARC
+	goal, tall = goal or M.GOAL, tall or M.GOAL_TALL
 	local pitch = { oval_along = 1 }
 	for _, key in ipairs(ACROSS) do
 		pitch[key] = defaults.pitch[key] * times
@@ -144,16 +153,19 @@ function M.sized(times, long, arc)
 		pitch[key] = defaults.pitch[key] * times * long
 	end
 	pitch.penalty_arc_radius = pitch.penalty_arc_radius * arc
+	pitch.goal_width = defaults.pitch.goal_width * goal
+	pitch.bar_height = defaults.pitch.bar_height * goal * tall
 	return { pitch = pitch }
 end
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
--- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), ratings
+-- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
+-- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
 -- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU)
 function M.new(opts)
 	opts = opts or {}
 	local human = opts.human ~= false
-	local over = M.sized(opts.pitch, opts.long, opts.arc)
+	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall)
 	over.kick = { hold_ticks = hold_ticks() }
 	local any, any_cpu = opts.any, opts.any_cpu
 	if any == nil then

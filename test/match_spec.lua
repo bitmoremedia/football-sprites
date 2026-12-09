@@ -103,7 +103,29 @@ do
 	check(lo and hi and -lo > L and -lo < L + 3 * S.k and hi > L and hi < L + 3 * S.k,
 		("the goals' models are at this pitch's ends (%.2f and %.2f for %.2f: luajit tools/export_goal.lua)"):format(lo or 0, hi or 0, L))
 	check(#goals == 2 and goals[2].y < 0 and goals[2].away == -1 and goals[1].y > 0 and goals[1].away == 1, "a goal at each end, goal 2 up the pitch")
-	check(near(goals[1].post, 5.68 * S.k, 1e-9) and near(goals[1].top, 3.35 * S.k, 1e-9), "the frame is the one the match's ball hits")
+	check(near(goals[1].post, (5.5 * match.GOAL + 0.18) * S.k, 1e-9) and near(goals[1].top, (3.17 * match.GOAL * match.GOAL_TALL + 0.18) * S.k, 1e-9),
+		"the frame is the one the match's ball hits: GOAL times football-game's, GOAL_TALL times taller again")
+	-- a bigger goal is bigger between its posts and under its bar, a taller one only under
+	-- its bar, and nothing else changes (pictures of them: tools/goal_sizes.sh)
+	for _, try in ipairs({ { 1, 1 }, { 1.25, 1 }, { 1.75, 1 }, { 1.5, 0.8 }, { 0.7, 1.54 } }) do
+		local T = match.new({ seed = 1, human = false, goal = try[1], tall = try[2] })
+		local Q, tg = T.st.cfg.pitch, T.st.geom
+		local same = true
+		for key, was in pairs(P) do
+			local want = was
+			if key == "goal_width" then
+				want = P1[key] * try[1]
+			elseif key == "bar_height" then
+				want = P1[key] * try[1] * try[2]
+			end
+			same = same and (type(was) ~= "number" or near(Q[key], want, 1e-9))
+		end
+		check(same, ("goals %.2f times the size and %.2f times taller: between the posts by the first, under the bar by both, and the posts' thickness, the nets' depth and the pitch as they were"):format(try[1], try[2]))
+		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, 0.9, 1e-9),
+			"and the match plays to that goal")
+		local _, _, tgoals = match.pitch(T)
+		check(near(tgoals[1].post, (5.5 * try[1] + 0.18) * T.k, 1e-9) and near(tgoals[1].top, (3.17 * try[1] * try[2] + 0.18) * T.k, 1e-9), "and it is drawn that size")
+	end
 	check(#S.men == 22, "22 men")
 	local bx, by, bz = match.ball(S, 1)
 	check(near(bx, 0) and near(by, 0) and near(bz, 0.1, 1e-9), "the ball is on the centre spot, its middle a radius up")

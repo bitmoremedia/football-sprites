@@ -19,9 +19,11 @@ local ffi = require("ffi")
 local match = require("play.match")
 
 -- (luajit tools/export_goal.lua 1.5 1.33: for a pitch that many times football-game's and
--- that many times longer again, for pictures of one, tools/pitch_sizes.sh; without them,
--- the match's own, PITCH and LONG in play/match.lua)
-local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(arg[2]) })
+-- that many times longer again, for pictures of one, tools/pitch_sizes.sh; and
+-- luajit tools/export_goal.lua - - 1.5 1.2: for goals that many times football-game's and
+-- that many times taller again, tools/goal_sizes.sh; without them, or with a -, the
+-- match's own, PITCH, LONG, GOAL and GOAL_TALL in play/match.lua)
+local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(arg[2]), goal = tonumber(arg[3]), tall = tonumber(arg[4]) })
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 

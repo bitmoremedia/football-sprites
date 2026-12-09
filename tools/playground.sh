@@ -8,7 +8,7 @@
 #                                             cycle, and fail unless the engine says SMOKE OK with
 #                                             no errors in its log (playground/build/smoke.log);
 #                                             smoke --config=playground.match=1 runs the 11 v 11 match
-#   tools/playground.sh web [--port N] [--no-serve] [--debug]
+#   tools/playground.sh web [--port N] [--no-serve] [--debug] [--out FOLDER]
 #                                             build for the browser (playground/build/web) and serve
 #                                             it on this network: open the address it prints on a
 #                                             phone. Settings go in the address: ?pose=cheer_1&run=1
@@ -108,10 +108,13 @@ case "$cmd" in
 		port=8100
 		serve=1
 		variant=release
+		out="$PROJECT/build/web" # (--out FOLDER: the page goes there instead and is not served,
+		                         # so a page a phone has open stays as it is: tools/goal_sizes.sh)
 		while (($# > 0)); do
 			case "$1" in
 				--port) port="${2:?--port needs a number}"; shift ;;
 				--no-serve) serve=0 ;;
+				--out) out="${2:?--out needs a folder}"; serve=0; shift ;;
 				--debug) variant=debug ;;
 				*) fail "web: unknown option $1" ;;
 			esac
@@ -157,15 +160,16 @@ case "$cmd" in
 	};
 			s/(<script id=\x27engine-loader\x27)/$check$1/ or die "index.html: nowhere to put the build check\n";
 		' "$index"
-		rm -rf "$PROJECT/build/web"
-		mv "$web" "$PROJECT/build/web"
+		rm -rf "$out"
+		mkdir -p "$(dirname "$out")"
+		mv "$web" "$out"
 		rm -rf "$staging"
 		trap - EXIT
-		echo "playground.sh: the page is in playground/build/web/" >&2
+		echo "playground.sh: the page is in $out" >&2
 		if ((serve)); then
 			ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo localhost)"
 			echo "playground.sh: open http://$ip:$port/ (this network only; Ctrl+C stops it)" >&2
-			exec python3 "$REPO/tools/serve_web.py" "$port" "$PROJECT/build/web"
+			exec python3 "$REPO/tools/serve_web.py" "$port" "$out"
 		fi
 		;;
 	*)

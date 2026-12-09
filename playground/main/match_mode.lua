@@ -22,6 +22,7 @@ local M = {}
 
 local GROUND = "/ground#model"
 local FRAME, NET = "/goals#frame", "/goals#net"
+local END_M = 4 -- m of the match's in front of a goal line that a picture of that goal looks at (tools/goal_sizes.sh)
 -- football-game's camera (its match/view/config.lua): it aims this many seconds of the
 -- ball's travel ahead of the ball, no further than so many of its metres, closes on that
 -- this quickly, and goes at once to a ball that has jumped further than snap
@@ -197,9 +198,11 @@ function M.update(self, dt, tools)
 	end
 	local L, W = match.pitch(S)
 	local wx, wy = math.max(-W, math.min(W, bx + ax)), math.max(-L, math.min(L, by + ay))
-	if self.match_end then -- (for pictures: the far end's penalty area, not the ball)
+	if self.match_end == 1 then -- (for pictures: the far end's penalty area, not the ball)
 		local _, area = match.lines(S)
 		wx, wy = 0, -(L - area[1] * 0.75)
+	elseif self.match_end then -- (and a goal, the far one, 2, or the near one, 3: END_M in front of its line)
+		wx, wy = 0, (self.match_end == 3 and 1 or -1) * (L - END_M * S.k)
 	end
 	local k = 1 - math.exp(-FOLLOW_RATE * dt)
 	if self.fixed_t or not self.cx or (wx - self.cx) ^ 2 + (wy - self.cy) ^ 2 > (SNAP_M * S.k) ^ 2 then

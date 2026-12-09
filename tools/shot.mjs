@@ -19,20 +19,21 @@ import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const web = join(repo, "playground/build/web");
+let web = join(repo, "playground/build/web");
 const chrome = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const args = process.argv.slice(2);
 let [width, height] = [960, 540];
-if (args[0] === "--size") {
-  [width, height] = args[1].split("x").map(Number);
+while (args[0] === "--size" || args[0] === "--web") {
+  if (args[0] === "--size") [width, height] = args[1].split("x").map(Number);
+  else web = resolve(args[1]); // (a page built somewhere else: tools/playground.sh web --out)
   args.splice(0, 2);
 }
 if (!args.length || args.length % 2) {
-  console.error("usage: tools/shot.mjs [--size WxH] OUT.png QUERY [OUT.png QUERY ...]");
+  console.error("usage: tools/shot.mjs [--size WxH] [--web FOLDER] OUT.png QUERY [OUT.png QUERY ...]");
   process.exit(2);
 }
 if (!existsSync(join(web, "index.html"))) {
-  console.error("shot.mjs: no page in playground/build/web (run tools/playground.sh web --no-serve)");
+  console.error(`shot.mjs: no page in ${web} (run tools/playground.sh web --no-serve)`);
   process.exit(1);
 }
 
