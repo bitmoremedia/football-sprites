@@ -57,6 +57,7 @@
 --   match = 1  open on the 11 v 11 match       human = 0    the computer against itself
 --   about = 1  open on CONTROL HIM, the match's kick-about (demo = 1, t, still, any as the match's)
 --   crosses = 1   with about = 1: the ball crossed in to him
+--   down = 1      with about = 1: he shoots at the near goal, the bottom of the screen
 --   ball = 1.4    the match's ball drawn that many times its own size (pictures of sizes)
 --   cost = 1   the name bar says what a frame of it costs
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
@@ -220,7 +221,7 @@ local function matching(self, on, about)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { about = about == true, crosses = self.crosses, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
@@ -441,12 +442,12 @@ local function hud(self)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
-		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
-			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
+			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
@@ -545,6 +546,12 @@ local function command(self, id, amount, said)
 		self.crosses = not self.crosses
 		if about_on(self) then
 			match.set_crosses(self.match, self.crosses)
+		end
+	elseif id == "ends" then
+		-- (CONTROL HIM: he shoots at the far goal, the top of the screen, or at the near one)
+		self.down = not self.down
+		if about_on(self) then
+			match.set_down(self.match, self.down)
 		end
 	elseif id == "any_cpu" then
 		-- (a spike: the computer's men run any way at all, or the game's 8 ways)
@@ -672,6 +679,7 @@ function init(self)
 	self.match_end = cfg("end", 0)
 	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
 	self.crosses = cfg("crosses", 0) == 1
+	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)
 	self.ball_times = cfg("ball", nil) -- (for pictures: the match's ball of that radius in its metres, play/match.lua BALL)
 	if cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)

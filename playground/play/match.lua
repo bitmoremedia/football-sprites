@@ -272,6 +272,10 @@ end
 -- moment before it is struck; most are whipped in across the goal in front of him, some
 -- driven in low, the rest played to where he stands. He begins on the edge of the penalty
 -- area, in the middle, and is put back there after a goal.
+-- WHICH GOAL (opts.down, M.set_down; the match's own swap of ends, a pad's "ends",
+-- match/sim/sandbox.lua): he shoots at the far goal, the top of the screen, or with down at
+-- the near one, the bottom, seen from behind. The keeper is in the goal he shoots at, and
+-- where he and the ball begin is turned half a turn about the centre spot.
 M.ABOUT_OUT = 3
 M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
@@ -280,7 +284,7 @@ M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 -- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
 -- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU); about = true for the
 -- kick-about instead (seed, ratings, any and the sizes are its too), and with it
--- crosses = true for the ball crossed in to him
+-- crosses = true for the ball crossed in to him, down = true for him to shoot at the near goal
 function M.new(opts)
 	opts = opts or {}
 	local about = opts.about == true
@@ -313,6 +317,9 @@ function M.new(opts)
 		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0 }
 		over.attrs = { default = about_rated(opts.ratings) }
 		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })
+		if m and opts.down then
+			m:step({ { mx = 0, my = 0, kick = false, through = false, reset = false, ends = true } }) -- (it begins at the other end)
+		end
 	else
 		over.fixture = { half_ticks = half_ticks(), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0 }
 		over.attrs = rated(opts.ratings)
@@ -366,6 +373,19 @@ function M.set_crosses(S, on)
 		assert(S.m:set_tuning("sandbox.crosses", on and 1 or 0))
 		S.restart = true
 	end
+end
+
+--- Which goal the kick-about's man shoots at from now on: down = true for the near one
+-- (the bottom of the screen), else the far one. It is begun again at that end.
+function M.set_down(S, down)
+	if S.about then
+		S.swap = (M.down(S) ~= (down == true)) or nil
+	end
+end
+
+--- Is he shooting at the near goal?
+function M.down(S)
+	return S.about == true and S.st.teams[1].attacks == 1
 end
 
 --- Are they on?
@@ -426,6 +446,7 @@ function M.tick(S, pad)
 	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false
 	f.through = pad and pad.through or false -- (the pad's second button: the through ball)
 	f.reset, S.restart = S.restart == true, nil -- (the kick-about's own restart, for a tick: M.set_crosses)
+	f.ends, S.swap = S.swap == true, nil -- (and its swap of ends, for a tick: M.set_down)
 	S.inputs[1] = S.human and f or nil
 	S.events = S.m:step(S.inputs) or S.events
 	st = S.m:state()

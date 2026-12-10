@@ -154,6 +154,9 @@ takes the team match's (`match.AS_MATCH`).
 - There are no throw-ins or corners: the ball stays in play past the lines, as
   far as the run-off (5 m), where a wall nobody sees turns it back. One lying
   still behind a goal line is fetched back to where he began.
+- `GOAL: TOP` / `GOAL: BOTTOM` under `MENU` is which goal he shoots at: the
+  far one, or the near one seen from behind. The keeper is in that goal and he
+  and the ball begin at that end (the match's own swap of ends).
 - `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
   and volleys (`FIRE` as it gets to him): the match's own header practice
   (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment
