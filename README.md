@@ -347,8 +347,8 @@ played by these footballers.
   (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
   the grass (a keeper down, a slide, a man floored) throws his much less
   (`LAID` in `main/match_mode.lua`). The ball's is straight under it. A
-  shadow is shade laid over the grass, half as dark again as the grass under
-  it (`tint` in `doll/shadow.material`), so the mowing, the grain and the
+  shadow is shade laid over the grass, leaving it about half as bright as it
+  was (`tint` in `doll/shadow.material`), so the mowing, the grain and the
   lines show through it; the render script lays it once on each bit of grass,
   so two shadows that meet are one.
 - A man with the ball prods it on as he runs, as in kicking. That is the
