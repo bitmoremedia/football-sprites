@@ -347,7 +347,7 @@ played by these footballers.
   the frame, a white rope along the top of its back bows down in the middle
   and is hung by a string at each end from a thin dark pole outside the post
   and behind the net, and another rope lies along its foot. The net is the
-  match's own box, 1.6 m deep (`GOAL_DEEP` in `play/match.lua`), and the
+  match's own box, 2.4 m deep (`GOAL_DEEP` in `play/match.lua`), and the
   poles are the match's too (`GOAL_POLE`: its ball and its men meet them);
   the ropes and strings are only drawn (`BOW`, `ROPE`, `STRING` in
   `tools/export_goal.lua`). The shader draws the net's cords
@@ -404,7 +404,7 @@ played by these footballers.
   1.168 x 1.1 and `GOAL_TALL` 1.052 in `play/match.lua`: how many times
   `football-game`'s the mouth is, across and up, and how many times taller
   again under the bar only; the posts are as thick as they were. `GOAL_DEEP`
-  1.6 is how far behind its line the net goes, in metres, whatever its mouth). The shape is from the owner's drawing (the frame four times as
+  2.4 is how far behind its line the net goes, in metres, whatever its mouth). The shape is from the owner's drawing (the frame four times as
   wide as it is tall on the screen), and `GOAL_MORE` 1.1 makes that mouth 10%
   bigger both ways, which the owner played and chose. It is the match's own
   goal, so its ball hits that frame and its keepers and brains play to that

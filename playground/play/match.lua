@@ -175,7 +175,8 @@ end
 -- does not read, so "a look with poles (similar to that in the football-game original)").
 -- A real stadium's box net is hung this way, from two poles by its top rear corners, and
 -- is about as deep as the bar is high; from this camera a net that deep leaves most of the
--- mouth bare grass, so this one is 1.6 m (football-game's is 0.9, the least the match
+-- mouth bare grass, so the first pass was 1.6 m, and the owner asked for
+-- "half as deep again": 2.4 (football-game's is 0.9, the least the match
 -- allows here 1.14). Both ends are the same (football-game's differ: its drawing's).
 -- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH,
 -- LONG, GOAL, GOAL_TALL or GOAL_DEEP.
@@ -206,7 +207,7 @@ M.LONG = 1.33
 M.GOAL_MORE = 1.1
 M.GOAL = 1.168 * M.GOAL_MORE
 M.GOAL_TALL = 1.052
-M.GOAL_DEEP = 1.6
+M.GOAL_DEEP = 2.4
 M.GOAL_POLE = { out = 1.1, back = 0.7, tall = 5.5, radius = 0.07 }
 M.ARC = 1
 M.LINE = 0.24
