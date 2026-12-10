@@ -211,7 +211,7 @@ return {
 		["dribble.sticky"] = { 0, 1, 1 },
 		["dribble.prod"] = { 0, 1, 1 },
 		["dribble.prod_distance"] = { 0, 2, 0.01 }, -- m
-		["dribble.prod_stride"] = { 1, 20, 0.01 }, -- m (to 20: the trial of slower legs, 10 Dec 2026)
+		["dribble.prod_stride"] = { 1, 20, 0.01 }, -- m
 		["dribble.prod_at"] = { 0, 1, 0.01 },
 		["dribble.prod_from"] = { 0, 1, 0.01 },
 		-- not below 2: at 1 the press tick itself is already the power kick, so

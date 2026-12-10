@@ -94,14 +94,6 @@ local GROUND = "/ground#model"
 -- How the grass is mown (render/ground.fp, turf.x: its place here, less one), in the order
 -- of the owner's drawings of 10 Dec 2026. GRASS under MENU goes round them, and the one
 -- chosen is kept between visits.
--- A TRIAL (10 Dec 2026; the owner, of the men running: "the leg and arm movement ... happen far
--- too frequently ... I'm happy with how fast the player moves across the ground ... can it be
--- through a glide?"): STEPS under MENU goes round these, the match's metres the two steps of a
--- man's run cover (its dribble.prod_stride; 5.67 is what it was), named by the steps he then
--- takes in a second flat out. To go once one is chosen.
-local STRIDES = { 8.9, 11.1, 14.8, 5.67, 7.4 }
-local STRIDE_NAMES = { "5 A SEC", "4 A SEC", "3 A SEC", "8 A SEC", "6 A SEC" }
-
 local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal", "circles", "tartan", "plain" } -- (the last three: asked for after the drawings)
 local GRASS = "checks"
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
@@ -346,7 +338,6 @@ local function matching(self, on, about)
 		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
-		match.set_stride(self.match, STRIDES[self.stride]) -- (the trial: STEPS under MENU)
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -577,7 +568,7 @@ local function hud(self)
 	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
-		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.stride) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
+		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
@@ -585,7 +576,7 @@ local function hud(self)
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, stride = STRIDE_NAMES[self.stride],
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
@@ -725,12 +716,6 @@ local function command(self, id, amount, said)
 		if about_on(self) then
 			match.set_down(self.match, self.down)
 		end
-	elseif id == "stride" then
-		-- (a trial: how much ground the two steps of a man's run cover)
-		self.stride = self.stride % #STRIDES + 1
-		if self.match then
-			match.set_stride(self.match, STRIDES[self.stride])
-		end
 	elseif id == "keeper" then
 		-- (CONTROL HIM: the keeper plays, or is stood down, to see the ball go into the net)
 		self.no_keeper = not self.no_keeper
@@ -865,7 +850,6 @@ function init(self)
 	self.crosses = cfg("crosses", 0) == 1
 	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)
 	self.no_keeper = cfg("no_keeper", 0) == 1 -- (with about = 1: KEEPER: OFF)
-	self.stride = cfg("stride", 1) -- (the trial: which of STRIDES, 1 to 5)
 	self.replay_last, self.goal_replays = REPLAY_LAST[2], true -- (REPLAY shows the last so many seconds; a goal is shown again by itself)
 	if cfg("shot", 0) > 0 then -- (for pictures of a goal: with about = 1 and demo = 1, he shoots and the keeper lets it by)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
@@ -950,7 +934,6 @@ function update(self, dt)
 				command(self, "rating", nil, { who = "you", name = "shooting", by = 1 })
 				command(self, "rating", nil, { who = "team_2", name = "handling", by = -1 })
 				command(self, "crosses") -- (and CROSSES)
-				command(self, "stride") -- (and the trial STEPS)
 			end
 			-- (and a REPLAY: begun, gone back in a tick at a time, slowed, seen from another
 			-- camera, and left; the match is then exactly as it was)

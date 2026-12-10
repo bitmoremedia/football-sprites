@@ -280,7 +280,7 @@ function M.tick(S)
 		b.runs = b.runs + (want - b.runs) * T.run_in
 		b.lean = b.lean + ((want - b.runs) - b.lean) * 0.35
 		-- (the ground a turn of his legs covers flat out is the match's own stride,
-		-- dribble.prod_stride: 2.1 m here as it ships; a jog's is the same share of it)
+		-- dribble.prod_stride; a jog's is the same share of it as jog_stride is of kicking's)
 		local whole = (cfg.dribble.prod_stride or 0) * k
 		if whole <= 0 then
 			whole = kick.tune.stride
