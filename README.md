@@ -278,8 +278,8 @@ bounce.
 
 The grass is mown while he kicks, and in the match: two tones of green in
 bands 2.4 of this world's metres wide (6.5 m of the match's), with a grain of
-fine fibres lying the way each band was mown, tufts among them, and soft
-lighter and darker patches over everything (`render/ground.fp` makes it; the
+fine fibres lying the way each band was mown and tufts among them
+(`render/ground.fp` makes it; the
 look is `football-game`'s grass and the owner's drawings of 10 Dec 2026). Where one
 band meets the next the edge is not ruled: it strays a little, unevenly, and
 is ragged with the grass along it (the owner's choice of four looks tried).
@@ -287,9 +287,8 @@ Its two greens are the yellower green of real pitches, the two tones closer
 than they were: the owner's choice of five tried, which came from measuring
 photographs of real pitches (`render/ground.fp` says what was measured). The
 darker tone is 6% less bright than the lighter (the owner's choice of four).
-The soft lighter and darker patches are ON TRIAL: `PATCHES` under `MENU`
-goes between without them (as it opens) and with, until the owner has chosen
-(`LOOKS` in `main/main.script`). `GRASS`
+It has no lighter and darker patches: they made the ground look lumpy from
+far off, and the owner had them taken out. `GRASS`
 under `MENU` goes round the five ways it can be mown, and the one chosen is
 kept between visits: `STRIPES` along the pitch, `BANDS` across it,
 `DIAMONDS`, `CHECKS` (as it opens) and `DIAGONAL` stripes. They are mown on

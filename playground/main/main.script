@@ -89,17 +89,6 @@ local GROUND = "/ground#model"
 -- chosen is kept between visits.
 local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal" }
 local GRASS = "checks"
--- ON TRIAL: the grass's soft lighter and darker patches, and the mowing showing more in
--- some places than others (render/ground.fp's look: how much of each). The owner,
--- 10 Dec 2026: "something still makes the ground look lumpy from zoomed out. is it the
--- patches thing? can we try removing that completely?". PATCHES under MENU goes between
--- without them (as it opens) and with, to see; when it is settled the numbers go into the
--- shader and this and the button go.
-local LOOKS = {
-	{ name = "OFF", look = { 0, 0 } },
-	{ name = "ON", look = { 0.1, 0.25 } },
-}
-local LOOK = 1
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
 -- The game's view (play/gameview.lua): the grass as football-game's map of its pitch, as
 -- long up the screen as it is wide across it, and him stood on it unstretched, as seen
@@ -392,13 +381,6 @@ local function keep(self)
 	end
 end
 
--- (on trial) the grass with LOOKS[i]'s patches
-local function look(self, i)
-	local l = LOOKS[i] or LOOKS[LOOK]
-	self.look = LOOKS[i] and i or LOOK
-	go.set(GROUND, "look", vmath.vector4(l.look[1], l.look[2], 0, 0))
-end
-
 -- the grass mown that way (one of GRASSES; anything else: as it opens)
 local function mow(self, name)
 	local kind = 0
@@ -460,13 +442,13 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(self.look)
+		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, look = LOOKS[self.look].name,
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
 end
@@ -522,8 +504,6 @@ local function command(self, id, amount, said)
 		end
 		mow(self, GRASSES[i % #GRASSES + 1])
 		keep(self)
-	elseif id == "look" then
-		look(self, self.look % #LOOKS + 1)
 	elseif id == "pause" then
 		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
 		self.paused = not self.paused
@@ -674,7 +654,6 @@ function init(self)
 	self.ratings = match.ratings()
 	self.any_cpu = match.ANY_CPU
 	mow(self, GRASS)
-	look(self, cfg("look", LOOK))
 	kept(self)
 	if cfg("grass", nil) then
 		mow(self, cfg("grass", nil))
