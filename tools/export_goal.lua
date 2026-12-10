@@ -6,23 +6,22 @@
 -- football-game's goal (its match/sim/pitch.lua): two posts on the goal line, up to the
 -- bar's underside; a bar between their inner faces; a quarter turn of the same tube
 -- joining each post to it, so the mouth keeps its square corner and the outside is round.
--- Behind it, the owner's goal (10 Dec 2026, from his drawing of an "integrated D-shaped
--- goal": "looks like you could pick it up and move it"): from the top of each post a tube
--- of the same thickness runs back level, turns down round a shoulder, slants to a heel on
--- the grass and comes back along the grass to the foot of the post, a D seen from the
--- side; a bar on the grass joins the two heels. The net is a side inside each D and one
--- piece from the bar back along the roof and down the slant to that bar. The D is ROOF,
--- SHOULDER and HEEL below; how deep it is the match's (goal_depth: GOAL_DEEP in
--- play/match.lua).
--- THE MATCH'S NET IS STILL A BOX that deep (its roof at the bar's middle, its back at the
--- heel): the D is inside it, so a ball high at the back is seen to go through the slant
--- before the match stops it. Making the match's net this shape is the next piece of work.
--- (The match can have poles behind a goal, pitch.pole_*; this one has none.)
+-- Behind it, a stadium's box net on poles (the owner, 10 Dec 2026: a goal is only ever seen
+-- straight on or from straight behind, so "we need to move towards a look with poles
+-- (similar to that in the football-game original)"; football-game's is its plan 36, from
+-- his drawing). The net hangs free of the frame: a side behind each post's middle, a roof
+-- from the bar's middle, a back that far behind the line (the match's own box: what is
+-- drawn is what its ball meets). A white rope runs along the top of the back net and bows
+-- down in the middle (BOW), hung by a string at each end from a thin dark pole that stands
+-- outside the post and behind the net; another rope lies along the back net's foot, and a
+-- string runs down each of its corners. The
+-- poles are the match's (pitch.pole_*: its ball and its men meet them; GOAL_POLE in
+-- play/match.lua); the ropes and strings are only drawn.
 --
 -- Writes, at this world's scale and in its places (play/match.lua), both goals in each:
---   playground/render/goal_frame.glb   posts, bar, the Ds and the bar behind: on the
---                                      footballer's shaders (doll/doll.material: bone 0,
---                                      colour slot 0)
+--   playground/render/goal_frame.glb   posts, bar, ropes and strings (colour slot 0, the
+--                                      ball's white) and the poles (slot 1, its dark):
+--                                      on the footballer's shaders (doll/doll.material)
 --   playground/render/goal_net.glb     the net's pieces, each corner with where it is on
 --                                      its piece (TEXCOORD_0, in this world's lengths: the
 --                                      cords are drawn along those, render/net.fp)
@@ -39,23 +38,25 @@ local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(a
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 
--- THE D, seen from the side (the owner's drawing: level for the first third, a round
--- shoulder, a straight slant, a small heel)
-local ROOF = 0.35     -- of the goal's depth: how far back the roof runs level
-local SHOULDER = 0.25 -- of the height of the bar's middle: the radius of the turn down from the roof. UP: rounder, the slant steeper
-local HEEL = 0.08     -- of that height: the radius of the turn at the bottom of the slant
-local STAY = 1        -- of a post's thickness: how thick the Ds are (the drawing: one thickness all round)
-local SILL = 1        -- of a post's thickness: how thick the bar behind, on the grass, is. From the game's camera it shows across the far goal's mouth, six tenths of the way up: DOWN for a thinner one there
+-- THE NET'S ROPES (the match's metres)
+local BOW = 0.22      -- how far the rope along the top of the back net bows down in the middle
+local ROPE = 0.035    -- how thick that rope and the one along the back net's foot are (their radius)
+local STRING = 0.02   -- and the strings from its ends to the poles
+local TIE = 0.12      -- how far below a pole's top its string is tied
+local ACROSS = 16     -- pieces across the roof and the back net (the bow is that smooth)
 
 local function mesh()
-	return { P = {}, N = {}, F = {}, T = {} }
+	return { P = {}, N = {}, F = {}, T = {}, C = {} }
 end
+
+local slot = 0 -- the colour slot of what is being made
 
 local function vertex(m, x, y, z, nx, ny, nz)
 	local n = #m.P / 3
 	local P, N = m.P, m.N
 	P[#P + 1], P[#P + 2], P[#P + 3] = x, y, z
 	N[#N + 1], N[#N + 2], N[#N + 3] = nx, ny, nz
+	m.C[n + 1] = slot
 	return n
 end
 
@@ -125,36 +126,22 @@ local function knot(m, x, y, z, nx, ny, nz, a, b)
 	return i
 end
 
--- The D's middle line from the side: points { d = behind the goal line, z = up, s = along
--- it from the front, td, tz = the way it runs }, from the bar's middle back along the roof,
--- round the shoulder, down the slant and round the heel to the grass (a tube r thick lies
--- on it there). The slant is the line that touches both turns.
-local function profile(top, deep, r)
-	local a, rb, rs = ROOF * deep, SHOULDER * top, HEEL * top
-	local c1d, c1z, c2d, c2z = a, top - rb, deep - rs, r + rs
-	local dx, dz = c2d - c1d, c2z - c1z
-	local len = sqrt(dx * dx + dz * dz)
-	local lean = math.atan2(dz, dx) + math.acos((rb - rs) / len) -- the way the slant faces: up from level
-	local pts, s = {}, 0
-	local function add(d, z, td, tz)
-		local last = pts[#pts]
-		if last then
-			s = s + sqrt((d - last.d) ^ 2 + (z - last.z) ^ 2)
-		end
-		pts[#pts + 1] = { d = d, z = z, s = s, td = td, tz = tz }
+-- a straight round bar from a to b, r thick
+local function bar_between(m, a, b, r, sides, cap)
+	local tx, ty, tz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+	local len = sqrt(tx * tx + ty * ty + tz * tz)
+	tx, ty, tz = tx / len, ty / len, tz / len
+	-- two ways square to it
+	local ux, uy, uz = 0, 0, 1
+	if tz > 0.9 or tz < -0.9 then
+		ux, uy, uz = 1, 0, 0
 	end
-	for i = 0, 4 do
-		add(a * i / 4, top, 1, 0)
-	end
-	for i = 1, 12 do
-		local t = pi / 2 + (lean - pi / 2) * i / 12
-		add(c1d + rb * cos(t), c1z + rb * sin(t), sin(t), -cos(t))
-	end
-	for i = 0, 10 do
-		local t = lean + (-pi / 2 - lean) * i / 10
-		add(c2d + rs * cos(t), c2z + rs * sin(t), sin(t), -cos(t))
-	end
-	return pts
+	local d = ux * tx + uy * ty + uz * tz
+	ux, uy, uz = ux - d * tx, uy - d * ty, uz - d * tz
+	len = sqrt(ux * ux + uy * uy + uz * uz)
+	ux, uy, uz = ux / len, uy / len, uz / len
+	local v = { ty * uz - tz * uy, tz * ux - tx * uz, tx * uy - ty * ux }
+	tube(m, { { a[1], a[2], a[3], u = { ux, uy, uz }, v = v }, { b[1], b[2], b[3], u = { ux, uy, uz }, v = v } }, r, sides, cap)
 end
 
 local frame, net = mesh(), mesh()
@@ -182,57 +169,58 @@ for _, G in ipairs(g.goals) do
 	end
 	at(-P, 0, 0, -1)
 	tube(frame, path, R, 14)
-	-- the poles behind it, if the match has them
+	local yb = y + away * deep        -- the back net
+	local bow, rope, string = k * BOW, k * ROPE, k * STRING
+	local function hung(x) -- how high the top of the back net is, x across
+		return top - bow * (1 - (x / P) ^ 2)
+	end
+	-- the rope along the top of the back net, and the one along its foot
+	local along = {}
+	for i = 0, ACROSS do
+		local x = -P + 2 * P * i / ACROSS
+		local slope = 2 * bow * x / (P * P)
+		local n = sqrt(1 + slope * slope)
+		along[#along + 1] = { x, yb, hung(x), u = { 0, 1, 0 }, v = { -slope / n, 0, 1 / n } }
+	end
+	tube(frame, along, rope, 8)
+	bar_between(frame, { -P, yb, rope }, { P, yb, rope }, rope, 8)
+	-- and a string down each of its corners (from behind, the back net's edge)
+	for s = -1, 1, 2 do
+		bar_between(frame, { s * P, yb, 0 }, { s * P, yb, top }, string, 6)
+	end
+	-- the poles, and a string from each to its end of the rope
 	if g.pole_radius > 0 and (G.pole_h or 0) > 0 then
 		for s = -1, 1, 2 do
-			local px, py = s * k * g.pole_y, -k * G.pole_x
-			tube(frame, {
-				{ px, py, 0, u = { 1, 0, 0 }, v = { 0, 1, 0 } },
-				{ px, py, k * G.pole_h, u = { 1, 0, 0 }, v = { 0, 1, 0 } },
-			}, k * g.pole_radius, 8, true)
+			local px, py, ph = s * k * g.pole_y, -k * G.pole_x, k * G.pole_h
+			slot = 1
+			bar_between(frame, { px, py, 0 }, { px, py, ph }, k * g.pole_radius, 10, true)
+			slot = 0
+			bar_between(frame, { s * P, yb, top }, { px, py, ph - k * TIE }, string, 6)
 		end
 	end
-	-- the D behind each post, and its foot along the grass back to the post. It leaves the
-	-- frame from the middle of the bend at the top corner (so the corner is as round from
-	-- the front as it was) and is out in the net's planes by the end of the roof.
-	local D = profile(top, deep, R * STAY)
-	local tuck = math.max(0, R * (sqrt(2) + STAY - 2) / sqrt(2))
+	-- the net: a side behind each post's middle
 	for s = -1, 1, 2 do
-		local side = {}
-		for i, q in ipairs(D) do
-			local in_by = tuck * math.max(0, 1 - q.d / (ROOF * deep))
-			side[i] = { s * (P - in_by), y + away * q.d, q.z - in_by, u = { 1, 0, 0 }, v = { 0, away * q.tz, -q.td } }
-		end
-		side[#side + 1] = { s * P, y, R * STAY, u = { 1, 0, 0 }, v = { 0, 0, 1 } }
-		tube(frame, side, R * STAY, 14)
+		local a = knot(net, s * P, y, 0, s, 0, 0, 0, 0)
+		knot(net, s * P, yb, 0, s, 0, 0, deep, 0)
+		knot(net, s * P, yb, top, s, 0, 0, deep, top)
+		knot(net, s * P, y, top, s, 0, 0, 0, top)
+		triangle(net, a, a + 1, a + 2)
+		triangle(net, a, a + 2, a + 3)
 	end
-	-- the bar on the grass that joins the two heels
-	local heel = D[#D]
-	tube(frame, {
-		{ -P, y + away * heel.d, R * SILL, u = { 0, 1, 0 }, v = { 0, 0, 1 } },
-		{ P, y + away * heel.d, R * SILL, u = { 0, 1, 0 }, v = { 0, 0, 1 } },
-	}, R * SILL, 14)
-	-- the net: a side inside each D (from the foot of the post, out to the D's middle line)
-	for s = -1, 1, 2 do
-		local corner = knot(net, s * P, y, 0, s, 0, 0, 0, 0)
-		local last
-		for _, q in ipairs(D) do
-			local at = knot(net, s * P, y + away * q.d, q.z, s, 0, 0, q.d, q.z)
-			if last then
-				triangle(net, corner, last, at)
-			end
-			last = at
-		end
-	end
-	-- and one piece between them, from the bar back along the roof and down to the heels
+	-- the roof, from the bar's middle back to the bowed rope; and the back, from it to the grass
 	local last
-	for _, q in ipairs(D) do
-		local ny, nz = away * -q.tz, q.td
-		local at = knot(net, -P, y + away * q.d, q.z, 0, ny, nz, -P, q.s)
-		knot(net, P, y + away * q.d, q.z, 0, ny, nz, P, q.s)
+	for i = 0, ACROSS do
+		local x = -P + 2 * P * i / ACROSS
+		local z = hung(x)
+		local at = knot(net, x, y, top, 0, 0, 1, x, 0)
+		knot(net, x, yb, z, 0, 0, 1, x, deep)
+		knot(net, x, yb, z, 0, away, 0, x, z)
+		knot(net, x, yb, 0, 0, away, 0, x, 0)
 		if last then
-			triangle(net, last, last + 1, at)
-			triangle(net, last + 1, at + 1, at)
+			triangle(net, last, at, at + 1)
+			triangle(net, last, at + 1, last + 1)
+			triangle(net, last + 2, at + 2, at + 3)
+			triangle(net, last + 2, at + 3, last + 3)
 		end
 		last = at
 	end
@@ -247,7 +235,7 @@ local function write_glb(path, m, name)
 		local p = { m.P[i * 3 + 1], m.P[i * 3 + 3], -m.P[i * 3 + 2] }
 		pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2] = p[1], p[2], p[3]
 		nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2] = m.N[i * 3 + 1], m.N[i * 3 + 3], -m.N[i * 3 + 2]
-		col[i * 4], col[i * 4 + 1], col[i * 4 + 2], col[i * 4 + 3] = 0, 0, 0, 1 -- (bone 0, colour slot 0)
+		col[i * 4], col[i * 4 + 1], col[i * 4 + 2], col[i * 4 + 3] = 0, (m.C[i + 1] or 0) / 16, 0, 1 -- (bone 0, and its colour slot)
 		tex[i * 2], tex[i * 2 + 1] = m.T[i * 2 + 1] or 0, m.T[i * 2 + 2] or 0
 		for a = 1, 3 do
 			local v = tonumber(ffi.cast("float", p[a]))

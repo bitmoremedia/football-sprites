@@ -342,17 +342,16 @@ played by these footballers.
   hands, a diving header's head, a slide's feet. Only his joints ease.
 - The goals are meshes made from the match's own numbers
   (`tools/export_goal.lua`): the posts, the bends and the bar, and behind
-  them the owner's D-shaped goal (from his drawing of 10 Dec 2026): a tube
-  of the same thickness back from the top of each post, round a shoulder,
-  down a slant to a heel on the grass and back along the grass to the post,
-  with a bar on the grass joining the heels. The net is a side inside each D
-  and one piece over the roof and down the slant; the shader draws its cords
-  (`render/net.fp`). The goal is 3.2 m deep (`GOAL_DEEP` in `play/match.lua`:
-  the match's own depth, and it has no poles behind it now); the D's shape is
-  `ROOF`, `SHOULDER` and `HEEL` in `tools/export_goal.lua`. Still to do: the
-  match's net is a box that deep, so a ball high at the back goes through the
-  drawn slant before it is stopped, and the net does not bulge round the ball
-  yet.
+  them a stadium's box net on poles (a first pass, 10 Dec 2026, for the owner
+  to look at; `football-game`'s goal was the start): the net hangs free of
+  the frame, a white rope along the top of its back bows down in the middle
+  and is hung by a string at each end from a thin dark pole outside the post
+  and behind the net, and another rope lies along its foot. The net is the
+  match's own box, 1.6 m deep (`GOAL_DEEP` in `play/match.lua`), and the
+  poles are the match's too (`GOAL_POLE`: its ball and its men meet them);
+  the ropes and strings are only drawn (`BOW`, `ROPE`, `STRING` in
+  `tools/export_goal.lua`). The shader draws the net's cords
+  (`render/net.fp`). The net does not bulge round the ball yet.
 - The game's view follows the ball as that game's camera does. `ZOOM` goes
   out until the whole pitch shows. A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
@@ -405,8 +404,7 @@ played by these footballers.
   1.168 x 1.1 and `GOAL_TALL` 1.052 in `play/match.lua`: how many times
   `football-game`'s the mouth is, across and up, and how many times taller
   again under the bar only; the posts are as thick as they were. `GOAL_DEEP`
-  3.2 is how far behind its line the goal goes, in metres, whatever its mouth;
-  it was 1.14, and there are no poles behind it now). The shape is from the owner's drawing (the frame four times as
+  1.6 is how far behind its line the net goes, in metres, whatever its mouth). The shape is from the owner's drawing (the frame four times as
   wide as it is tall on the screen), and `GOAL_MORE` 1.1 makes that mouth 10%
   bigger both ways, which the owner played and chose. It is the match's own
   goal, so its ball hits that frame and its keepers and brains play to that

@@ -167,13 +167,16 @@ end
 -- straight at a keeper rated 5 from 10 to 28 m (tools/save_map.sh, which draws them): the
 -- drawing's mouth and the 0.27 m ball let in 40 in a hundred; the drawing's mouth and this
 -- ball 34; 5% more 39, which is no easier than it was; 10% more 46.
--- GOAL_DEEP: how far behind its line the goal goes, in the match's metres, and NO POLES
--- (the owner, 10 Dec 2026, with a drawing of an "integrated D-shaped goal", 1.80 m deep
--- for 2.44 m under the bar: "I want to lose the poles either side, and focus on making a D
--- shaped goal (needs to be deeper than what we have today)"). 3.2 is that drawing's shape
--- for this bar; it was 1.14 (three of the ball's radii: football-game's 0.9 is less), with
--- a thin pole either side behind it that the ball and the men met. It is the match's own
--- goal: its net stops the ball that far back and its men cannot walk through it.
+-- GOAL_DEEP: how far behind its line the net goes, in the match's metres (a box: its roof
+-- at the bar's middle, its back upright), and GOAL_POLE: the two poles its top is hung from
+-- (out = m outside each post's middle, back = m behind the net's back, tall, radius: the
+-- match's own, its ball and its men meet them). A FIRST PASS, for the owner to look at (10
+-- Dec 2026: a goal is only ever seen straight on or from straight behind, where a deep D
+-- does not read, so "a look with poles (similar to that in the football-game original)").
+-- A real stadium's box net is hung this way, from two poles by its top rear corners, and
+-- is about as deep as the bar is high; from this camera a net that deep leaves most of the
+-- mouth bare grass, so this one is 1.6 m (football-game's is 0.9, the least the match
+-- allows here 1.14). Both ends are the same (football-game's differ: its drawing's).
 -- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH,
 -- LONG, GOAL, GOAL_TALL or GOAL_DEEP.
 --
@@ -203,7 +206,8 @@ M.LONG = 1.33
 M.GOAL_MORE = 1.1
 M.GOAL = 1.168 * M.GOAL_MORE
 M.GOAL_TALL = 1.052
-M.GOAL_DEEP = 3.2
+M.GOAL_DEEP = 1.6
+M.GOAL_POLE = { out = 1.1, back = 0.7, tall = 5.5, radius = 0.07 }
 M.ARC = 1
 M.LINE = 0.24
 M.GOAL_KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
@@ -239,7 +243,9 @@ function M.sized(times, long, arc, goal, tall, ball)
 	pitch.goal_width = defaults.pitch.goal_width * goal
 	pitch.bar_height = defaults.pitch.bar_height * goal * tall
 	pitch.goal_depth = M.GOAL_DEEP
-	pitch.pole_radius = 0
+	pitch.pole_out, pitch.pole_radius = M.GOAL_POLE.out, M.GOAL_POLE.radius
+	pitch.pole_back_1, pitch.pole_back_2 = M.GOAL_DEEP + M.GOAL_POLE.back, M.GOAL_DEEP + M.GOAL_POLE.back
+	pitch.pole_height_1, pitch.pole_height_2 = M.GOAL_POLE.tall, M.GOAL_POLE.tall
 	local rise = pitch.bar_height - defaults.pitch.bar_height
 	local kick = defaults.kick
 	local free = fixture_defaults.free_kick
