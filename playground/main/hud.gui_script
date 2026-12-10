@@ -277,6 +277,7 @@ local function layout(self, force)
 	if matching or about then
 		ids[#ids + 1] = "replay_last"
 		ids[#ids + 1] = "goal_replays"
+		ids[#ids + 1] = "stride" -- (a trial: main.script STRIDES)
 	end
 	if matching or about or kicking then
 		ids[#ids + 1] = "grass" -- (there is grass under him then)
@@ -370,6 +371,7 @@ function init(self)
 	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true, about = true })
 	button(self, "ends", "GOAL: TOP", { menu = true, about = true })
 	button(self, "keeper", "KEEPER: ON", { menu = true, about = true })
+	button(self, "stride", "STEPS: 5 A SEC", { menu = true, matching = true, about = true })
 	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
@@ -496,6 +498,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.crosses.text, message.crosses and "CROSSES: ON" or "CROSSES: OFF")
 		gui.set_text(self.by_id.ends.text, message.down and "GOAL: BOTTOM" or "GOAL: TOP")
 		gui.set_text(self.by_id.keeper.text, message.no_keeper and "KEEPER: OFF" or "KEEPER: ON")
+		gui.set_text(self.by_id.stride.text, "STEPS: " .. tostring(message.stride or ""))
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then

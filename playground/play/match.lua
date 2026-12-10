@@ -406,6 +406,13 @@ function M.set_down(S, down)
 	end
 end
 
+--- HIS STRIDE (a trial, 10 Dec 2026): the ground the two steps of a man's run cover, in
+-- the match's metres (its dribble.prod_stride). His legs are drawn by it (play/match_pose.lua)
+-- and the ball is prodded on once in it, so a longer one is slower legs at the same pace.
+function M.set_stride(S, metres)
+	tune(S, "dribble.prod_stride", metres)
+end
+
 --- NO KEEPER (opts.no_keeper, M.set_keeper; the match's keeper.active, its own "shooting
 -- practice": at 0 its keeper stands still and the ball passes through him). The kick-about
 -- with its keeper stood down, to see the ball go into the net, or playing again.

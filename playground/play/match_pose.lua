@@ -279,7 +279,14 @@ function M.tick(S)
 		b.pruns, b.plean, b.pphase = b.runs, b.lean, b.phase
 		b.runs = b.runs + (want - b.runs) * T.run_in
 		b.lean = b.lean + ((want - b.runs) - b.lean) * 0.35
-		b.phase = b.phase + c.moved / (T.jog_stride + (kick.tune.stride - T.jog_stride) * g)
+		-- (the ground a turn of his legs covers flat out is the match's own stride,
+		-- dribble.prod_stride: 2.1 m here as it ships; a jog's is the same share of it)
+		local whole = (cfg.dribble.prod_stride or 0) * k
+		if whole <= 0 then
+			whole = kick.tune.stride
+		end
+		local short = T.jog_stride * whole / kick.tune.stride
+		b.phase = b.phase + c.moved / (short + (whole - short) * g)
 		-- Flat out, his legs are the match's stride (it prods the ball by it): at once
 		-- from standing, and caught up with in a few ticks from a jog's shorter one.
 		if p.stride and g > 0.999 and pace > 0.05 then

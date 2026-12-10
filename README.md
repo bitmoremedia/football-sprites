@@ -488,7 +488,13 @@ played by these footballers.
   catches it up (it was 0.38; the owner, 10 Dec 2026, since the men were sped
   up: "the knock ahead looks odd. maybe it should be such a small knock ahead
   it's not actually noticeable", and of four sizes tried on a phone the
-  smallest). It is still his all the while. The match keeps each man's
+  smallest). It is still his all the while. A TRIAL (10 Dec 2026): `STEPS`
+  under `MENU` goes round five lengths of stride (`dribble.prod_stride`: 8.9,
+  11.1, 14.8, 5.67 as it was, and 7.4 m of the match's), named by the steps
+  a man then takes in a second flat out (5, 4, 3, 8 and 6). The owner: "the
+  leg and arm movement ... happen far too frequently ... can it be through a
+  glide?" His pace over the ground is not changed; his legs are drawn by the
+  match's stride, so a longer one is slower legs. To go once one is chosen. The match keeps each man's
   stride and his legs here run by it, so a boot is at the ball when it is
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
