@@ -995,12 +995,17 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 			if slip > 1 then
 				slip = 1
 			end
+			-- (IT IS STOPPED, NOT SENT BACK: net_recoil. The net pulls with all it has
+			-- only while the ball is still carrying it further; once the ball has
+			-- stopped along it, with this share of that, so it eases back a little
+			-- and does not swing back as off a wall)
+			local recoil = bc.net_recoil or 1
 			local ua = a - b.net_ga
-			va = va - pull * pull * ua * h
+			va = va - pull * pull * ua * h * ((va * ua > 0) and 1 or recoil)
 			b.net_ga = b.net_ga + slip * ua
 			if panel == 4 then
 				local uc = c - b.net_gb
-				vc = vc - pull * pull * uc * h
+				vc = vc - pull * pull * uc * h * ((vc * uc > 0) and 1 or recoil)
 				b.net_gb = b.net_gb + slip * uc
 			else
 				local keep = 1 - (bc.net_drag or 0) * h * (vc > 0 and 3 or 1)

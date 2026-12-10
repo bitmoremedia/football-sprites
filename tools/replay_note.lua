@@ -23,9 +23,29 @@ function M.open(name)
 	f:close()
 	local note = assert(replay.read(text))
 	local S = match.new({ about = note.about, human = note.human })
+	-- (a note from before a setting was added has no value for it, and the match refuses a
+	-- config that is not whole: it is given this checkout's. M.filled lists them, and the
+	-- match is then not the note's, whatever its hash says)
+	M.filled = {}
+	local function fill(have, now, path)
+		for k, v in pairs(now) do
+			if have[k] == nil then
+				have[k] = type(v) == "table" and fill({}, v, path .. k .. ".") or v
+				if type(v) ~= "table" then
+					M.filled[#M.filled + 1] = path .. k
+				end
+			elseif type(v) == "table" and type(have[k]) == "table" then
+				fill(have[k], v, path .. k .. ".")
+			end
+		end
+		return have
+	end
+	if type(note.snap.cfg) == "table" then
+		fill(note.snap.cfg, S.st.cfg, "")
+	end
 	local ok, same = replay.open(S, note)
 	assert(ok, same)
-	return S, note, same, name
+	return S, note, same and #M.filled == 0, name
 end
 
 local function line(S)
@@ -62,6 +82,10 @@ if arg and arg[0] and arg[0]:find("replay_note") and arg[1] then
 	if md then
 		print(md:read("*a"))
 		md:close()
+	end
+	if #M.filled > 0 then
+		table.sort(M.filled)
+		print("settings the note is from before, given this checkout's: " .. table.concat(M.filled, ", "))
 	end
 	local at, first, last, goal = replay.where(S)
 	print(("%s, ticks %d to %d, made at %d%s; this checkout's match is %s"):format(note.about and "CONTROL HIM" or "11 v 11", first, last, at,

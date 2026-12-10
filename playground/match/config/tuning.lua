@@ -334,6 +334,7 @@ return {
 		["ball.net_give"] = { 0, 1, 0.05 }, -- m a full shot pushes the net out (plan 40). 0 = a dead wall
 		["ball.net_return"] = { 1, 20, 0.5 }, -- how quickly the net brings the ball back
 		["ball.net_wobble"] = { 0, 0.95, 0.05 }, -- how springy it is as it settles
+		["ball.net_recoil"] = { 0, 1, 0.01 }, -- share of the net's pull along itself left once the ball has stopped along it. 1 = a spring both ways
 		["ball.bar_in_pace"] = { 0, 1.5, 0.05 }, -- 0 off; 1 keeps all its pace (plan 37)
 		["ball.bar_in_land"] = { 0, 0.6, 0.05 }, -- m beyond the line
 		["kick.bar_shot"] = { 0, 2, 1 }, -- 0 off, 1 in off the bar, 2 back off the bar (plan 33)
@@ -431,6 +432,8 @@ return {
 		["head.curl_full_ticks"] = { 1, 30, 1 },
 		["sandbox.crosses"] = { 0, 1, 1 },
 		["sandbox.any_way"] = { 0, 1, 1 }, -- the kick-about only (this repo's): 1 = the stick is not snapped to the 8 ways
+		["sandbox.any_curl_from"] = { 0, 44, 1 }, -- the kick-about only: degrees off the kick's line within which a stick not snapped bends nothing
+		["sandbox.any_curl_full"] = { 1, 90, 1 }, -- the kick-about only: degrees off it from which it bends all it can
 		["sandbox.cross_wait_ticks"] = { 1, 300, 5 },
 		["sandbox.cross_show_ticks"] = { 0, 200, 5 },
 		["sandbox.cross_whip"] = { 0, 1, 0.1 },

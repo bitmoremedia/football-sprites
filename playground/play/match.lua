@@ -319,6 +319,7 @@ function M.new(opts)
 		end
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
 		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0,
+			any_curl_from = fixture_defaults.fixture.any_curl_from, any_curl_full = fixture_defaults.fixture.any_curl_full, -- (EXACTLY THE 11 v 11 MATCH: how far off his line a stick not snapped bends the ball)
 			goal_reset_ticks = 150 } -- (two and a half seconds from a goal to him back on the ball, for the ball to come to rest in the net: the match's 90 cut that short)
 		over.attrs = { default = about_rated(opts.ratings) }
 		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })

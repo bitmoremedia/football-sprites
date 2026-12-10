@@ -339,7 +339,7 @@ local function text(v, out)
 			out[#out + 1] = "1/0"
 		elseif v == -math.huge then
 			out[#out + 1] = "-1/0"
-		elseif v == floor(v) and v > -1e15 and v < 1e15 then
+		elseif v == floor(v) and v > -2e9 and v < 2e9 then -- (%d is 32 bits wide in the page's Lua: a bigger whole number goes as %.17g, which is exact to 2^53)
 			out[#out + 1] = ("%d"):format(v)
 		else
 			out[#out + 1] = ("%.17g"):format(v)

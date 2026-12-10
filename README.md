@@ -237,7 +237,10 @@ runs exactly where the thumb points, still at his one pace and still turning
 at once, the ball at his front, and a kick leaves the way he faces. The curl
 after a kick goes by the stick's angle off the line of that kick, whatever
 line it is: within 15 degrees of it, ahead or straight back, nothing (a thumb
-still pointing where he ran does not bend it); from there more the further
+still pointing where he ran does not bend it; CONTROL HIM has the match's two
+numbers for this as its own, `sandbox.any_curl_from` and `any_curl_full`:
+without them a thumb held dead still bent every kick all it could, one way
+or the other); from there more the further
 round it is; and from 45 degrees off it, all it can. No way is a diagonal, so
 no kick has the game's lesser curl for one. The arrow keys are 8 ways
 whatever. In the rules it is
@@ -400,7 +403,11 @@ played by these footballers.
   too: a ball that arrives at an angle carries on across the net, taking the
   piece of net that has hold of it with it, is pulled back harder the further
   it goes (`net_pull`) while it rolls on through the net (`net_slip`), and so
-  runs out across, slows and swings part of the way back (the owner, the same
+  runs out across, slows, stops and is eased a little way back: the net pulls
+  with all it has only while the ball still carries it on, and with
+  `net_recoil` of that once it has stopped (the owner's replay note of the
+  same day, of one that swung 1.3 m back: "the ball seemed to hit an
+  imaginary wall") (the owner, the same
   day: "in a real net it would take into account the angle of the ball as it
   arrives and move accordingly across the net"); the picture's net goes with
   it (`CARRY_SHARE` in `play/net.lua`), bunched up ahead of the ball and
