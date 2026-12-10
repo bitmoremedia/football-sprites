@@ -13,6 +13,7 @@
 -- script's. self is that script's: the camera (yaw, pitch, game, game_zoom, cx, cy), the
 -- pad, fixed_t.
 local match = require("play.match")
+local replay = require("play.replay")
 local puppet = require("doll.puppet")
 local gameview = require("play.gameview")
 local kick = require("play.kick")
@@ -21,6 +22,12 @@ local data = require("doll.rig_data")
 local M = {}
 
 local GROUND = "/ground#model"
+-- A REPLAY (play/replay.lua: the match itself put back and played again) is run at one of
+-- these speeds, the third as it opens; a goal's own replay, shown by itself, goes at the
+-- match's speed and at half of it from so many ticks before the ball crosses the line
+M.SPEEDS = { 0.25, 0.5, 1, 2 }
+M.SPEED_NAMES = { "x1/4", "x1/2", "x1", "x2" }
+local GOAL_SLOW_TICKS, GOAL_SLOW = 50, 0.5
 local FRAME, NET = "/goals#frame", "/goals#net"
 local END_M = 4 -- m of the match's in front of a goal line that a picture of that goal looks at (tools/goal_sizes.sh)
 -- football-game's camera (its match/view/config.lua): it aims this many seconds of the
@@ -151,6 +158,71 @@ function M.start(self, opts)
 	self.cx, self.cy, self.cross_wide = nil, nil, nil
 end
 
+--- Is a replay being shown?
+function M.replaying(self)
+	return self.match ~= nil and self.replay ~= nil and replay.on(self.match)
+end
+
+--- Show a replay: the latest goal (goal = true) or the last `seconds`. shown = true for one
+-- shown by itself, which goes back to the match when it has run. False if there is
+-- nothing to show.
+function M.replay_begin(self, seconds, goal, shown)
+	local S = self.match
+	if not S or replay.on(S) then
+		return false
+	end
+	local ok
+	if goal then
+		ok = replay.begin_goal(S)
+	else
+		ok = replay.begin(S, seconds * match.SPEED) -- (the viewer's seconds: the match is played faster than its own)
+	end
+	if not ok then
+		return false
+	end
+	self.replay = { paused = false, speed = 3, shown = shown == true }
+	self.match_part = 1
+	return true
+end
+
+--- Back to the match as it was
+function M.replay_end(self)
+	if self.match then
+		replay.finish(self.match)
+	end
+	self.replay = nil
+	self.match_part = 1
+end
+
+--- One of a replay's buttons: "play" (run it, or stop it where it is; from its start
+-- again if it has run), "start", "back" and "fwd" (a tick, and it stops there), "speed"
+-- (the next of SPEEDS)
+function M.replay_cmd(self, id)
+	local S, rp = self.match, self.replay
+	if not (rp and S and replay.on(S)) then
+		return
+	end
+	rp.shown = false -- (it is the viewer's now: it stays until LIVE)
+	local at, first, last = replay.where(S)
+	if id == "play" then
+		rp.paused = not rp.paused
+		if not rp.paused and at >= last then
+			replay.seek(S, first)
+		end
+	elseif id == "start" then
+		replay.seek(S, first)
+	elseif id == "back" then
+		rp.paused = true
+		replay.back(S)
+	elseif id == "fwd" then
+		rp.paused = true
+		replay.forward(S)
+	elseif id == "speed" then
+		rp.speed = rp.speed % #M.SPEEDS + 1
+	end
+	self.match_part = 1 -- (drawn at the tick itself)
+end
+
 --- Run it on n ticks with nobody at the pad (a picture of a moment of it)
 function M.skip(self, n)
 	for _ = 1, n do
@@ -168,12 +240,16 @@ function M.stop(self)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
 	kicking_lines()
-	self.match = nil
+	self.match, self.replay = nil, nil
 end
 
 --- What the name bar says: the score and the clock, or what a frame of it costs
 function M.label(self)
 	local c = self.match_cost
+	if M.replaying(self) then
+		local at, _, last = replay.where(self.match)
+		return ("REPLAY  %.1f s"):format((at - last) / match.ticks / match.SPEED)
+	end
 	if self.cost and c.fps then
 		return ("%.0f: %.1f + %.1f ms  %.0f"):format(c.men, c.tick_ms, c.pose_ms, c.fps)
 	end
@@ -191,7 +267,37 @@ end
 function M.update(self, dt, tools)
 	local S = self.match
 	local began = now()
-	if not self.fixed_t and not self.paused then -- (II, beside MENU: it stops where it is)
+	if M.replaying(self) then
+		-- a replay: the tape's ticks, as many as the frame's time holds at its speed
+		local rp = self.replay
+		if not rp.paused and not self.fixed_t then
+			local speed = M.SPEEDS[rp.speed]
+			if rp.shown then
+				local at, _, _, goal = replay.where(S)
+				speed = (goal and at >= goal - GOAL_SLOW_TICKS) and GOAL_SLOW or 1
+			end
+			self.match_part = self.match_part + dt * match.ticks * match.SPEED * speed
+			local n = 0
+			while self.match_part > 1 and n < 8 do
+				if not replay.forward(S) then
+					-- (it has run: one shown by itself goes back to the match, the viewer's stops there)
+					if rp.shown then
+						local was = rp.smoke
+						M.replay_end(self)
+						if was then
+							print(("GOAL REPLAY ran, live_again=%s"):format(tostring(S.st.tick == was.tick and S.goals == was.goals)))
+						end
+					else
+						rp.paused = true
+					end
+					self.match_part = 1
+					break
+				end
+				self.match_part, n = self.match_part - 1, n + 1
+			end
+			self.match_part = math.min(self.match_part, 1)
+		end
+	elseif not self.fixed_t and not self.paused then -- (II, beside MENU: it stops where it is)
 		-- (the smoke run gets on with it: six ticks a frame)
 		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * match.SPEED)
 		local n = 0
@@ -207,6 +313,15 @@ function M.update(self, dt, tools)
 			self.match_part, n = self.match_part - 1, n + 1
 		end
 		self.match_part = math.min(self.match_part, 1) -- (a long frame is not caught up on)
+		-- (GOAL REPLAYS: a goal is shown again, by itself, just before the ball is set down)
+		-- (not in a smoke run, which gets on with it; but one that has him shoot checks this too)
+		if self.goal_replays and ((self.smoke or 0) == 0 or self.shot) and replay.due(S, match.goal_wait(S)) then
+			local goals, tick = S.goals, S.st.tick
+			if M.replay_begin(self, nil, true, true) and (self.smoke or 0) > 0 then
+				self.replay.smoke = { goals = goals, tick = tick, hash = nil }
+				print(("GOAL REPLAY began at tick %d, from tick %d"):format(tick, S.st.tick))
+			end
+		end
 	end
 	local ticked = now()
 	local u, game = self.match_part, self.game

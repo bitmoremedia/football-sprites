@@ -161,6 +161,27 @@ takes the team match's (`match.AS_MATCH`).
   the ball go into the net: the match's own shooting practice
   (`keeper.active` 0: he stands still and its ball passes through him), and
   he is not drawn. It opens on `ON` each time.
+- REPLAYS, in the 11 v 11 match and CONTROL HIM (`play/replay.lua`,
+  `main/match_mode.lua`). Nothing is filmed: the match takes the same step
+  from the same state and the same pad every time, so a tape is kept of every
+  tick's pad, of what was written to the match's settings, and once a second
+  of the whole match as it stood; a replay puts the match itself back and
+  plays the tape into it, so it is drawn by everything that draws the match,
+  from any camera, and the match as it was is put back when it ends.
+  `REPLAY`, under `II` and `MENU`, shows the last 10 seconds (`REPLAY: LAST`
+  under `MENU`: 5, 10 or 20). A goal is shown again by itself just before
+  the ball is set down, from 4 seconds before it and at half speed as it goes
+  in, and then the match goes on (`GOAL REPLAYS` under `MENU`: on as it
+  opens; both are kept between visits). A replay's own buttons, along the
+  bottom: `|<` to its start, `-1` and `+1` a tick back and on (held: tick
+  after tick), `II` / `>` to stop and run it, `x1` its speed (a quarter,
+  half, the match's, double), `CAMERA` (the game's, then the free camera
+  `LOW` from behind him, from the `SIDE`, in `REVERSE` from behind the goal
+  and from `HIGH`; a finger turns those and two fingers slide and zoom them),
+  `Z -` and `Z +`, and `LIVE` back to the match. Touching any of the first
+  five in a goal's own replay keeps it until `LIVE`. For pictures:
+  `rp=0.5&rp_cam=3` stands a replay half a second from its end, seen from its
+  third camera.
 - `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
   and volleys (`FIRE` as it gets to him): the match's own header practice
   (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment

@@ -32,6 +32,7 @@ local data = require("doll.rig_data")
 local METRE = data.ball.radius / defaults.ball.radius
 local body = require("play.match_pose")
 local net = require("play.net")
+local replay = require("play.replay")
 
 local M = {}
 
@@ -280,6 +281,8 @@ end
 M.ABOUT_OUT = 3
 M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
+
+local step -- (the match on a tick: below)
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
 -- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
@@ -361,18 +364,27 @@ function M.new(opts)
 		S.men[i] = { id = i, x = x, y = y, px = x, py = y, yaw = atan2(p.fy, p.fx), kick_tick = -1000 }
 	end
 	body.new(S)
+	replay.new(S, step)
 	return S
+end
+
+-- A setting of the match's written from here on (m:set_tuning): a replay being shown is
+-- ended first, and the write goes on the tape (play/replay.lua), to be written again there
+local function tune(S, path, value)
+	replay.finish(S)
+	assert(S.m:set_tuning(path, value))
+	replay.wrote(S, path, value)
 end
 
 --- ANY WAY from now on: your stick (any) and the computer's men (any_cpu), each true for
 -- any way at all and false for the 8 ways
 function M.set_any(S, any, any_cpu)
 	if S.about then
-		assert(S.m:set_tuning("sandbox.any_way", any and 1 or 0))
+		tune(S, "sandbox.any_way", any and 1 or 0)
 		return
 	end
-	assert(S.m:set_tuning("fixture.any_way", any and 1 or 0))
-	assert(S.m:set_tuning("fixture.any_way_cpu", any_cpu and 1 or 0))
+	tune(S, "fixture.any_way", any and 1 or 0)
+	tune(S, "fixture.any_way_cpu", any_cpu and 1 or 0)
 end
 
 --- The kick-about's crosses on or off from now on. It is begun again as its own restart
@@ -380,7 +392,7 @@ end
 -- cross, or back on the ball where he began.
 function M.set_crosses(S, on)
 	if S.about then
-		assert(S.m:set_tuning("sandbox.crosses", on and 1 or 0))
+		tune(S, "sandbox.crosses", on and 1 or 0)
 		S.restart = true
 	end
 end
@@ -398,7 +410,7 @@ end
 -- with its keeper stood down, to see the ball go into the net, or playing again.
 function M.set_keeper(S, on)
 	if S.about then
-		assert(S.m:set_tuning("keeper.active", on and 1 or 0))
+		tune(S, "keeper.active", on and 1 or 0)
 	end
 end
 
@@ -423,14 +435,14 @@ end
 function M.rate(S, ratings)
 	if S.about then
 		for name, v in pairs(about_rated(ratings)) do
-			assert(S.m:set_tuning("attrs.default." .. name, v))
+			tune(S, "attrs.default." .. name, v)
 		end
 		return
 	end
 	local now = rated(ratings)
 	for _, who in ipairs({ "you", "team_1", "team_2" }) do
 		for name, n in pairs(now[who]) do
-			assert(S.m:set_tuning("attrs." .. who .. "." .. name, n))
+			tune(S, "attrs." .. who .. "." .. name, n)
 		end
 	end
 end
@@ -468,11 +480,21 @@ end
 --- One tick of the match. pad: { mx, my, kick, through }, the stick up the pitch and to its left
 -- (the match snaps it to its 8 ways itself, unless it is played ANY WAY), or nil with nobody on it.
 function M.tick(S, pad)
-	local st, f = S.st, S.frame
+	if replay.on(S) then
+		return -- (a replay is being shown: the match stands where it was)
+	end
+	local f = S.frame
 	f.mx, f.my, f.kick = pad and pad.mx or 0, pad and pad.my or 0, pad and pad.kick or false
 	f.through = pad and pad.through or false -- (the pad's second button: the through ball)
 	f.reset, S.restart = S.restart == true, nil -- (the kick-about's own restart, for a tick: M.set_crosses)
 	f.ends, S.swap = S.swap == true, nil -- (and its swap of ends, for a tick: M.set_down)
+	replay.record(S, f)
+	step(S)
+end
+
+-- the match on a tick, its pad S.frame: a live tick's, and a replay's (play/replay.lua)
+step = function(S)
+	local st, f = S.st, S.frame
 	S.inputs[1] = S.human and f or nil
 	S.events = S.m:step(S.inputs) or S.events
 	st = S.m:state()
@@ -484,6 +506,7 @@ function M.tick(S, pad)
 			S.men[e.player].kick_tick = e.tick or st.tick
 		elseif e.type == "goal" then
 			S.goals = S.goals + 1
+			replay.goal(S)
 		elseif e.type == "cross" then
 			S.crossed = (S.crossed or 0) + 1 -- (the kick-about's crosses)
 		end
@@ -640,6 +663,12 @@ function M.label(S)
 		when = ("%d+%d'"):format((c.half or 1) * 45, c.stoppage)
 	end
 	return ("%d - %d   %s"):format(s[1], s[2], when)
+end
+
+--- The ticks from a goal to the match setting the ball down again, at the soonest
+function M.goal_wait(S)
+	local c = S.st.cfg
+	return (S.about and c.sandbox or c.fixture).goal_reset_ticks
 end
 
 --- Is it over?

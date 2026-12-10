@@ -161,9 +161,54 @@ local function game_view(self, on)
 	self.cx, self.cy, self.widen = nil, nil, nil
 end
 
+-- REPLAYS (play/replay.lua, main/match_mode.lua). REPLAY shows the last so many seconds
+-- (REPLAY under MENU goes round them). A replay has the match's cameras, and these of its
+-- own: the free camera from each of these ways (its turn, how far it looks down, and how
+-- much it shows), which a finger still turns and two fingers slide and zoom.
+local REPLAY_LAST = { 5, 10, 20 }
+local REPLAY_CAMERAS = { { "GAME" }, { "LOW", 180, -24, 5 }, { "SIDE", 90, -20, 6 }, { "REVERSE", 0, -24, 5 }, { "HIGH", 180, -80, 6 } }
+
+-- a replay has begun: the camera as it was is kept, to be put back when it ends
+local function replay_began(self)
+	self.replay_was = { self.yaw, self.pitch, self.pan_x, self.pan_y, self.game, self.free, self.game_zoom, self.span }
+	self.replay.cam = self.game and 1 or 0
+end
+
+-- ... and has ended
+local function replay_ended(self)
+	local w = self.replay_was
+	if w then
+		self.yaw, self.pitch, self.pan_x, self.pan_y, self.game, self.free, self.game_zoom, self.span = w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]
+		self.replay_was, self.widen = nil, nil
+	end
+end
+
+-- back from a replay to the match as it was
+local function replay_over(self)
+	if match_mode.replaying(self) then
+		match_mode.replay_end(self)
+	end
+	replay_ended(self)
+end
+
+-- a replay's next camera
+local function replay_camera(self)
+	local rp = self.replay
+	rp.cam = (rp.cam or 0) % #REPLAY_CAMERAS + 1
+	local c = REPLAY_CAMERAS[rp.cam]
+	if rp.cam == 1 then
+		game_view(self, true)
+		self.game_zoom = self.replay_was and self.replay_was[7] or self.game_zoom
+	else
+		game_view(self, false)
+		self.yaw, self.pitch, self.pan_x, self.pan_y, self.span = c[2], c[3], 0, 0, c[4]
+	end
+end
+
 -- out of keepie-uppies, kicking or the match, back to the poses
 local function leave(self)
 	local was = self.match
+	replay_over(self)
 	self.paused = false -- (II is of what was being played)
 	if was then
 		match_mode.stop(self)
@@ -354,6 +399,9 @@ local function run(self, on)
 end
 
 local function camera_name(self)
+	if match_mode.replaying(self) and (self.replay.cam or 0) > 0 then
+		return REPLAY_CAMERAS[self.replay.cam][1], 0
+	end
 	if self.kick or self.match then
 		return self.game and "GAME" or "FREE", 0
 	end
@@ -384,7 +432,7 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, replay_last = self.replay_last, goal_replays = self.goal_replays })
 	end
 end
 
@@ -420,6 +468,12 @@ local function kept(self)
 	if type(was.grass) == "string" then
 		mow(self, was.grass)
 	end
+	if type(was.replay_last) == "number" then
+		self.replay_last = was.replay_last
+	end
+	if type(was.goal_replays) == "boolean" then
+		self.goal_replays = was.goal_replays
+	end
 	for who, set in pairs(self.ratings) do
 		for name in pairs(set) do
 			local n = type(was.ratings) == "table" and type(was.ratings[who]) == "table" and was.ratings[who][name]
@@ -450,12 +504,15 @@ local function hud(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
+		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
+			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
+			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
 end
@@ -473,7 +530,35 @@ end
 
 -- what a button or a key asks for
 local function command(self, id, amount, said)
-	if id == "prev" then
+	if match_mode.replaying(self) and not (id:sub(1, 3) == "rp_" or id == "zoom_in" or id == "zoom_out") then
+		replay_over(self) -- (anything else is asked of the match as it is)
+	end
+	if id == "replay" then
+		-- (REPLAY: the last so many seconds of the match again)
+		if self.match and match_mode.replay_begin(self, self.replay_last, false, false) then
+			replay_began(self)
+		end
+	elseif id == "replay_last" then
+		local i = 0
+		for n, v in ipairs(REPLAY_LAST) do
+			if v == self.replay_last then
+				i = n
+			end
+		end
+		self.replay_last = REPLAY_LAST[i % #REPLAY_LAST + 1]
+		keep(self)
+	elseif id == "goal_replays" then
+		self.goal_replays = not self.goal_replays
+		keep(self)
+	elseif id == "rp_live" then
+		replay_over(self)
+	elseif id == "rp_cam" then
+		if match_mode.replaying(self) then
+			replay_camera(self)
+		end
+	elseif id:sub(1, 3) == "rp_" then
+		match_mode.replay_cmd(self, id:sub(4)) -- (play, start, back, fwd, speed)
+	elseif id == "prev" then
 		show(self, self.index - 1)
 	elseif id == "next" then
 		show(self, self.index + 1)
@@ -693,6 +778,7 @@ function init(self)
 	self.crosses = cfg("crosses", 0) == 1
 	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)
 	self.no_keeper = cfg("no_keeper", 0) == 1 -- (with about = 1: KEEPER: OFF)
+	self.replay_last, self.goal_replays = REPLAY_LAST[2], true -- (REPLAY shows the last so many seconds; a goal is shown again by itself)
 	if cfg("shot", 0) > 0 then -- (for pictures of a goal: with about = 1 and demo = 1, he shoots and the keeper lets it by)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
 	end
@@ -705,6 +791,20 @@ function init(self)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true, cfg("about", 0) == 1)
 		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
+	end
+	if cfg("rp", -1) >= 0 and self.match then
+		-- (for pictures of a replay: the last 5 s, stood rp seconds from its end, from its rp_cam-th camera)
+		if match_mode.replay_begin(self, 5, false, false) then
+			replay_began(self)
+			self.replay.paused = true
+			require("play.replay").seek(self.match, self.match.st.tick + 100000)
+			for _ = 1, math.floor(cfg("rp", 0) * 60 * match.SPEED) do
+				match_mode.replay_cmd(self, "back")
+			end
+			for _ = 2, cfg("rp_cam", 1) do
+				replay_camera(self)
+			end
+		end
 	end
 	if self.still then
 		msg.post("/hud#hud", "hide")
@@ -722,6 +822,13 @@ function update(self, dt)
 	if self.match then
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
+		if match_mode.replaying(self) then
+			if not self.replay_was then
+				replay_began(self) -- (a goal's, shown by itself)
+			end
+		elseif self.replay_was then
+			replay_ended(self) -- (... and it has run)
+		end
 		hud(self)
 		if self.smoke > 0 and about_on(self) then
 			if self.frame == math.floor(self.smoke / 2) then
@@ -732,7 +839,33 @@ function update(self, dt)
 				command(self, "rating", nil, { who = "team_2", name = "handling", by = -1 })
 				command(self, "crosses") -- (and CROSSES)
 			end
+			-- (and a REPLAY: begun, gone back in a tick at a time, slowed, seen from another
+			-- camera, and left; the match is then exactly as it was)
+			local at = math.floor(self.smoke * 0.7)
+			if self.frame == at then
+				self.smoke_rp = { hash = self.match.m:hash(), tick = self.match.st.tick }
+				command(self, "replay")
+				self.smoke_rp.began = match_mode.replaying(self)
+			elseif self.frame == at + 12 and self.smoke_rp then
+				local was = self.match.st.tick
+				for _ = 1, 5 do
+					command(self, "rp_back")
+				end
+				self.smoke_rp.back = was - self.match.st.tick
+				command(self, "rp_speed")
+				command(self, "rp_cam")
+				command(self, "rp_cam")
+				command(self, "rp_play")
+				self.smoke_rp.camera = camera_name(self)
+			elseif self.frame == at + 24 and self.smoke_rp then
+				self.smoke_rp.ran = self.match.st.tick
+				command(self, "rp_live")
+				self.smoke_rp.same = self.match.m:hash() == self.smoke_rp.hash and self.match.st.tick == self.smoke_rp.tick and self.game == true
+			end
 			if self.frame >= self.smoke then
+				local rp = self.smoke_rp or {}
+				print(("ABOUT REPLAY began=%s back=%s camera=%s live_again=%s"):format(tostring(rp.began), tostring(rp.back), tostring(rp.camera), tostring(rp.same)))
+				assert(rp.began and rp.back == 5 and rp.same, "the replay")
 				local st = self.match.st
 				print(match_mode.report(self))
 				print(("ABOUT MENU any_way=%d bar=%.2f goal=%.2f leap_10=%.1f man=%.1f,%.1f"):format(st.cfg.sandbox.any_way, st.cfg.pitch.bar_height, st.cfg.pitch.goal_width,
