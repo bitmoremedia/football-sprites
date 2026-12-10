@@ -21,9 +21,9 @@ fragment_constants {
   name: "mow"
   type: CONSTANT_TYPE_USER
   value {
-    x: 0.369
-    y: 0.51
-    z: 0.245
+    x: 0.402
+    y: 0.545
+    z: 0.267
     w: 2.4
   }
 }
@@ -79,6 +79,16 @@ fragment_constants {
 }
 fragment_constants {
   name: "marker"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.0
+  }
+}
+fragment_constants {
+  name: "look"
   type: CONSTANT_TYPE_USER
   value {
     x: 0.0

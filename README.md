@@ -285,9 +285,10 @@ band meets the next the edge is not ruled: it strays a little, unevenly, and
 is ragged with the grass along it (the owner's choice of four looks tried).
 Its two greens are the yellower green of real pitches, the two tones closer
 than they were: the owner's choice of five tried, which came from measuring
-photographs of real pitches (`render/ground.fp` says what was measured). How
-much darker the darker tone is than the lighter is ON TRIAL: `TONES` under
-`MENU` goes round `12%`, `9%`, `6%` and `4%` until the owner has chosen
+photographs of real pitches (`render/ground.fp` says what was measured). The
+darker tone is 6% less bright than the lighter (the owner's choice of four).
+The soft lighter and darker patches are ON TRIAL: `PATCHES` under `MENU`
+goes between without them (as it opens) and with, until the owner has chosen
 (`LOOKS` in `main/main.script`). `GRASS`
 under `MENU` goes round the five ways it can be mown, and the one chosen is
 kept between visits: `STRIPES` along the pitch, `BANDS` across it,

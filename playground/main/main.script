@@ -89,16 +89,15 @@ local GROUND = "/ground#model"
 -- chosen is kept between visits.
 local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal" }
 local GRASS = "checks"
--- ON TRIAL: how much darker the darker of the grass's two tones is than the lighter (the
--- owner, 10 Dec 2026: "i'm still wondering if the difference between the two ... is too
--- harsh ... just change the darker one maybe"). TONES under MENU goes round them; when
--- one is chosen its numbers go into render/ground.material's mow and this and the button
--- go. Each is named by how much less bright the darker tone is; the lighter is not changed.
+-- ON TRIAL: the grass's soft lighter and darker patches, and the mowing showing more in
+-- some places than others (render/ground.fp's look: how much of each). The owner,
+-- 10 Dec 2026: "something still makes the ground look lumpy from zoomed out. is it the
+-- patches thing? can we try removing that completely?". PATCHES under MENU goes between
+-- without them (as it opens) and with, to see; when it is settled the numbers go into the
+-- shader and this and the button go.
 local LOOKS = {
-	{ name = "12%", mow = { 0.369, 0.510, 0.245 } }, -- as chosen with the greens
-	{ name = "9%", mow = { 0.386, 0.527, 0.256 } },
-	{ name = "6%", mow = { 0.402, 0.545, 0.267 } },
-	{ name = "4%", mow = { 0.413, 0.557, 0.275 } }, -- only just there
+	{ name = "OFF", look = { 0, 0 } },
+	{ name = "ON", look = { 0.1, 0.25 } },
 }
 local LOOK = 1
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
@@ -393,12 +392,11 @@ local function keep(self)
 	end
 end
 
--- (on trial) the grass with LOOKS[i]'s darker tone
+-- (on trial) the grass with LOOKS[i]'s patches
 local function look(self, i)
 	local l = LOOKS[i] or LOOKS[LOOK]
 	self.look = LOOKS[i] and i or LOOK
-	local mown = go.get(GROUND, "mow") -- (its w is how wide a band is)
-	go.set(GROUND, "mow", vmath.vector4(l.mow[1], l.mow[2], l.mow[3], mown.w))
+	go.set(GROUND, "look", vmath.vector4(l.look[1], l.look[2], 0, 0))
 end
 
 -- the grass mown that way (one of GRASSES; anything else: as it opens)

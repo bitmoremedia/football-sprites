@@ -26,7 +26,8 @@
 // purer, bluer green than nearly all of them), it is about as strong a colour as ours
 // (0.54 of the way from grey; ours 0.50), and where the mowing shows clearly the darker
 // tone is 0.88 to 0.93 as bright as the lighter (ours had been 0.82) and the same hue. So:
-// hue 90 and 92, as strong as before, the darker 0.88 as bright as the lighter. Over it, the
+// hue 90 and 91, as strong as before, and the darker 0.94 as bright as the lighter (the
+// owner's choice of four tried, from 0.88 to 0.96: "i like 6%"). Over it, the
 // lines of football-game's pitch at this world's scale (main/main.script sets them from
 // play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
 // it runs along y.
@@ -53,6 +54,9 @@ uniform fs_uniforms
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
+    // ON TRIAL (PATCHES under MENU, main/main.script's LOOKS): how much lighter and darker the
+    // patches make it, and how much more or less the mowing shows from place to place (0: neither)
+    highp vec4 look;
 };
 
 const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
@@ -92,12 +96,10 @@ vec2 noise2(highp vec2 p)
 }
 
 const float GRAIN = 0.22;                      // how much lighter and darker the fibres and tufts make it (0: none)
-const float MOTTLE = 0.1;                      // and the patches
 const float TUFT = 1.3;                        // how far across a tuft is, in fibre widths
 const float STRAY = 0.16;                      // a band's edge strays: about this far in all, in this world's metres
 const float RAG = 0.045;                       // and the tufts along it push it about this far in all
 const float SOFT = 0.009;                      // and one band turns into the next over about twice this
-const float UNEVEN = 0.25;                     // how much more or less the mowing shows from place to place (0: the same everywhere)
 
 // how much wider than it should be the paint is here (set once for each bit of grass, in lines)
 float wander;
@@ -210,9 +212,9 @@ void main()
     vec2 tuft = fine > 0.0 ? noise2(var_at / (turf.y * TUFT)) - 0.5 : vec2(0.0);
     vec2 way;
     float k = mown(var_at + bend + tuft * (RAG * fine), way);
-    k *= 1.0 + (patch - 0.5) * UNEVEN;
+    k *= 1.0 + (patch - 0.5) * look.y;
     vec3 green = mix(grass.rgb, mow.rgb, k);
-    float shade = (patch - 0.5) * MOTTLE * clamp(turf.w / px * 0.1, 0.0, 1.0);
+    float shade = (patch - 0.5) * look.x * clamp(turf.w / px * 0.1, 0.0, 1.0);
     if (fine > 0.0) {
         // (fibres lying along the mowing, and the tufts, which were looked up for the edge)
         vec2 q = vec2(dot(var_at, vec2(way.y, -way.x)) / turf.y, dot(var_at, way) / turf.z);
