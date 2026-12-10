@@ -783,7 +783,7 @@ function init(self)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
 	end
 	if cfg("net_panel", 0) > 0 then -- (for pictures of a net bent as if the ball were in it)
-		self.net_pretend = { goal = cfg("net_goal", 2), panel = cfg("net_panel", 1), a = cfg("net_a", 0), b = cfg("net_b", 2), depth = cfg("net_depth", 0.5),
+		self.net_pretend = { goal = cfg("net_goal", 2), panel = cfg("net_panel", 1), a = cfg("net_a", 0), b = cfg("net_b", 2), depth = cfg("net_depth", 0.5), p2 = cfg("net_p2", 0), a2 = cfg("net_a2", 0), c2 = cfg("net_c2", 2), d2 = cfg("net_d2", 0),
 			since = cfg("net_since", -1) >= 0 and cfg("net_since", 0) or nil, speed = cfg("net_speed", 30) }
 	end
 	self.ball_times = cfg("ball", nil) -- (for pictures: the match's ball of that radius in its metres, play/match.lua BALL)

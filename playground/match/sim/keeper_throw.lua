@@ -127,6 +127,7 @@ local function fly(state, f, x0, y0, z0, side, vh, vz, after)
 	sb.net_goal, sb.net_panel, sb.net_held, sb.net_back = 0, 0, 0, 0
 	sb.net_a, sb.net_b, sb.net_depth, sb.net_vel, sb.net_peak = 0, 0, 0, 0, 0
 	sb.net_grip, sb.net_ua, sb.net_ub, sb.net_uva, sb.net_uvb = 0, 0, 0, 0, 0
+	sb.net_p2, sb.net_g2, sb.net_d2, sb.net_v2, sb.net_k2, sb.net_h2 = 0, 0, 0, 0, 0, 0
 	scratch.cfg = state.cfg
 	scratch.geom = state.geom
 	scratch.dt = state.dt

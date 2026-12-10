@@ -95,13 +95,13 @@ end
 --- A match's net, hanging still
 function M.new(S)
 	S.net = {
-		now = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0 },
-		was = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0 },
+		now = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0, g2 = 0, p2 = 0, a2 = 0, c2 = 0, d2 = 0 },
+		was = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0, g2 = 0, p2 = 0, a2 = 0, c2 = 0, d2 = 0 },
 		-- what is only drawn: where it was struck (the match's x, y, z and the way out),
 		-- how far the net round it is thrown out and how fast that is changing, how long
 		-- ago, and how high the ripple began
 		hit = { goal = 0, x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 1, out = 0, out_was = 0, vel = 0, age = 1e6, ring = 0 },
-		look = { dent = { 0, 0, 0, 0 }, dent_way = { 0, 0, 1, 1 }, drag = { 0, 0, 0, 0 }, hit = { 0, 0, 0, 0 }, hit_way = { 0, 0, 1, 0 }, wave = { 0, 1, 1, 0 }, soft = { 1, 1, 0, 1 } },
+		look = { dent = { 0, 0, 0, 0 }, dent_way = { 0, 0, 1, 1 }, drag = { 0, 0, 0, 0 }, dent2 = { 0, 0, 0, 0 }, dent2_way = { 0, 0, 1, 1 }, hit = { 0, 0, 0, 0 }, hit_way = { 0, 0, 1, 0 }, wave = { 0, 1, 1, 0 }, soft = { 1, 1, 0, 1 } },
 	}
 end
 
@@ -152,6 +152,7 @@ function M.tick(S, dt)
 	local now, b = n.now, st.ball
 	now.goal, now.panel, now.a, now.b, now.depth = b.net_goal or 0, b.net_panel or 0, b.net_a or 0, b.net_b or 0, b.net_depth or 0
 	now.ua, now.ub = b.net_ua or 0, b.net_ub or 0
+	now.g2, now.p2, now.a2, now.c2, now.d2 = b.net_g2 or 0, b.net_p2 or 0, b.net_a2 or 0, b.net_c2 or 0, b.net_d2 or 0
 	for _, e in ipairs(S.events) do
 		if e.type == "net" then
 			struck(S, st, e)
@@ -178,9 +179,10 @@ function M.pretend(S, dent)
 end
 
 --- What render/net.vp is told, part (0 to 1) of the way through the latest tick, in this
--- world's places and lengths (S.k for a metre): a table of seven { x, y, z, w }, kept:
+-- world's places and lengths (S.k for a metre): a table of nine { x, y, z, w }, kept:
 --   dent      where the dent's middle hangs, and how deep it is (out of the goal)
 --   drag      how far that piece of the net is carried along the net (with the ball)
+--   dent2, dent2_way   the net's second dent (the panel next door to the ball's pocket), as dent and dent_way
 --   dent_way  the way out of the goal there, and one over how free the net is there
 --   hit       where the net was struck, and how far the net round it is thrown out
 --   hit_way   the way out there, and how far the ripple has run
@@ -243,6 +245,24 @@ function M.look(S, part, dt)
 		W[1], W[2], W[3], W[4] = ny, -nx, nz, 1 / max(0.15, M.free(st.geom, d, across, z))
 	else
 		D[4], G[1], G[2], G[3] = 0, 0, 0, 0
+	end
+	-- the second dent: the net next door to the ball's pocket, where the ball pushes it too
+	local D2, W2 = L.dent2, L.dent2_way
+	local g2, p2, a2, c2, d2 = now.g2, now.p2, now.a2, now.c2, now.d2
+	if p2 ~= 0 and was.p2 == p2 and was.g2 == g2 then
+		a2, c2, d2 = was.a2 + (a2 - was.a2) * u, was.c2 + (c2 - was.c2) * u, was.d2 + (d2 - was.d2) * u
+	elseif p2 ~= 0 then
+		d2 = d2 * u
+	end
+	if p then
+		p2, g2, a2, c2, d2 = p.p2 or 0, goal, p.a2 or 0, p.c2 or 2, p.d2 or 0
+	end
+	if p2 ~= 0 and g2 ~= 0 and d2 ~= 0 then
+		local x, y, z, nx, ny, nz, d, across = hangs(st, g2, p2, a2, c2)
+		D2[1], D2[2], D2[3], D2[4] = k * y, -k * x, k * z, k * d2
+		W2[1], W2[2], W2[3], W2[4] = ny, -nx, nz, 1 / max(0.15, M.free(st.geom, d, across, z))
+	else
+		D2[4] = 0
 	end
 	local H, HW, V = L.hit, L.hit_way, L.wave
 	if hit_goal ~= 0 then

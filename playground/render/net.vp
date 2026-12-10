@@ -18,6 +18,8 @@ uniform vs_uniforms
     highp vec4 dent;      // where the dent's middle hangs; how deep it is, out of the goal
     highp vec4 dent_way;  // the way out of the goal there; one over how free the net is there
     highp vec4 drag;      // how far the ball has carried that piece of the net along the net; one over (how far round it goes too) squared
+    highp vec4 dent2;     // the second dent (the net next door to the ball's pocket): where its middle hangs, how deep
+    highp vec4 dent2_way; // the way out of the goal there; one over how free the net is there
     highp vec4 hit;       // where the net was struck; how far the net round it is thrown out
     highp vec4 hit_way;   // the way out there; how far the ripple has run
     highp vec4 wave;      // the ripple: how high now, crest to crest, how wide its band
@@ -50,6 +52,12 @@ void main()
     float ra = length(across);
     float q = ra / (1.4 * soft.x);
     move -= across * (max(dent.w, 0.0) * soft.z * q * exp(1.0 - q) * s * free / max(ra, 1e-5));
+
+    // the second dent: the net next door wraps the ball too, where the ball pushes it
+    d = at - dent2.xyz;
+    r = length(d);
+    s = clamp(1.0 - r / soft.y, 0.0, 1.0);
+    move += dent2_way.xyz * (dent2.w * (0.55 * exp(-r * r / (soft.x * soft.x)) + 0.45 * s * sqrt(s)) * min(1.0, free * dent2_way.w));
 
     // what is only drawn: the net round where it was struck thrown out, and the ripple
     // running out from there. Neither moves the net where the ball is.

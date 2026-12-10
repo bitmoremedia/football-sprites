@@ -391,7 +391,12 @@ played by these footballers.
   day: "in a real net it would take into account the angle of the ball as it
   arrives and move accordingly across the net"); the picture's net goes with
   it (`CARRY_SHARE` in `play/net.lua`), bunched up ahead of the ball and
-  stretched behind. All the while it lies in the net's pocket and slides down it, slower than it would
+  stretched behind. The net next door gives too: a ball in the back net's
+  pocket that runs on into the side net (or one in the side net's that runs
+  into the back) is not stopped dead there, that net is pushed out as well and
+  brings it back, the net's second dent (`net_p2`, `net_d2`; the owner, the
+  same day: "the side net needs to bulge too"). All the while it lies in the
+  net's pocket and slides down it, slower than it would
   fall, the pocket closing as it nears the grass, and is eased back to where
   the net hangs and let go there; the dent then swings until it is still
   (the owner, 10 Dec 2026: before, it "just drops dead as it hits the net"); the picture's net is

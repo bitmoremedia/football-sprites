@@ -87,7 +87,7 @@ end
 
 -- The nets, bent round the ball: what the match has of the dent in one, and the heave and
 -- the ripple that are only drawn (play/net.lua), told to the net's shader (render/net.vp)
-local NET_TOLD = { "dent", "dent_way", "drag", "hit", "hit_way", "wave", "soft" }
+local NET_TOLD = { "dent", "dent_way", "drag", "dent2", "dent2_way", "hit", "hit_way", "wave", "soft" }
 local net_v = vmath.vector4()
 local function nets(S, u)
 	local look = match.net(S, u)

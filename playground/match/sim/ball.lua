@@ -194,6 +194,14 @@ function M.new()
 		net_ub = 0,
 		net_uva = 0,
 		net_uvb = 0,
+		net_p2 = 0,
+		net_g2 = 0,
+		net_a2 = 0,
+		net_c2 = 0,
+		net_d2 = 0,
+		net_v2 = 0,
+		net_k2 = 0,
+		net_h2 = 0,
 	}
 end
 
@@ -826,6 +834,10 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 			end
 		end
 		if best ~= 0 then
+			-- (the panel it was in still has it too: that dent is the second one now)
+			if panel ~= 4 then
+				b.net_p2, b.net_g2, b.net_d2, b.net_v2, b.net_k2 = panel, gi, b.net_depth, b.net_vel, 1
+			end
 			panel = best
 			net_meet(state, b, bc, gi, panel, best_s)
 		end
@@ -1010,6 +1022,7 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 	local lo_d, hi_d = g.plane + r, g.back - r
 	local hi_y = py - r
 	local hi_z = top - 2 * r
+	local second = 0 -- the panel next door it is pushed into as well (set below)
 	if panel == 1 then
 		if moved then
 			b.x = gs * (g.back - r + pen)
@@ -1031,9 +1044,87 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 		end
 		b.vz = vn
 	end
+	-- THE NET NEXT DOOR GIVES TOO (the owner, 10 Dec 2026: "the side net needs to bulge
+	-- too if hit at an angle that would make the net bulge to the side"). A ball in one
+	-- panel's pocket that runs into the back net or a side net as well is not stopped
+	-- dead at it: that net is pushed out and stops it as the first did (net_give,
+	-- net_give_speed), and brings it back as gently (net_return, net_wobble). It is the
+	-- net's SECOND dent (net_p2 the panel, net_a2 and net_c2 where on it, net_d2 how
+	-- deep), and when the ball has left it, it settles by itself (settle_second).
+	do
+		local most = 0
+		for p = 1, 3 do
+			if p ~= panel then
+				local pj = net_pen(b, r, g, geom, p)
+				if pj > most then
+					most, second = pj, p
+				end
+			end
+		end
+	end
+	if second ~= 0 then
+		local pen2, v2 = net_pen(b, r, g, geom, second)
+		if b.net_p2 ~= second or b.net_g2 ~= gi then
+			b.net_p2, b.net_g2, b.net_k2 = second, gi, 0
+		elseif b.net_k2 ~= 0 then
+			-- (once that net has stopped it, that net carries it too: see the first)
+			pen2, v2 = b.net_d2, b.net_v2
+		end
+		local put = false -- the net has put the ball somewhere along that way
+		if b.net_k2 == 0 and v2 > 0 then
+			local w = (bc.net_give_speed or 30) / give
+			v2 = v2 - w * w * pen2 * h
+			if not (v2 > 0) then
+				v2 = 0
+				b.net_k2 = 1
+			end
+		else
+			b.net_k2 = 1
+			local w = bc.net_return or 0
+			local z = 1 - (bc.net_wobble or 0)
+			if z < 0.05 then
+				z = 0.05
+			end
+			v2 = v2 + (-w * w * pen2 - 2 * z * w * v2) * h
+			pen2 = pen2 + v2 * h
+			if pen2 < 0 then
+				pen2 = 0
+			end
+			put = true
+		end
+		if pen2 > cap then
+			pen2 = cap
+			put = true
+			if v2 > 0 then
+				v2 = 0
+			end
+			b.net_k2 = 1
+		end
+		if second == 1 then
+			if put then
+				b.x = gs * (g.back - r + pen2)
+			end
+			b.vx = gs * v2
+			b.net_a2, b.net_c2 = b.y, b.z + r
+		else
+			if put then
+				b.y = (second == 2) and -(py - r + pen2) or (py - r + pen2)
+			end
+			b.vy = (second == 2) and -v2 or v2
+			b.net_a2, b.net_c2 = gs * b.x - g.plane, b.z + r
+		end
+		b.net_d2, b.net_v2, b.net_h2 = pen2, v2, 1
+		if let_go and pen2 > 0.005 then
+			-- the first net has let it go and this one still has it: this is its pocket now
+			panel, pen, vn, dent_vel, let_go = second, pen2, v2, v2, false
+			b.net_panel, b.net_back, b.net_grip, b.net_peak = panel, 1, 0, pen2
+			b.net_p2, b.net_g2, b.net_d2, b.net_v2, b.net_k2, b.net_h2 = 0, 0, 0, 0, 0, 0
+			second = -1 -- (and nothing next door is held hard against it this tick)
+		end
+	end
 	if panel ~= 1 then
 		local dd = gs * b.x
-		if dd > hi_d then
+		if dd > hi_d and second ~= 1 and second ~= -1 then
 			b.x = gs * hi_d
 			if gs * b.vx > 0 then
 				b.vx = 0
@@ -1045,7 +1136,7 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 			end
 		end
 	end
-	if panel == 1 or panel == 4 then
+	if (panel == 1 or panel == 4) and second ~= 2 and second ~= 3 and second ~= -1 then
 		if b.y > hi_y then
 			b.y = hi_y
 			if b.vy > 0 then
@@ -1100,6 +1191,30 @@ end
 -- The dent the ball has left in a net settles: a spring back to where the
 -- panel hangs, swinging a little past it and back (net_wobble_hz,
 -- net_wobble). Once a tick.
+-- The net's second dent (soft_net: the panel next door to the ball's pocket), once the
+-- ball is not pushing it: it swings back to where that panel hangs, as the first does
+local function settle_second(b, bc, dt)
+	if b.net_p2 == 0 then
+		return
+	end
+	if b.net_h2 ~= 0 then
+		b.net_h2 = 0 -- (the ball pushed it this tick)
+		return
+	end
+	local w = 6.283185307179586 * (bc.net_wobble_hz or 0)
+	local z = 1 - (bc.net_wobble or 0)
+	if z < 0.05 then
+		z = 0.05
+	end
+	local v = b.net_v2 + (-w * w * b.net_d2 - 2 * z * w * b.net_v2) * dt
+	local p = b.net_d2 + v * dt
+	if not (w > 0) or (p * p < 0.002 * 0.002 and v * v < 0.02 * 0.02) then
+		b.net_p2, b.net_g2, b.net_d2, b.net_v2, b.net_k2 = 0, 0, 0, 0, 0
+	else
+		b.net_d2, b.net_v2 = p, v
+	end
+end
+
 local function settle_net(b, bc, dt)
 	if b.net_goal == 0 or b.net_held ~= 0 then
 		return
@@ -1352,6 +1467,7 @@ function M.step(state)
 		M.end_flight(b)
 	end
 	settle_net(b, bc, dt)
+	settle_second(b, bc, dt)
 	if b.held_by ~= 0 then
 		net_release(b, 0)
 		M.end_bend(b)
