@@ -500,6 +500,28 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+- Your man does keepie-uppies when you leave him standing with the ball
+  (the owner, 10 Dec 2026: "if a player has the ball at their feet without
+  moving in a direction, and while the ball is in play (not a kick off etc)
+  can they start doing keepie uppies? and they break out of it when a
+  direction is pushed"). It is the match's own (`match/sim/dribble.lua`,
+  KEEPIE-UPPIES; `dribble.juggle*` in `match/config/defaults.lua`): the ball
+  really is flicked up and kept up, foot to foot, over the spot it is
+  carried at, and it is his all the while, so another man can still take
+  it. Only a person's man, and only with a ball that was in play: one he
+  has run with, or that came to him moving, not one put down for him (the
+  start of `CONTROL HIM`, a kick-off, a free kick). He stands half a second
+  first (`juggle_after`). The ball falls at a third of its own weight while
+  he keeps it up (`juggle_gravity`: its lift holds it), which is what sets
+  the rhythm, about a touch every 0.6 s. The stick ends it: he is off at
+  once and the ball drops to his feet as he goes. `FIRE` ends it: the ball
+  is on the grass that tick and the kick is the kick he always has. Each
+  touch spins it back toward him (`ball.turn_juggle`). His body is
+  `play/match_pose.lua`'s: the match says when each touch is and which
+  foot's (`jug_tick`, `jug_n`, `jug_foot`), and that boot comes up under the
+  ball for it, his arms out and his eyes on it (`jug_*` in its `tune`).
+  Feet only: not the knees and head of the `KEEPIE-UPPIES` mode, whose ball
+  moves about him.
 - The pitch is 179.55 m by 102 m, for `football-game`'s 90 by 68. Two
   numbers in `play/match.lua` make it from that one. `PITCH` (1.5): that many
   times bigger in its width, its length and every line and area on it.

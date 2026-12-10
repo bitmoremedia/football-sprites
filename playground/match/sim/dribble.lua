@@ -95,6 +95,34 @@
 --   The ball is written where that puts it, as sticky writes it, and never
 --   nearer a wall, the netting or a post than the carry spot may be.
 --   0 = the ball is dead on the carry spot, as football-game ships it.
+-- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
+--   Dec 2026: "if a player has the ball at their feet without moving in a
+--   direction, and while the ball is in play (not a kick off etc) can they
+--   start doing keepie uppies? and they break out of it when a direction is
+--   pushed"). A person's man who has stopped with a ball that was in play
+--   (he ran with it, or it came to him moving: not one put down for him, a
+--   kick-off, a free kick) and has stood juggle_after ticks with it dead at
+--   his feet flicks it up, and keeps it up, foot to foot: each time it comes
+--   down to juggle_touch (its underside, m) a foot sends it up again,
+--   juggle_rise higher, give or take (RISES), the feet by turns, mostly
+--   (FEET). It is his own ball all the while and stays over the carry spot.
+--   It falls at juggle_gravity, not the ball's own: the ball's lift
+--   (ball.lua) is what holds it up, set every tick, so that he keeps it up
+--   at a man's rhythm in a match played faster than its clock.
+--   The stick ends it: he is off at once, the lift is gone, and the ball
+--   drops to the carry spot as he goes and is dead on the grass when it gets
+--   there (no bounce). His button ends it: the ball is on the grass at his
+--   feet that tick, before the kick is read, and the kick is the kick he
+--   always has. Losing the ball ends it: the ball is a free ball, where it
+--   is. No randomness, and nothing else in the match knows of it: to
+--   every other man it is a ball he owns.
+--   players[i].jug      touches so far this spell (0 = he is not at it)
+--   players[i].jug_tick the tick of the last touch, .jug_n the ticks from it
+--                       to the next, .jug_by the foot that made it and
+--                       .jug_foot the foot the next is for (1 right, -1 left)
+--   players[i].jug_wait ticks stood with it dead at his feet, toward the flick
+--   players[i].jug_live 1 = the ball he has was in play when he got it
+--   players[i].jug_down 1 = a spell has ended and the ball is still coming down
 -- HE STEPS ROUND IT (dribble.pivot, sticky only; plan 91: the
 --   owner, 2 Dec 2026: "the ball woudl stay in the same position and the
 --   player would just move around the static ball ever so slightly in the 8
@@ -297,6 +325,7 @@ local function clear(p)
 	p.turn_from = 0
 	p.turn_ticks = 0
 	p.turn_lead = 0
+	p.jug, p.jug_wait, p.jug_live, p.jug_down = 0, 0, 0, 0 -- (KEEPIE-UPPIES)
 end
 
 --- End the ownership of the ball, whoever has it (nothing happens if nobody
@@ -325,6 +354,9 @@ function M.release(state, reason)
 	end
 	if p == nil then
 		return nil
+	end
+	if (p.jug or 0) > 0 then
+		b.lift = 0 -- (KEEPIE-UPPIES: it was his lift; the ball is a free ball where it is)
 	end
 	clear(p)
 	if reason == "kick" then
@@ -709,6 +741,124 @@ local function prod(state, p)
 	return lead
 end
 
+-- KEEPIE-UPPIES (see the top). How much of juggle_rise each touch sends it up
+-- by, and which foot the touch after it is for (1 right, -1 left): two rounds
+-- of different lengths, so that it is a long while before a spell repeats.
+local RISES = { 1.0, 0.82, 1.1, 0.78, 1.5, 0.9, 1.0, 0.8, 1.22, 0.86, 1.75 }
+local FEET = { -1, 1, -1, 1, 1, -1, 1 }
+
+-- Is he a person's man? (The kick-about's man is; in a team match the man a
+-- controller has now.)
+local function persons(state, p)
+	local control = state.control
+	if control == nil then
+		return state.fixture == nil and p.role == "outfield" and state.pads[p.slot] ~= nil
+	end
+	for c = 1, #control do
+		if control[c].player == p.id then
+			return true
+		end
+	end
+	return false
+end
+
+-- A spell is over: the ball he still has drops to his feet, at its own weight.
+local function juggle_end(p, b)
+	if (p.jug or 0) > 0 then
+		p.jug_down = 1
+		b.lift = 0
+	end
+	p.jug, p.jug_wait = 0, 0
+end
+
+-- One tick of it for the man who has the ball, after it is pinned.
+local function juggle(state, p, b)
+	local cfg = state.cfg
+	local dc = cfg.dribble
+	if p.move_dir ~= 0 then
+		p.jug_live = 1 -- (he has run with it: it is in play)
+	end
+	local fx = state.fixture
+	local pad = state.pads[p.slot]
+	local on = (dc.juggle or 0) >= 1 and (p.jug_live or 0) == 1 and p.move_dir == 0 and p.vx == 0 and p.vy == 0 and p.ctl_run == 0
+		and not (p.swing_ticks > 0) and not (pad ~= nil and pad.kick) and persons(state, p)
+		and (fx == nil or (fx.restart == nil and not ((fx.pause or 0) > 0) and (fx.goal_kick or 0) == 0 and not ((fx.goal_timer or 0) > 0) and state.penalty == nil))
+	local dt = state.dt
+	local g = cfg.ball.gravity
+	if not on then
+		juggle_end(p, b)
+		if (p.jug_down or 0) == 1 then
+			-- coming down to his feet: dead on the grass when it gets there
+			if b.z + b.vz * dt - g * dt * dt <= 0 then
+				b.z, b.vz, b.lift = 0, 0, 0
+				p.jug_down = 0
+			end
+		end
+		return
+	end
+	local gj = length(dc.juggle_gravity or 0)
+	if not (gj > 0) or gj > g then
+		gj = g
+	end
+	local touch = length(dc.juggle_touch or 0)
+	local n = p.jug or 0
+	if n == 0 then
+		if b.z > 0 or b.vz ~= 0 then
+			-- (the last spell's ball, or one he took out of the air, still coming down)
+			if (p.jug_down or 0) == 1 and b.z + b.vz * dt - g * dt * dt <= 0 then
+				b.z, b.vz, b.lift = 0, 0, 0
+				p.jug_down = 0
+			end
+			p.jug_wait = 0
+			return
+		end
+		p.jug_down = 0
+		p.jug_wait = (p.jug_wait or 0) + 1
+		if p.jug_wait < whole(dc.juggle_after or 0, 1) then
+			return
+		end
+	else
+		b.lift = g - gj
+		if b.vz > 0 or b.z > touch then
+			return
+		end
+	end
+	-- a touch: up it goes, to come down to the other foot (mostly)
+	local rise = length(dc.juggle_rise or 0) * RISES[n % #RISES + 1]
+	local up = touch + rise - b.z
+	if not (up > 0.05) then
+		up = 0.05
+	end
+	local vz = sqrt(2 * gj * up)
+	b.vz = vz
+	b.lift = g - gj
+	p.jug_by = (n == 0) and 1 or (p.jug_foot or 1) -- (the flick is his right foot's)
+	p.jug_foot = FEET[n % #FEET + 1]
+	p.jug = n + 1
+	p.jug_wait = 0
+	p.jug_tick = state.tick
+	p.jug_n = floor((vz / gj + sqrt(2 * rise / gj)) / dt + 0.5)
+end
+
+--- KEEPIE-UPPIES: his button ends a spell before the kick is read (world.step
+-- calls this for every outfield man before kick.step). The ball is on the
+-- grass at his feet at once, so the kick is the kick he always has.
+function M.before_kick(state, p)
+	if (p.jug or 0) == 0 and (p.jug_down or 0) == 0 then
+		return
+	end
+	local b = state.ball
+	if b.owner ~= p.id then
+		p.jug, p.jug_wait, p.jug_down = 0, 0, 0
+		return
+	end
+	local pad = state.pads[p.slot]
+	if pad ~= nil and (pad.kick or pad.kick_pressed) and b.held_by == 0 and b.in_goal == 0 then
+		b.z, b.vz, b.lift = 0, 0, 0
+		p.jug, p.jug_wait, p.jug_down = 0, 0, 0
+	end
+end
+
 -- Player p owns the ball: range, turn, stop, then what his feet do to it.
 -- (ox, oy) is given only on the tick he gathers it (see guide): the ball
 -- counts as being at the point where his foot meets it.
@@ -816,6 +966,7 @@ local function control(state, p, b, ox, oy)
 		if pin(state, p, b, dist + prod(state, p)) then
 			p.ctl_ticks = 0
 			p.ctl_roll = 0
+			juggle(state, p, b)
 		end
 		return
 	end
@@ -917,6 +1068,9 @@ local function gather(state, p, b, ox, oy)
 	p.ctl_ticks = whole(state.cfg.dribble.settle_ticks, 1)
 	if p.move_dir ~= 0 then
 		p.ctl_run = 1
+	end
+	if arrived > 0.5 then
+		p.jug_live = 1 -- (KEEPIE-UPPIES: it came to him moving, so it was in play)
 	end
 	e = emit(state, p, b, "gather")
 	e.x, e.y = b.x + ox, b.y + oy

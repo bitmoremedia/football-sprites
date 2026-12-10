@@ -239,6 +239,16 @@ function M.step(state, v0x, v0y, v0z, v1x, v1y, v1z, held0)
 		end
 	end
 
+	-- KEEPIE-UPPIES (dribble.lua): the foot that comes up under it sets it spinning
+	-- back toward him, each touch
+	if b.owner ~= 0 then
+		local o = state.players[b.owner]
+		if o ~= nil and o.id == b.owner and (o.jug or 0) > 0 and o.jug_tick == state.tick then
+			local s = bc.turn_juggle or 0
+			wx, wy, wz = o.fy * s, -o.fx * s, wz * 0.5
+		end
+	end
+
 	-- (nothing mad, whatever was handed in)
 	local w = sqrt(wx * wx + wy * wy + wz * wz)
 	if not (w < 400) then
