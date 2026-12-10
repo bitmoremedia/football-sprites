@@ -276,7 +276,16 @@ bounce.
   The camera does as the game's does: it aims a little ahead of where he is
   running and eases onto that.
 
-The grass is mown in squares while he kicks, and the camera goes out after the
+The grass is mown while he kicks, and in the match: two tones of green in
+bands 2.4 of this world's metres wide (6.5 m of the match's), with a grain of
+fine fibres lying the way each band was mown and soft lighter and darker
+patches over everything (`render/ground.fp` makes it; the look is
+`football-game`'s grass and the owner's drawings of 10 Dec 2026). `GRASS`
+under `MENU` goes round the five ways it can be mown, and the one chosen is
+kept between visits: `STRIPES` along the pitch, `BANDS` across it,
+`DIAMONDS`, `CHECKS` (as it opens) and `DIAGONAL` stripes. They are mown on
+the ground, so the one camera sees them as it sees the centre circle: 0.66 as
+long up the screen as across it. The camera goes out after the
 ball, so that its pace and its bend can be seen. `DEMO` under `MENU` has the
 pad play by itself, each press the next: `RUN` (a run, a pass in stride and a
 shot on the run), `TURNS` (through each of the 8 ways), then a standing `PASS`,
@@ -558,7 +567,7 @@ tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's 
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |
 | `playground/render/net.*`, `goals.go`, `goal_*.model` | the goals |
-| `playground/render/ground.*` | the mown grass under the kicking |
+| `playground/render/ground.*` | the mown grass under the kicking and the match, its grain, and the pitch's painted lines |
 | `playground/main/main.script`, `hud.gui_script` | the viewer and its buttons |
 | `playground/render/playground.render_script` | grass, shadows, figures, buttons |
 | `playground/web/page.css` | the browser page: canvas edge to edge, touches go to the viewer |

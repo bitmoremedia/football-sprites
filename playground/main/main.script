@@ -65,6 +65,7 @@
 --   goal = 1.5 the match's goals that many times football-game's, tall = 1.2 that many times
 --              taller again, end = 2 looking at the far goal, 3 at the near one (tools/goal_sizes.sh)
 --   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
+--   grass = stripes   how the grass is mown: stripes, bands, diamonds, checks or diagonal (pictures)
 --   page = ratings with menu = 1: MENU open on the ratings
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
@@ -83,6 +84,11 @@ local RUN_S = 0.62        -- one stride of the run: both steps
 local CENTRE = { 0, 0, 0.5 }
 local CAMERAS = { { "MATCH", poses.VIEW_YAW, -14 }, { "SHEET", poses.VIEW_YAW, poses.VIEW_PITCH }, { "FRONT", 0, -10 } }
 local GROUND = "/ground#model"
+-- How the grass is mown (render/ground.fp, turf.x: its place here, less one), in the order
+-- of the owner's drawings of 10 Dec 2026. GRASS under MENU goes round them, and the one
+-- chosen is kept between visits.
+local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal" }
+local GRASS = "checks"
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
 -- The game's view (play/gameview.lua): the grass as football-game's map of its pitch, as
 -- long up the screen as it is wide across it, and him stood on it unstretched, as seen
@@ -371,8 +377,25 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass })
 	end
+end
+
+-- the grass mown that way (one of GRASSES; anything else: as it opens)
+local function mow(self, name)
+	local kind = 0
+	for i, n in ipairs(GRASSES) do
+		if n == name then
+			kind = i
+		end
+	end
+	if kind == 0 then
+		return mow(self, GRASS)
+	end
+	self.grass = name
+	local turf = go.get(GROUND, "turf")
+	turf.x = kind - 1
+	go.set(GROUND, "turf", turf)
 end
 
 -- what was kept, where it is still something MENU could have set
@@ -386,6 +409,9 @@ local function kept(self)
 	end
 	if type(was.any_cpu) == "boolean" then
 		self.any_cpu = was.any_cpu
+	end
+	if type(was.grass) == "string" then
+		mow(self, was.grass)
 	end
 	for who, set in pairs(self.ratings) do
 		for name in pairs(set) do
@@ -416,13 +442,13 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu)
+		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu,
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
 	end
 end
@@ -468,6 +494,16 @@ local function command(self, id, amount, said)
 		self.cost = not self.cost
 	elseif id == "view" then
 		self.one_camera = not self.one_camera
+	elseif id == "grass" then
+		-- (mown the next way, and after the last, the first)
+		local i = 0
+		for n, name in ipairs(GRASSES) do
+			if name == self.grass then
+				i = n
+			end
+		end
+		mow(self, GRASSES[i % #GRASSES + 1])
+		keep(self)
 	elseif id == "pause" then
 		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
 		self.paused = not self.paused
@@ -617,7 +653,11 @@ function init(self)
 	-- (the match's men's ratings: play/match.lua's, or as MENU last had them)
 	self.ratings = match.ratings()
 	self.any_cpu = match.ANY_CPU
+	mow(self, GRASS)
 	kept(self)
+	if cfg("grass", nil) then
+		mow(self, cfg("grass", nil))
+	end
 	self.any = cfg("any", self.any and 1 or 0) == 1
 	self.any_cpu = cfg("any_cpu", self.any_cpu and 1 or 0) == 1
 	self.cost = cfg("cost", 0) == 1

@@ -11,9 +11,9 @@ fragment_constants {
   name: "grass"
   type: CONSTANT_TYPE_USER
   value {
-    x: 0.3529
-    y: 0.6275
-    z: 0.2471
+    x: 0.35
+    y: 0.6
+    z: 0.3
     w: 1.0
   }
 }
@@ -21,10 +21,20 @@ fragment_constants {
   name: "mow"
   type: CONSTANT_TYPE_USER
   value {
-    x: 0.3725
-    y: 0.651
-    z: 0.2627
-    w: 1.2
+    x: 0.27
+    y: 0.495
+    z: 0.245
+    w: 2.4
+  }
+}
+fragment_constants {
+  name: "turf"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 3.0
+    y: 0.022
+    z: 0.16
+    w: 3.3
   }
 }
 fragment_constants {

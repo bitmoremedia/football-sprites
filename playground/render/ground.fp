@@ -1,7 +1,14 @@
 #version 140
 
-// Grass mown in squares, two tones of the playground's green: something for the eye to
-// measure a moving ball against. mow.w is the side of a square in metres. Over it, the
+// Grass, mown: two tones of green in one of five patterns (turf.x), something for the eye
+// to measure a moving ball against. mow.w is how wide a band of it is, in this world's
+// metres. It has a GRAIN: fine fibres lying the way each band was mown, and soft lighter
+// and darker patches a few metres across over everything. Like the paint's unevenness the
+// grain is in the grass, not the screen, and is left out where it would be too fine on the
+// screen to show (seen from far off the grass is two flat tones). The patterns and their
+// look are the owner's five drawings of 10 Dec 2026, and the grain is football-game's
+// (its match/view/grass.lua: fibres along the mowing, and a mottle), made here by the
+// shader instead of from textures. Over it, the
 // lines of football-game's pitch at this world's scale (main/main.script sets them from
 // play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
 // it runs along y.
@@ -19,8 +26,10 @@ out vec4 out_fragColor;
 
 uniform fs_uniforms
 {
-    mediump vec4 grass;
-    mediump vec4 mow;
+    mediump vec4 grass;   // the lighter tone
+    mediump vec4 mow;     // the darker tone, and how wide a band is
+    highp vec4 turf;      // the pattern (0 stripes along the pitch, 1 bands across it, 2 diamonds, 3 squares, 4 stripes
+                          // corner to corner); how wide a fibre of the grain is and how long; how big a patch of the mottle
     highp vec4 pitch_a;   // half its length, half its width, half a line's width, 1 = draw the lines
     highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
@@ -46,6 +55,15 @@ float noise(highp vec2 p)
     highp vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+const float GRAIN = 0.27;                      // how much lighter and darker the fibres make it (0: none)
+const float MOTTLE = 0.11;                     // and the patches
+
+// about -0.5 to 0.5: the fibres at q, which is across them in fibre widths and along them in fibre lengths
+float fibres(highp vec2 q)
+{
+    return noise(q) * 0.6 + noise(q * vec2(2.3, 1.7) + 31.7) * 0.4 - 0.5;
 }
 
 // how much wider than it should be the paint is here (set once for each bit of grass, in lines)
@@ -107,6 +125,7 @@ float lines(vec2 at, float grain)
 }
 
 // 0 in one band and 1 in the next, along one direction, soft over about a pixel
+// (a band's edges are at t = a whole number and a half)
 float bands(float t)
 {
     float f = abs(fract(t * 0.5) - 0.5) * 2.0;
@@ -114,12 +133,50 @@ float bands(float t)
     return smoothstep(0.5 - w, 0.5 + w, f);
 }
 
+// 0 where the grass is the lighter tone and 1 where the darker, and the way it was mown there
+float mown(vec2 at, out vec2 way)
+{
+    const float R = 0.70710678;
+    float w = mow.w;
+    way = vec2(0.0, 1.0);
+    if (turf.x < 0.5) {            // stripes along the pitch, an edge through its middle
+        return bands(at.x / w + 0.5);
+    }
+    if (turf.x < 1.5) {            // bands across it, an edge on the halfway line
+        way = vec2(1.0, 0.0);
+        return bands(at.y / w + 0.5);
+    }
+    if (turf.x < 3.5) {            // squares, and diamonds: squares stood on a corner
+        vec2 q = turf.x < 2.5 ? vec2(at.x + at.y, at.y - at.x) / (2.0 * w) : at / w;
+        float a = bands(q.x);
+        float b = bands(q.y);
+        float k = a + b - 2.0 * a * b;
+        // (the lighter were mown one way and the darker across that)
+        if (turf.x < 2.5) {
+            way = k < 0.5 ? vec2(R, R) : vec2(-R, R);
+        } else {
+            way = k < 0.5 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+        }
+        return k;
+    }
+    way = vec2(R, R);              // stripes from corner to corner
+    return bands((at.x - at.y) * R / w + 0.5);
+}
+
 void main()
 {
-    float a = bands(var_at.x / mow.w);
-    float b = bands(var_at.y / mow.w);
-    float k = a + b - 2.0 * a * b;
+    vec2 way;
+    float k = mown(var_at, way);
     vec3 green = mix(grass.rgb, mow.rgb, k);
+    // (px: how much of the grass one pixel covers)
+    float px = max(max(fwidth(var_at.x), fwidth(var_at.y)), 1e-6);
+    float fine = clamp(turf.y / px - 0.5, 0.0, 1.0);
+    float shade = (noise(var_at / turf.w) - 0.5) * MOTTLE * clamp(turf.w / px * 0.1, 0.0, 1.0);
+    if (fine > 0.0) {
+        vec2 q = vec2(dot(var_at, vec2(way.y, -way.x)) / turf.y, dot(var_at, way) / turf.z);
+        shade += fibres(q) * GRAIN * fine;
+    }
+    green *= 1.0 + shade;
     vec3 col = green;
     if (pitch_a.w > 0.5) {
         float hw = pitch_a.z;
