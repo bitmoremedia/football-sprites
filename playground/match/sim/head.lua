@@ -86,6 +86,12 @@
 -- headed at once, if the press comes within head.window ticks of his taking
 -- it out of the air (p.up_t, set by dribble.lua; plan 83). Later the press
 -- is late: not his header, the button is kick.lua's.
+-- A ball he is KEEPING UP (dribble.lua KEEPIE-UPPIES; the owner, 10 Dec 2026:
+-- "if they press shoot then volley [it] the direction they are facing") is
+-- his first-time ball whenever he presses, once it is off the grass
+-- (head.volley_low): struck at once, the way he faces. A volley while its
+-- middle is below head.low; up there, a header if it is in front of him
+-- (head.front) and an overhead kick if it is over him.
 --
 -- WHAT IT DOES is judged where the ball is met:
 --   * SHOT: the ball is inside the penalty area of the goal he attacks and the
@@ -220,7 +226,13 @@ function M.open(state)
 		return false
 	end
 	if b.owner ~= 0 then
-		return b.z > state.cfg.kick.max_contact_height
+		if b.z > state.cfg.kick.max_contact_height then
+			return true
+		end
+		-- (KEEPIE-UPPIES, dribble.lua: the ball he is keeping up is his first-time
+		-- ball however low, once it is off the grass)
+		local o = state.players[b.owner]
+		return o ~= nil and o.id == b.owner and (o.jug or 0) > 0 and b.z >= state.cfg.head.volley_low
 	end
 	return b.z > 0 or b.vz > 1
 end
@@ -367,12 +379,13 @@ local function plan(state, p, n, dir, push)
 		-- his own, coming down under control: headed at once, but only within
 		-- the window of taking it out of the air (later, the press is late:
 		-- the ordinary kick's, once it is down)
-		if not (state.tick - (p.up_t or -1e9) <= window) then
+		local jug = (p.jug or 0) > 0 -- (KEEPIE-UPPIES, dribble.lua: never late, he has it up)
+		if not jug and not (state.tick - (p.up_t or -1e9) <= window) then
 			return nil
 		end
 		local kind = M.OVER
-		if PZ[0] < hc.waist then
-			kind = M.VOLLEY
+		if PZ[0] < (jug and hc.low or hc.waist) then
+			kind = M.VOLLEY -- (keeping it up: a volley while it is below his head)
 		elseif PF[0] >= hc.front then
 			kind = M.JUMP
 		end

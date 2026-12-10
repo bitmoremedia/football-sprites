@@ -297,7 +297,6 @@ function M.step(state, inputs, probe)
 	for i = first, last, inc do
 		local p = players[i]
 		if (p.role == "outfield" or back_pass.on(state, p)) and not p.out and p.run_back == 0 and (p.floored or 0) <= 0 then -- (and a keeper playing the ball with his feet: plan 82 B, match/sim/back_pass.lua) not while he runs back after his goal (plan 41) or lies floored (plan 65); never a team match's man out of the match (match/sim/hide.lua)
-			dribble.before_kick(state, p) -- (KEEPIE-UPPIES: his button puts the ball down first)
 			local struck, swinging = kick.step(state, p)
 			if not struck then
 				dribble.step(state, p, swinging)
@@ -370,7 +369,8 @@ end
 -- plan 65's and plan 67's, so a snapshot from before them still restores.
 local MAYBE_PLAYER_NUMBERS = { "floored", "floor_dir", "run_lock", "chip_wait", "back_x", "back_y", "cel_at", "cel_end", "up_t",
 	"stride", "stride_step", "ctl_lead", "ctl_l0", "ctl_bump", "ctl_since", "ctl_pace", "ctl_tick", "ctl_ax", "ctl_ay", -- (the prod: absent in a snapshot from before it)
-	"jug", "jug_wait", "jug_live", "jug_down", "jug_tick", "jug_n", "jug_by", "jug_foot" } -- (KEEPIE-UPPIES, dribble.lua)
+	"jug", "jug_wait", "jug_live", "jug_down", "jug_tick", "jug_n", "jug_by", "jug_foot", "jug_was", "jug_kind",
+	"jug_l0", "jug_s0", "jug_z0", "jug_l1", "jug_s1", "jug_z", "jug_lead", "jug_side" } -- (KEEPIE-UPPIES, dribble.lua)
 local _ = nil -- (plan 79: back_x .. cel_end only while he runs back after a goal; plan 83: up_t)
 local MAYBE_KEEPER_NUMBERS = { "k_take", "k_got", "k_foul", "k_man", "k_owe", "k_vx", "k_back", "k_shot", "k_beat", "k_beat_y", "k_beat_z", "k_fp", "k_fd", "k_ft" } -- (k_fp, k_fd, k_ft: plan 82 B, keeper_feet.lua)
 local MAYBE_BALL_NUMBERS = { "wx", "wy", "wz", "qx", "qy", "qz", "qw", "chip_by", "chip_t", "chip_s", "chip_k", "at_long", "at_full", "fly_dn", "fly_drop", "bend", "bend_i", "bend_n", "bend_late", "bar_wait", "at_ux", "at_uy" } -- (plan 67, match/sim/chip.lua; plan 68; plan 69, match/sim/free_kick.lua)

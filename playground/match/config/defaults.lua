@@ -228,11 +228,17 @@ return {
 		prod = 1, -- (this repo's; sticky only) 1 = THE PROD (match/sim/dribble.lua): running with the sticky ball he prods it on, once a stride, and catches it up; it is still pinned to him in every other way. 0 = the ball is dead on the carry spot, as football-game ships it.
 		prod_distance = 0.1, -- [10 Dec 2026: was 0.38, the playground's kicking's 0.14 of its metres. The owner, since the men were sped up: "the knock ahead looks odd. maybe it should be such a small knock ahead it's not actually noticeable"; of 0.1, 0.19, 0.38 and none on a phone: "SMALL is best"] m further ahead of the carry spot that each prod knocks the ball. UP: bigger touches, the ball gets further from him. DOWN: closer to glued. 0 = no prod.
 		prod_stride = 11.1, -- [the owner, 10 Dec 2026, of the men running since they were sped up: "the leg and arm movement ... happen far too frequently"; of five rhythms tried on a phone, "4 A SEC is best"; was 5.67, eight steps a second] m, the ground the two steps of his run cover: four steps a second at 12.7 m/s as the match is played (1.75 times its own clock). His legs are drawn by it (play/match_pose.lua). UP: slower legs at the same pace (football-game's own figure for its sprites was 5.7). The prods are this far apart. A view must run his legs by state.players[i].stride for a boot to be at the ball when it is touched.
-		juggle = 1, -- (this repo's; sticky only) 1 = KEEPIE-UPPIES (match/sim/dribble.lua): a person's man stood with a ball that was in play flicks it up and keeps it up, foot to foot, until the stick or his button. 0 = it stays dead at his feet.
-		juggle_after = 55, -- ticks he stands with it dead at his feet before he flicks it up (he has had his foot on it and off again by then). UP: he waits longer.
-		juggle_gravity = 8.0, -- m/s^2 the ball he is keeping up falls at (the ball's own is ball.gravity; its lift holds it up). DOWN: slower touches, a floatier ball.
+		juggle = 1, -- (this repo's; sticky only) 1 = KEEPIE-UPPIES (match/sim/dribble.lua): a person's man stood with a ball that was in play flicks it up and keeps it up, feet, knees and head, until the stick or his button. 0 = it stays dead at his feet.
+		juggle_after = 315, -- [the owner, 10 Dec 2026: "it needs to happen on a delay. it will be very rare in a game - maybe after 3 seconds of not moving"; was 55] ticks he stands with it dead at his feet before he flicks it up: three seconds as the match is played (1.75 times its clock). UP: he waits longer.
+		juggle_gravity = 7.0, -- m/s^2 the ball he is keeping up falls at (the ball's own is ball.gravity; its lift holds it up). DOWN: slower touches, a floatier ball.
 		juggle_touch = 0.45, -- m, how high the ball's underside is when a foot meets it. UP: he meets it higher.
-		juggle_rise = 1.1, -- m, how far above that a usual touch sends it (each touch is a share of this, 0.78 to 1.75: dribble.lua RISES). UP: higher touches, and slower.
+		juggle_rise = 0.8, -- m, how far above the higher of where it is and where it is going a usual touch sends it (each is a share of this, 0.78 to 1.75: dribble.lua RISES; less to a knee or his head). UP: higher touches, and slower. (0.8: off his foot it mostly stays below his head, where his button volleys it.)
+		juggle_foot_side = 0.12, -- m to the side of the carry spot a foot meets it, its own side
+		juggle_knee_z = 1.2, -- m, its underside as it sits on a knee brought up under it (the playground's footballer: play/keepy.lua's knee, in the match's metres)
+		juggle_knee_lead = 0.5, -- m ahead of his middle it is then
+		juggle_knee_side = 0.23, -- m to that knee's side
+		juggle_head_z = 2.64, -- m, its underside on the top of his head as he stands under it (play/match_pose.lua's stance for it)
+		juggle_head_lead = 0.05, -- m ahead of his middle it is then
 		prod_at = 0.66, -- 0..1, how far through his stride the foot he kicks with comes through to the ball: that is when it is prodded
 		prod_from = 0.44, -- 0..1, where in his stride he sets off from standing: his kicking foot is the first through, and the first prod comes at once
 		sticky = 1, -- 1 = assist mode: the ball is pinned in front of his feet, no turn loses it and stopping keeps it. 0 = everything above applies. 1 since 22 Nov 2026 by the owner's call, to make testing shots easier; the sim tests still run the full model (test/support.lua).

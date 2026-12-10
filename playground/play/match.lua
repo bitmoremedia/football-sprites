@@ -352,6 +352,9 @@ function M.new(opts)
 	if about and opts.shot then -- (for pictures of a goal: M.demo shoots, and the keeper lets it by)
 		S.shot = opts.shot
 		assert(m:set_tuning("keeper.active", 0))
+		if opts.shot.stand then
+			assert(m:set_tuning("dribble.juggle_after", 40)) -- (for pictures of his keepie-uppies: he need not wait three seconds)
+		end
 	end
 	if about and opts.no_keeper then
 		assert(m:set_tuning("keeper.active", 0))

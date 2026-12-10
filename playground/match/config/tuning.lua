@@ -216,10 +216,16 @@ return {
 		["dribble.prod_stride"] = { 1, 20, 0.01 }, -- m
 		["dribble.prod_at"] = { 0, 1, 0.01 },
 		["dribble.juggle"] = { 0, 1, 1 },
-		["dribble.juggle_after"] = { 1, 600, 1 }, -- ticks
+		["dribble.juggle_after"] = { 1, 3000, 1 }, -- ticks
 		["dribble.juggle_gravity"] = { 1, 40, 0.1 }, -- m/s^2
 		["dribble.juggle_touch"] = { 0, 2, 0.01 }, -- m
 		["dribble.juggle_rise"] = { 0.1, 4, 0.01 }, -- m
+		["dribble.juggle_foot_side"] = { 0, 1, 0.01 }, -- m
+		["dribble.juggle_knee_z"] = { 0, 3, 0.01 }, -- m
+		["dribble.juggle_knee_lead"] = { 0, 2, 0.01 }, -- m
+		["dribble.juggle_knee_side"] = { 0, 1, 0.01 }, -- m
+		["dribble.juggle_head_z"] = { 0, 4, 0.01 }, -- m
+		["dribble.juggle_head_lead"] = { 0, 2, 0.01 }, -- m
 		["dribble.prod_from"] = { 0, 1, 0.01 },
 		-- not below 2: at 1 the press tick itself is already the power kick, so
 		-- no press could be a pass. 30 is half a second, already a slow button

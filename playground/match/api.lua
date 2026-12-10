@@ -222,13 +222,18 @@
 --   ball when the ball is touched. ctl_lead (and ctl_l0, ctl_bump,
 --   ctl_since, ctl_pace, ctl_tick) are the prod's bookkeeping: internal.
 --   With dribble.juggle 1, this repo's and shipped, a person's man stood
---   with a ball that was in play keeps it up, foot to foot
---   (match/sim/dribble.lua KEEPIE-UPPIES): the ball is his all the while,
---   over the carry spot, its z and vz the keeping up. jug is his touches
---   this spell (0 = not at it), jug_tick the tick of the last, jug_n the
---   ticks from it to the next, jug_by the foot that made it and jug_foot the
---   foot the next is for (1 right, -1 left), so a view can have that boot
---   under the ball as it is touched; jug_wait, jug_live, jug_down: internal.
+--   dribble.juggle_after ticks with a ball that was in play keeps it up,
+--   feet, knees and head (match/sim/dribble.lua KEEPIE-UPPIES): the ball is
+--   his all the while, its place and its z and vz the keeping up. jug is
+--   his touches this spell (0 = not at it), jug_tick the tick of the last
+--   and jug_n the ticks from it to the next; jug_was, jug_by what the last
+--   was made with (1 a foot, 2 a knee, 3 his head) and on which side (1
+--   right, -1 left), jug_kind, jug_foot the same of the next; jug_l0,
+--   jug_s0, jug_z0 where the ball was at the last (m ahead of him, to his
+--   left, its underside's height) and jug_l1, jug_s1, jug_z where it will
+--   be at the next, so a view can bring that part of him to it. jug_wait,
+--   jug_live, jug_down, jug_lead, jug_side: internal. His button then is
+--   the first-time ball's (match/sim/head.lua): struck at once.
 --   Running, he plays it on with small touches so that it stays between
 --   carry_distance and carry_distance + push_distance ahead of him; standing,
 --   it lies dead on the carry spot. Turning keeps the ball only if it was

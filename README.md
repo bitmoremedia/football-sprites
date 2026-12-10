@@ -500,28 +500,36 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
-- Your man does keepie-uppies when you leave him standing with the ball
-  (the owner, 10 Dec 2026: "if a player has the ball at their feet without
-  moving in a direction, and while the ball is in play (not a kick off etc)
-  can they start doing keepie uppies? and they break out of it when a
-  direction is pushed"). It is the match's own (`match/sim/dribble.lua`,
-  KEEPIE-UPPIES; `dribble.juggle*` in `match/config/defaults.lua`): the ball
-  really is flicked up and kept up, foot to foot, over the spot it is
-  carried at, and it is his all the while, so another man can still take
-  it. Only a person's man, and only with a ball that was in play: one he
-  has run with, or that came to him moving, not one put down for him (the
-  start of `CONTROL HIM`, a kick-off, a free kick). He stands half a second
-  first (`juggle_after`). The ball falls at a third of its own weight while
-  he keeps it up (`juggle_gravity`: its lift holds it), which is what sets
-  the rhythm, about a touch every 0.6 s. The stick ends it: he is off at
-  once and the ball drops to his feet as he goes. `FIRE` ends it: the ball
-  is on the grass that tick and the kick is the kick he always has. Each
+- Your man does keepie-uppies when you leave him standing with the ball for
+  three seconds (the owner, 10 Dec 2026: "if a player has the ball at their
+  feet without moving in a direction, and while the ball is in play (not a
+  kick off etc) can they start doing keepie uppies? and they break out of it
+  when a direction is pushed"; then: "it needs to happen on a delay. it will
+  be very rare in a game - maybe after 3 seconds of not moving. also we
+  should let them knee and header it. and if they press shoot then volley
+  [it] the direction they are facing"). It is the match's own
+  (`match/sim/dribble.lua`, KEEPIE-UPPIES; `dribble.juggle*` in
+  `match/config/defaults.lua`): the ball really is flicked up and kept up,
+  with his feet mostly, now and then on a knee or his head, and it is his
+  all the while, so another man can still take it. Each touch is where the
+  ball has come down to: over the spot it is carried at for a foot, nearer
+  him and higher for a knee, over his middle for his head; it goes across
+  from one to the next as it flies. Only a person's man, and only with a
+  ball that was in play: one he has run with, or that came to him moving,
+  not one put down for him (the start of `CONTROL HIM`, a kick-off, a free
+  kick). The ball falls at under a third of its own weight while he keeps it
+  up (`juggle_gravity`: its lift holds it), which is what sets the rhythm,
+  about a touch every 0.55 s. The stick ends it: he is off at once and the
+  ball drops to his feet as he goes. `FIRE` strikes it first time, the way
+  he faces, by the match's own first-time ball (`match/sim/head.lua`): a
+  volley while its middle is below his head (`head.low`), a header when it
+  is up there in front of him, an overhead kick when it is over him. Each
   touch spins it back toward him (`ball.turn_juggle`). His body is
-  `play/match_pose.lua`'s: the match says when each touch is and which
-  foot's (`jug_tick`, `jug_n`, `jug_foot`), and that boot comes up under the
-  ball for it, his arms out and his eyes on it (`jug_*` in its `tune`).
-  Feet only: not the knees and head of the `KEEPIE-UPPIES` mode, whose ball
-  moves about him.
+  `play/match_pose.lua`'s: the match says when each touch is, where, and
+  what it is made with (`jug_tick`, `jug_n`, `jug_kind`, `jug_foot`,
+  `jug_l1`, `jug_s1`, `jug_z`), and that boot, that knee or the top of his
+  head comes to the ball for it, his arms out and his eyes on it (`jug_*` in
+  its `tune`).
 - The pitch is 179.55 m by 102 m, for `football-game`'s 90 by 68. Two
   numbers in `play/match.lua` make it from that one. `PITCH` (1.5): that many
   times bigger in its width, its length and every line and area on it.

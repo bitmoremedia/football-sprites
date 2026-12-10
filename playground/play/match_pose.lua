@@ -69,16 +69,19 @@ M.tune = {
 	-- that is the view's, and kicking's (play/kick.lua trap_*, as they are there).
 	lock = 0.3,         -- the share of the way to the match's stride his legs go each tick, when they are off it
 	-- His keepie-uppies (the match's: match/sim/dribble.lua KEEPIE-UPPIES). The match says
-	-- when each touch is and which foot's; here that foot comes up under the ball for it.
-	jug_lift = 26,      -- ticks before a touch its foot leaves the grass
-	jug_land = 24,      -- and after it, until it is down again
+	-- when each touch is, where the ball then is and what it is made with (a foot, a knee,
+	-- his head); here that part of him comes to the ball for it.
+	jug_lift = { 26, 22, 30 }, -- ticks before a touch (a foot's, a knee's, his head's) he starts for it
+	jug_land = { 24, 18, 22 }, -- and after it, until he is as he was
 	jug_back = 0.085,   -- m here: the ankle is this far behind the ball's middle as the boot meets it (keepie-uppies' instep)
 	jug_low = 0.11,     -- m here: the ankle's height for the flick up off the grass
 	jug_toe = 22,       -- degrees the toes go down for that flick, to get under it
-	jug_off = 0.3,      -- the share of the way down a foot goes each tick once the spell is over
+	jug_knee = { -0.030, -0.302, 24, 11 }, -- a knee: the ankle from the ball's middle, forward and up (m here); the toes down; and he leans back this far (degrees), out of its way (play/keepy.lua's knee)
+	jug_head = { 6, -24, 0.03 }, -- his head: he leans forward this far and his head is tipped back this far (degrees) as he meets it, the top of his head under it; and his knees dip this far (m here) on the way
+	jug_off = 0.3,      -- the share of the way back he goes each tick once the spell is over
 	jug_arms = 20,      -- degrees his arms come out from his sides, and (jug_bend) bend, while he is at it
 	jug_bend = 24,
-	jug_nod = { 34, 60 }, -- his head looks down at it: this many degrees at the grass, less this for each metre here it is up
+	jug_eye = 0.85,     -- m here: how high his eyes are, to look at it
 	jug_sink = 0.012,   -- m here his hips are lower, his knees soft
 	trap_up_k = 1.0,    -- his foot on the ball: this much higher for each metre the drawn ball's radius is over the match's
 	trap_back_k = 0.5,  -- and this much further back
@@ -187,9 +190,10 @@ function M.new(S)
 			-- his own ball (the view's): was he pushing a tick ago and from where in his
 			-- stride; his foot on the ball as he stops
 			pushed = false, from = 0, trap = nil,
-			-- his keepie-uppies: how far up to the ball each foot is (r, l) and how much
-			-- of the stance he has (at), now and a tick ago; how high each foot goes
-			jug = { r = 0, l = 0, at = 0, pr = 0, pl = 0, pat = 0, zr = 0, zl = 0, toe = 0 },
+			-- his keepie-uppies: the touch he has just made (a) and the one he is going to
+			-- (b): how far into each he is (w; pw a tick ago), what it is made with, on
+			-- which side, and where the ball is for it; and how much of the stance he has
+			jug = { at = 0, pat = 0, a = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, b = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, n = 0 },
 			scratch = {}, run = {},
 		}
 		b.pj = anim.copy(b.j)
@@ -270,44 +274,43 @@ local function own_ball(b, p, has, busy, tick)
 	b.pushed = pushing
 end
 
--- His keepie-uppies, one tick: how far up to the ball each foot is. A foot is all the
--- way up on the tick the match has its touch; it leaves the grass jug_lift ticks before
--- and is down jug_land after. Before the flick the match is counting (jug_wait), and
--- his right foot goes to the ball on the grass. Once the spell is over they come down.
+-- His keepie-uppies, one tick. He is all the way into a touch on the tick the match has
+-- it; he starts for it jug_lift ticks before and is as he was jug_land after. Before the
+-- flick the match is counting (jug_wait), and his right foot goes to the ball on the
+-- grass. Once the spell is over (or he has struck it first time) he comes out of it.
 local function juggling(J, p, tick, cfg, k)
 	local T = M.tune
-	J.pr, J.pl, J.pat = J.r, J.l, J.at
+	local A, B = J.a, J.b
+	A.pw, B.pw, J.pat = A.w, B.w, J.at
 	local dc = cfg.dribble
 	local n = p.jug or 0
-	local r, l, at
-	if n > 0 and p.jug_tick ~= nil then
-		local since, to = tick - p.jug_tick, p.jug_tick + (p.jug_n or 0) - tick
-		local down, up = 1 - ease(since / T.jug_land), ease(1 - to / T.jug_lift)
-		r = max(p.jug_by == 1 and down or 0, p.jug_foot == 1 and up or 0)
-		l = max(p.jug_by == -1 and down or 0, p.jug_foot == -1 and up or 0)
-		at = 1
-		local high = (dc.juggle_touch or 0) * k
-		J.zr, J.zl = (n == 1 and p.jug_by == 1 and down > 0) and J.zr or high, high
-		if not (n == 1 and p.jug_by == 1 and down > 0) then
-			J.toe = 0
+	local at = 0
+	if n > 0 and p.jug_tick ~= nil and p.head == nil then
+		if n ~= J.n then
+			-- (a touch: what he was going to is what he has just made)
+			A.pw, B.pw = 1, 0
 		end
-	elseif (p.jug_wait or 0) > 0 and (p.jug_live or 0) == 1 then
+		local since, to = tick - p.jug_tick, p.jug_tick + (p.jug_n or 0) - tick
+		A.kind, A.side, A.l, A.s, A.z = p.jug_was or 1, p.jug_by or 1, (p.jug_l0 or 0) * k, (p.jug_s0 or 0) * k, (p.jug_z0 or 0) * k
+		B.kind, B.side, B.l, B.s, B.z = p.jug_kind or 1, p.jug_foot or 1, (p.jug_l1 or 0) * k, (p.jug_s1 or 0) * k, (p.jug_z or 0) * k
+		A.toe, B.toe = (n == 1) and T.jug_toe or 0, 0
+		if n == 1 then
+			A.z = 0 -- (the flick: off the grass)
+		end
+		A.w = 1 - ease(since / T.jug_land[A.kind])
+		B.w = ease(1 - to / T.jug_lift[B.kind])
+		at = 1
+	elseif n == 0 and (p.jug_wait or 0) > 0 and (p.jug_live or 0) == 1 and p.head == nil then
 		local to = (dc.juggle_after or 0) - p.jug_wait
-		r, l = ease(1 - to / T.jug_lift), nil
-		at = r
-		J.zr, J.toe = T.jug_low, T.jug_toe
-	end
-	if r == nil then
-		J.r = J.r * (1 - T.jug_off)
+		B.kind, B.side, B.l, B.s, B.z, B.toe = 1, 1, (dc.carry_distance or 0) * k, 0, 0, T.jug_toe
+		B.w = ease(1 - to / T.jug_lift[1])
+		A.w = A.w * (1 - T.jug_off)
+		at = B.w
 	else
-		J.r = r
+		A.w, B.w = A.w * (1 - T.jug_off), B.w * (1 - T.jug_off)
 	end
-	if l == nil then
-		J.l = J.l * (1 - T.jug_off)
-	else
-		J.l = l
-	end
-	J.at = J.at + ((at or 0) - J.at) * ((at or 0) > J.at and 0.2 or T.jug_off)
+	J.n = n
+	J.at = J.at + (at - J.at) * (at > J.at and 0.2 or T.jug_off)
 end
 
 --- One tick of every man's body, after the match's (play/match.lua calls it)
@@ -578,30 +581,61 @@ function M.pose(S, i, u)
 		elseif feet or own.leg_r > 0.01 or own.leg_l > 0.01 then -- (standing as he stands, his boots are on the grass already)
 			kick.ground_feet(p)
 		end
-		-- His keepie-uppies: his arms out, his knees soft, his eyes on it, and the foot
-		-- whose touch it is up under the ball (forward first and then up, so that the
-		-- boot comes up under it and not through it).
+		-- His keepie-uppies: his arms out, his knees soft, his eyes on it, and what the
+		-- touch is made with brought to the ball: a boot up under it (forward first and
+		-- then up, so that it comes up under the ball and not through it), a knee (up
+		-- first, as he leans back out of its way), or the top of his head (a dip, and up).
 		local J = b.jug
 		local at = J.pat + (J.at - J.pat) * u
-		local jr, jl = J.pr + (J.r - J.pr) * u, J.pl + (J.l - J.pl) * u
-		if at > 0.002 or jr > 0.002 or jl > 0.002 then
-			local bz = ball.pz + (ball.z - ball.pz) * u - S.r -- (its underside)
-			r.lift = r.lift - T.jug_sink * at
-			p.head.nod = p.head.nod + max(0, T.jug_nod[1] - T.jug_nod[2] * bz) * at
-			for _, arm in ipairs({ p.arm_l, p.arm_r }) do
-				arm.abd, arm.bend = arm.abd + T.jug_arms * at, arm.bend + T.jug_bend * at
-			end
-			p.arm_l.flex, p.arm_r.flex = p.arm_l.flex + 14 * (jr - jl), p.arm_r.flex + 14 * (jl - jr) -- (against the leg that is up)
-			local B = rig.bones(p)
-			local tx, ty = x + bx - fx * T.jug_back, y + by - fy * T.jug_back
+		local A, B = J.a, J.b
+		local wa, wb = A.pw + (A.w - A.pw) * u, B.pw + (B.w - B.pw) * u
+		if at > 0.002 or wa > 0.002 or wb > 0.002 then
+			local lx, ly = cos(yaw), sin(yaw)
+			local bz = ball.pz + (ball.z - ball.pz) * u
+			local knee, head, dip = 0, 0, 0
 			for s = 1, 2 do
-				local w = s == 1 and jr or jl
-				if w > 0.002 then
-					local A = B[s == 1 and 14 or 13] -- (that ankle, as the pose has it)
-					local z = s == 1 and J.zr or J.zl
-					local over, up = 1 - (1 - w) * (1 - w), w * w
-					rig.reach(p, s == 1 and "leg_r" or "leg_l", A.x + (tx - A.x) * over, A.y + (ty - A.y) * over, A.z + (max(z, A.z) - A.z) * up,
-						(s == 1 and J.toe or 0) * w, 0)
+				local X, w = s == 1 and A or B, s == 1 and wa or wb
+				if X.kind == 2 then
+					knee = max(knee, w)
+				elseif X.kind == 3 then
+					head = max(head, w)
+					if s == 2 then
+						dip = 4 * w * (1 - w) -- (down on the way to it, up as he meets it)
+					end
+				end
+			end
+			local K, H = T.jug_knee, T.jug_head
+			r.lift = r.lift - T.jug_sink * at - 0.008 * knee - H[3] * dip
+			r.pitch = r.pitch - (2 + K[4]) * knee + H[1] * head
+			-- (his eyes on it: down to a ball at his feet, up to one over him; under it, his head as it meets it)
+			local ah = bx * fx + by * fy
+			local look = max(-38, min(42, -deg(atan2(bz - T.jug_eye, abs(ah) + 0.12)) * 0.85))
+			p.head.nod = p.head.nod + ((look + (H[2] - look) * head) - p.head.nod) * max(at, head)
+			for _, arm in ipairs({ p.arm_l, p.arm_r }) do
+				arm.abd, arm.bend = arm.abd + (T.jug_arms + 10 * head) * at, arm.bend + T.jug_bend * at
+			end
+			local B13 = rig.bones(p)
+			local done = {}
+			for s = 2, 1, -1 do -- (the touch he is going to first: it has the leg, if both would)
+				local X, w = s == 1 and A or B, s == 1 and wa or wb
+				if w > 0.002 and X.kind ~= 3 then
+					local part = X.side == 1 and "leg_r" or "leg_l"
+					if not done[part] then
+						done[part] = true
+						local arm, other = X.side == 1 and p.arm_l or p.arm_r, X.side == 1 and p.arm_r or p.arm_l
+						arm.flex, other.flex = arm.flex + 14 * w, other.flex - 14 * w -- (against the leg that is up)
+						local An = B13[X.side == 1 and 14 or 13] -- (that ankle, as the pose has it)
+						local px, py = x + fx * X.l + lx * X.s, y + fy * X.l + ly * X.s -- (the ball's place at that touch)
+						if X.kind == 2 then
+							local over, up = w * w, 1 - (1 - w) * (1 - w)
+							local tx, ty, tz = px + fx * K[1], py + fy * K[1], X.z + S.r + K[2]
+							rig.reach(p, part, An.x + (tx - An.x) * over, An.y + (ty - An.y) * over, An.z + (max(tz, An.z) - An.z) * up, K[3] * w, 0)
+						else
+							local over, up = 1 - (1 - w) * (1 - w), w * w
+							local tx, ty, tz = px - fx * T.jug_back, py - fy * T.jug_back, max(X.z, T.jug_low)
+							rig.reach(p, part, An.x + (tx - An.x) * over, An.y + (ty - An.y) * over, An.z + (max(tz, An.z) - An.z) * up, X.toe * w, 0)
+						end
+					end
 				end
 			end
 			kick.ground_feet(p)
