@@ -1,6 +1,7 @@
 #version 140
 
-// Grass, mown: two tones of green in one of six patterns (turf.x), something for the eye
+// Grass, mown: two tones of green in one of eight patterns (turf.x; one of them, TARTAN, has
+// a third tone darker again, and one, PLAIN, is all one tone between the two), something for the eye
 // to measure a moving ball against. mow.w is how wide a band of it is, in this world's
 // metres. It has a GRAIN: fine fibres lying the way each band was mown, and tufts among
 // them. Like the paint's unevenness the
@@ -50,7 +51,7 @@ uniform fs_uniforms
     mediump vec4 grass;   // the lighter tone
     mediump vec4 mow;     // the darker tone, and how wide a band is
     highp vec4 turf;      // the pattern (0 stripes along the pitch, 1 bands across it, 2 diamonds, 3 squares, 4 stripes
-                          // corner to corner, 5 rings about the centre spot); how wide a fibre of the grain is and how long (w: not used)
+                          // corner to corner, 5 rings about the centre spot, 6 tartan, 7 plain); how wide a fibre of the grain is and how long (w: not used)
     highp vec4 pitch_a;   // half its length, half its width, half a line's width, 1 = draw the lines
     highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
@@ -95,6 +96,7 @@ vec2 noise2(highp vec2 p)
 }
 
 const float GRAIN = 0.22;                      // how much lighter and darker the fibres and tufts make it (0: none)
+const float TARTAN = 0.8;                      // tartan's step from one of its three tones to the next, of the step between the two
 const float TUFT = 1.3;                        // how far across a tuft is, in fibre widths
 const float STRAY = 0.16;                      // a band's edge strays: about this far in all, in this world's metres
 const float RAG = 0.045;                       // and the tufts along it push it about this far in all
@@ -207,9 +209,19 @@ float mown(vec2 at, out vec2 way)
         way = vec2(R, R);
         return bands((at.x - at.y) * R / w + 0.5);
     }
-    // rings about the centre spot, mown round and round (main lays the grain round them)
-    float wide;
-    return bands(length(ringed(at, wide)) / wide);
+    if (turf.x < 5.5) {            // rings about the centre spot, mown round and round (main lays the grain round them)
+        float wide;
+        return bands(length(ringed(at, wide)) / wide);
+    }
+    if (turf.x < 6.5) {            // tartan: mown in stripes along the pitch and then in bands across it, on the squares' lines.
+        // Where neither darkened it, the lighter tone; where one did, TARTAN of the way to the
+        // darker; where both did, that far again (past the darker tone: a third, darker still)
+        float a = bands(at.x / w);
+        float b = bands(at.y / w);
+        way = a + b - 2.0 * a * b < 0.5 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+        return (a + b) * TARTAN;
+    }
+    return 0.5;                    // plain: not mown in a pattern at all, and between the two tones
 }
 
 void main()
@@ -219,9 +231,12 @@ void main()
     float fine = clamp(turf.y / px - 0.5, 0.0, 1.0);
     // (where the mowing is, here: an edge strays slowly and far and, across that, quicker and
     // less, more in some places than in others, and neither the way the bands run)
-    vec2 slow = noise2(vec2(dot(var_at, vec2(0.8, 0.6)), dot(var_at, vec2(-0.6, 0.8))) / 4.3) - 0.5;
-    vec2 quick = noise2(vec2(dot(var_at, vec2(0.6, -0.8)), dot(var_at, vec2(0.8, 0.6))) / 1.15 + 7.7) - 0.5;
-    vec2 bend = (slow + quick * (0.5 + 0.7 * slow.y)) * STRAY;
+    vec2 bend = vec2(0.0);
+    if (turf.x < 6.5) { // (plain has no edges to stray)
+        vec2 slow = noise2(vec2(dot(var_at, vec2(0.8, 0.6)), dot(var_at, vec2(-0.6, 0.8))) / 4.3) - 0.5;
+        vec2 quick = noise2(vec2(dot(var_at, vec2(0.6, -0.8)), dot(var_at, vec2(0.8, 0.6))) / 1.15 + 7.7) - 0.5;
+        bend = (slow + quick * (0.5 + 0.7 * slow.y)) * STRAY;
+    }
     vec2 tuft = fine > 0.0 ? noise2(var_at / (turf.y * TUFT)) - 0.5 : vec2(0.0);
     vec2 way;
     float k = mown(var_at + bend + tuft * (RAG * fine), way);
@@ -230,7 +245,7 @@ void main()
     if (fine > 0.0) {
         // (fibres lying along the mowing, and the tufts, which were looked up for the edge)
         vec2 q = vec2(dot(var_at, vec2(way.y, -way.x)) / turf.y, dot(var_at, way) / turf.z);
-        if (turf.x > 4.5) {
+        if (turf.x > 4.5 && turf.x < 5.5) {
             // (rings: the fibres lie round the ring they are in, each as long as anywhere
             // else. Measured along the ring's middle, or they would be one unbroken line
             // right round, like the grooves of a record)
