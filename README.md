@@ -500,42 +500,37 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
-- Your man drags a loose ball in (the owner, 10 Dec 2026: "it seems a bit
-  hard to run a player towards the ball at the moment, can we add an extra
-  radius so that the player takes possession of the ball if it is loose, and
-  an animation to go with it - they effectively drag the ball in to their
-  current running path"). It is the match's own (`match/sim/dribble.lua`,
-  HE DRAGS IT IN), in CONTROL HIM and the 11 v 11 match, for the man a
-  person has and not the computer's: a free ball he could gather that is
-  within `dribble.drag_radius` (2.2 m) of him, further than the 1.35 m of
-  `gather_radius`, is his where it lies, and over `dribble.drag_ticks` (14)
-  it is brought from there to the carry spot in front of him, slowly at
-  first and at his pace as it gets there. A fast ball of the other side
-  still runs on past him, and his button strikes a ball still coming in
-  only once it is in his foot's reach, as the free ball it was. Drawn
-  (`play/match_pose.lua`): the leg on the ball's side goes out to it, its
-  sole on the ball, he leans that way with his other arm out, and the leg
-  comes in with the ball; a ball in front of him he just runs onto.
-- A TRIAL of the above (10 Dec 2026; the owner: "I wonder actually if it's
-  better to let the computer control my player briefly and move them in
-  line with the ball ... can we draw a radius round the player for my
-  testing: normal collection zone and this extended one"). Under `MENU`,
-  while a match or CONTROL HIM is on: `TAKE` goes round `STEER` (the ball is
-  left where it is and your man is run straight at it while your stick is
-  pushed, not away from it, until he has it: `match/sim/dribble.lua` HE IS
-  RUN ONTO IT, `dribble.drag_steer`), `DRAG` (he drags it in, above) and
-  `OFF`; `REACH` round how near the ball has to be (2.2, 3, 4, 5 m:
-  `dribble.drag_radius`); `ZONES` shows two rings round your man, white for
-  where a loose ball is his (`gather_radius`) and blue for the reach. It
-  opens on `STEER`, 3 m, rings on. The buttons go once one is chosen.
-  With `STEER` the ball never comes to him (the owner: "the ball should
-  never move of its own accord until under the control of a player ... this
-  auto moving the player to the ball is working well so make that happen on
-  the white circle too"): a loose ball is his only at his feet, he is run at
-  it all the way there, inside the white ring he goes to it with the stick
-  let go too, and once it is his his foot brings it round to the way the
-  stick points over `dribble.drag_touch_ticks` (6). The computer's men still
-  take a loose ball from `gather_radius`, as they did.
+- Your man is run onto a loose ball (the owner, 10 Dec 2026: "it seems a bit
+  hard to run a player towards the ball at the moment"; "let the computer
+  control my player briefly and move them in line with the ball ... as if
+  it's tweaking my controls enough to get me on the ball, then handing back
+  immediate control once the player has possession"; "the ball should never
+  move of its own accord until under the control of a player"; "this is
+  working really nicely. 3m is good"). It is the match's own
+  (`match/sim/dribble.lua`, HE IS RUN ONTO IT), in CONTROL HIM and the 11 v
+  11 match, for the man a person has and not the computer's:
+  - While a loose ball he could have is within `dribble.steer_radius` (3 m)
+    of him and the stick is pushed, not away from it, he is run straight at
+    it, whatever the stick's exact line. Inside `gather_radius` (1.35 m) he
+    goes to it with the stick let go too. A fast ball of the other side
+    still runs on past him.
+  - The ball does not move until he is on it: it is his only at his feet.
+    Then his foot brings it round to the way the stick points over
+    `dribble.steer_touch_ticks` (6), and the stick is his again at once.
+    Drawn (`play/match_pose.lua`): the leg on the ball's side goes out to
+    it, its sole on the ball, and comes in with it.
+  - `ZONES` under `MENU` (off as it opens) shows the two zones as rings
+    round your man, for testing: white `gather_radius`, blue
+    `steer_radius`.
+  - FOR LATER, difficulty levels (the owner: "keep this up our sleeve for
+    different levels, eg on amateur mode we might increase it to 5m. and on
+    world class we might reduce it further"): `steer_radius` is the one
+    number a level would change. Tried on a phone: 2.2 m (a sidestep), 3 m
+    (chosen), 4 m and 5 m.
+  - The computer's men still take a loose ball from `gather_radius`, the
+    ball coming to their feet; making them run onto it is not done.
+  - A first go that brought the ball to him instead (he "drags it in" from
+    2.2 m) was tried and dropped.
 - Your man does keepie-uppies when you leave him standing with the ball for
   two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a

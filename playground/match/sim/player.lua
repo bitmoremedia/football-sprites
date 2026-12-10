@@ -938,6 +938,7 @@ function M.step(state, p)
 		if M.steer ~= nil then
 			-- HE IS RUN ONTO IT (match/sim/dribble.lua, which sets M.steer): a
 			-- person's man near a loose ball is run at it, whatever his stick's line
+			-- (and, right by it, with his stick let go)
 			local way, sx, sy = M.steer(state, p, dir, pad)
 			if way ~= nil then
 				dir, ux, uy = way, sx, sy

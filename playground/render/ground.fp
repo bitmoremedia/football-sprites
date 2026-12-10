@@ -57,7 +57,7 @@ uniform fs_uniforms
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
-    highp vec4 zones;     // (a trial) two thin rings: their middle x, y, the radius of each (0: none)
+    highp vec4 zones;     // (for testing) two thin rings: their middle x, y, the radius of each (0: none)
 };
 
 const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
@@ -277,7 +277,7 @@ void main()
         col = mix(col, vec3(1.0, 0.93, 0.35), ring * 0.9);
     }
     if (zones.z > 0.0 || zones.w > 0.0) {
-        // (a trial: how near a loose ball is his, and how near he is helped to it: main/match_mode.lua)
+        // (for testing: how near a loose ball he goes to by himself, and how near he is run at it: main/match_mode.lua)
         float d = length(var_at - zones.xy);
         float w = max(fwidth(d), 1e-5);
         float half_w = max(0.007, w);

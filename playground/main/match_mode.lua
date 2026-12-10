@@ -490,13 +490,14 @@ function M.update(self, dt, tools)
 	else
 		go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	end
-	-- (a trial, ZONES under MENU: how near a loose ball is your man's, white, and how near
-	-- he is helped to it, blue: the match's dribble.gather_radius and drag_radius)
+	-- (for testing, ZONES under MENU: two rings round your man. White: how near a loose ball
+	-- he goes to by himself; blue: how near he is run at it while the stick is pushed. The
+	-- match's dribble.gather_radius and steer_radius, match/sim/dribble.lua HE IS RUN ONTO IT)
 	local who = mine or (S.about and 1)
 	if self.zones and who then
 		local x, y = match.place(S, who, u)
 		local dc = S.st.cfg.dribble
-		local far = (dc.drag_radius or 0) > dc.gather_radius and dc.drag_radius or 0
+		local far = (dc.steer_radius or 0) > dc.gather_radius and dc.steer_radius or 0
 		go.set(GROUND, "zones", vmath.vector4(x, y, dc.gather_radius * S.k, far * S.k))
 	else
 		go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))

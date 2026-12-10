@@ -31,9 +31,7 @@ return {
 		"dribble.sticky",
 		"dribble.prod",
 		"dribble.juggle",
-		"dribble.drag_steer",
-		"dribble.drag_touch_ticks",
-		"dribble.drag_ticks",
+		"dribble.steer_touch_ticks",
 		"dribble.juggle_after",
 		"dribble.pivot", -- (plan 91)
 		"kick.bar_min_shooting", -- (plan 99: a rating, 1 to 10)
@@ -221,10 +219,8 @@ return {
 		["dribble.juggle"] = { 0, 1, 1 },
 		["dribble.juggle_after"] = { 1, 3000, 1 }, -- ticks
 		["dribble.juggle_gravity"] = { 1, 40, 0.1 }, -- m/s^2
-		["dribble.drag_radius"] = { 0, 8, 0.01 }, -- m
-		["dribble.drag_steer"] = { 0, 1, 1 },
-		["dribble.drag_touch_ticks"] = { 1, 60, 1 },
-		["dribble.drag_ticks"] = { 1, 60, 1 },
+		["dribble.steer_radius"] = { 0, 8, 0.01 }, -- m
+		["dribble.steer_touch_ticks"] = { 1, 60, 1 },
 		["dribble.juggle_touch"] = { 0, 2, 0.01 }, -- m
 		["dribble.juggle_volley"] = { 0.2, 2, 0.01 }, -- m
 		["dribble.juggle_rise"] = { 0.1, 4, 0.01 }, -- m

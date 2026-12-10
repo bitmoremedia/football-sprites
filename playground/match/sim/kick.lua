@@ -649,11 +649,9 @@ function M.can_reach(state, p)
 	end
 	local rx, ry = b.x - p.x, b.y - p.y
 	local a = rx * p.fx + ry * p.fy
-	if b.owner == p.id and a >= 0 and (p.drag or 0) == 0 then
+	if b.owner == p.id and a >= 0 then
 		return true
 	end
-	-- (the ball he is still dragging in, dribble.lua HE DRAGS IT IN: only in the
-	-- kick zone, as the free ball it has just been)
 	local l = p.fx * ry - p.fy * rx
 	return M.in_reach(a, l, kc.reach, kc.reach_back)
 end

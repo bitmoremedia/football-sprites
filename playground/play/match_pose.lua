@@ -83,8 +83,9 @@ M.tune = {
 	jug_bend = 24,
 	jug_eye = 0.85,     -- m here: how high his eyes are, to look at it
 	jug_sink = 0.012,   -- m here his hips are lower, his knees soft
-	-- HE DRAGS IT IN (match/sim/dribble.lua): the leg on the ball's side goes out to it,
-	-- its sole on the ball, and comes in with it
+	-- HIS FOOT BRINGS IT ROUND (match/sim/dribble.lua HE IS RUN ONTO IT): as he has the ball
+	-- he has run onto, the leg on its side goes out to it, its sole on the ball, and comes in
+	-- with it
 	drag_in = 0.5,      -- the share of the way out his leg goes each tick, as he has it
 	drag_off = 0.3,     -- and of the way back, once it is in his path
 	drag_from = 0.06,   -- m here: a ball no further to that side than this is run onto, no leg out
@@ -203,7 +204,7 @@ function M.new(S)
 			-- his keepie-uppies: the touch he has just made (a) and the one he is going to
 			-- (b): how far into each he is (w; pw a tick ago), what it is made with, on
 			-- which side, and where the ball is for it; and how much of the stance he has
-			drag = { w = 0, pw = 0, foot = 1 }, -- (he drags it in: how much of it, and with which foot)
+			drag = { w = 0, pw = 0, foot = 1 }, -- (his foot brings it round: how much of it, and with which foot)
 			jug = { at = 0, pat = 0, a = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, b = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, n = 0 },
 			scratch = {}, run = {},
 		}
@@ -369,7 +370,7 @@ function M.tick(S)
 		end
 		own_ball(b, p, has, (p.swing_ticks or 0) > 0 or (tick - c.kick_tick >= 0 and tick - c.kick_tick < T.follow), tick)
 		juggling(b.jug, p, tick, cfg, k)
-		-- HE DRAGS IT IN (match/sim/dribble.lua): out to it at once, and back once it is his path's
+		-- HIS FOOT BRINGS IT ROUND (match/sim/dribble.lua): out to it at once, and back once it is his path's
 		local D = b.drag
 		local dragging = (p.drag or 0) > 0 and ball.owner == p.id and p.head == nil and not off
 		if dragging then
@@ -600,7 +601,7 @@ function M.pose(S, i, u)
 		elseif feet or own.leg_r > 0.01 or own.leg_l > 0.01 then -- (standing as he stands, his boots are on the grass already)
 			kick.ground_feet(p)
 		end
-		-- He drags it in: he leans out to the side it is on, that leg out to it and its
+		-- His foot brings it round: he leans out to the side it is on, that leg out to it and its
 		-- sole on the ball, by as much as the ball is to that side of him (one in front of
 		-- him he just runs onto), and his other arm out.
 		local D = b.drag

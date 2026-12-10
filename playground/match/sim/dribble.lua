@@ -95,58 +95,46 @@
 --   The ball is written where that puts it, as sticky writes it, and never
 --   nearer a wall, the netting or a post than the carry spot may be.
 --   0 = the ball is dead on the carry spot, as football-game ships it.
--- HE DRAGS IT IN (dribble.drag_radius, sticky only; this repo's. The owner,
---   10 Dec 2026: "it seems a bit hard to run a player towards the ball at
---   the moment, can we add an extra radius so that the player takes
---   possession of the ball if it is loose, and an animation to go with it -
---   they effectively drag the ball in to their current running path"). A
---   PERSON's man (as KEEPIE-UPPIES, below) reaches further than
---   gather_radius: a free ball he could gather (low, his foot free, no
---   lockout, no netting between; not a fast ball of the other side, A PASS
---   RUNS ON PAST HIM) that is within drag_radius of his centre, and is not
---   coming into gather_radius this tick anyway, is his where it is. It is
---   not put at his feet at once: over drag_ticks it is brought from where
---   it was to the carry spot, which goes on with him, so it comes into the
---   way he is running. The ball is written each tick, as sticky writes it,
---   a share of the way from its own point (where it was, running on with
---   the pace it had, less and less) to the carry spot: none of the way at
---   first, slowly, then quickly, and all of the way at the end, slowly
---   again (u * u * (3 - 2 * u)), so it is still his foot's to reach as he
---   has it and is going at his pace as it gets to him. It is his own ball
---   all the while (his button strikes it once it is in the kick zone, as
---   the free ball it was: kick.can_reach); a goal's netting or woodwork coming between it and the carry
---   spot is a contact, as ever. Nothing is started across them. Fields:
---   p.drag (ticks left, 0 = not), drag_n (of how many), drag_tick (the tick
---   he had it), drag_foot (1 = his right, -1 = his left: the side it was
---   on), drag_x, drag_y (its own point), drag_vx, drag_vy (the pace it had).
---   0, or no more than gather_radius: the gather as it was.
--- HE IS RUN ONTO IT (dribble.drag_steer = 1, with drag_radius; a trial, the
---   owner, 10 Dec 2026: "I wonder actually if it's better to let the
---   computer control my player briefly and move them in line with the ball
---   ... as if it's tweaking my controls enough to get me on the ball, then
---   handing back immediate control once the player has possession"). The
---   ball is not dragged in at all (the gather is gather_radius's, as it
---   was). Instead, while the same ball is within drag_radius of the
---   person's man and his stick is pushed, not away from it, he is run
---   straight at where it will be when he gets there (M.steer, which
---   player.step asks before it moves him by his pad: ANY WAY's own
---   movement, at his one pace), whatever his stick's exact line. The tick
---   he has it, or it is no longer there for him, his stick is his again.
---   THE BALL NEVER COMES TO HIM (the owner, the same day: "I notice the
---   ball still moves towards the player when it's in the white circle. that
---   should never happen! the ball should never move of its own accord until
---   under the control of a player ... this auto moving the player to the
---   ball is working well so make that happen on the white circle too").
---   With drag_steer 1 a person's man does not gather from gather_radius at
---   all: a free ball is his only at his feet (within carry_distance of his
---   centre, or his body), where running at it puts it on his carry spot.
---   He is run at it all the way there; and within gather_radius he goes to
---   it by himself, his stick let go too (pushed away from it he leaves it,
---   as in the rest of drag_radius). Once it is his, it is his foot that
---   moves it: over drag_touch_ticks it is brought from where he met it to
---   the carry spot of the way his stick now points, quickly at first (HE
---   DRAGS IT IN's writing of it, with 1 - (1 - u) * (1 - u) for its share;
---   p.drag_out 1 says so).
+-- HE IS RUN ONTO IT (dribble.steer_radius, sticky only; this repo's. The
+--   owner, 10 Dec 2026: "it seems a bit hard to run a player towards the
+--   ball at the moment"; then, of a first go that brought the ball to him:
+--   "I wonder actually if it's better to let the computer control my player
+--   briefly and move them in line with the ball ... as if it's tweaking my
+--   controls enough to get me on the ball, then handing back immediate
+--   control once the player has possession"; and: "the ball should never
+--   move of its own accord until under the control of a player ... this
+--   auto moving the player to the ball is working well so make that happen
+--   on the white circle too"; and: "this is working really nicely. 3m is
+--   good"). For a PERSON's man (as KEEPIE-UPPIES, below), not the
+--   computer's:
+--   * THE BALL NEVER COMES TO HIM. He does not gather from gather_radius: a
+--     free ball is his only at his feet (within carry_distance of his
+--     centre, or his body), where running at it puts it on his carry spot.
+--   * HE IS RUN AT IT. While a free ball he could gather (low, no lockout;
+--     not a fast ball of the other side, A PASS RUNS ON PAST HIM) is within
+--     steer_radius of his centre and his stick is pushed, not away from it
+--     (more than 90 degrees off it he leaves it), he is run straight at
+--     where it will be when he gets there, whatever his stick's exact line
+--     (M.steer, which player.step asks before it moves him by his pad: ANY
+--     WAY's own movement, at his one pace). Within gather_radius he goes to
+--     it by himself, his stick let go too. The tick he has it, or it is no
+--     longer there for him, his stick is his again.
+--   * HIS FOOT BRINGS IT ROUND. Once it is his it is not put on the carry
+--     spot at once: over steer_touch_ticks it is brought from where he met
+--     it to the carry spot of the way his stick now points, which goes on
+--     with him. The ball is written each tick, as sticky writes it, a share
+--     of the way from its own point (where it was, running on with the pace
+--     it had, less and less) to the carry spot: quickly at first and all of
+--     the way at the end (1 - (1 - u) * (1 - u)). Fields: p.drag (ticks
+--     left, 0 = not), drag_n (of how many), drag_tick (the tick he had it),
+--     drag_foot (1 = his right, -1 = his left: the side it was on), drag_x,
+--     drag_y (its own point), drag_vx, drag_vy (the pace it had).
+--   0, or no more than gather_radius: none of it, the gather as it was.
+--   FOR LATER (the owner, the same day: "I think we should keep this up our
+--   sleeve for different levels, eg on amateur mode we might increase it to
+--   5m. and on world class we might reduce it further"): steer_radius is
+--   the one number a difficulty level would change. Tried on a phone: 2.2
+--   (a sidestep), 3 (chosen), 4 and 5.
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -401,7 +389,7 @@ local function clear(p)
 	p.turn_lead = 0
 	p.jug, p.jug_wait, p.jug_live, p.jug_down = 0, 0, 0, 0 -- (KEEPIE-UPPIES)
 	p.jug_lead, p.jug_side = nil, nil
-	p.drag, p.drag_n = 0, 0 -- (HE DRAGS IT IN)
+	p.drag, p.drag_n = 0, 0 -- (HIS FOOT BRINGS IT ROUND)
 end
 
 --- End the ownership of the ball, whoever has it (nothing happens if nobody
@@ -716,11 +704,10 @@ local function pin(state, p, b, dist)
 	return true
 end
 
--- HE DRAGS IT IN (see the header): he has it, where it lies, with what it had.
-local function drag_begin(state, p, b, vx, vy, touch)
-	local n = touch or whole(state.cfg.dribble.drag_ticks or 0, 1)
+-- HIS FOOT BRINGS IT ROUND (see the header): he has it, where it lies, with what it had.
+local function drag_begin(state, p, b, vx, vy)
+	local n = whole(state.cfg.dribble.steer_touch_ticks or 0, 1)
 	p.drag, p.drag_n = n, n
-	p.drag_out = touch and 1 or 0 -- (a touch at his feet: quickly at first)
 	p.drag_tick = state.tick
 	p.drag_x, p.drag_y = b.x, b.y
 	p.drag_vx, p.drag_vy = vx, vy
@@ -735,10 +722,7 @@ local function drag(state, p, b, wasx, wasy)
 	local dt = state.dt
 	local n, left = p.drag_n, p.drag
 	local u = (n - left + 1) / n
-	local w = u * u * (3 - 2 * u)
-	if p.drag_out == 1 then
-		w = 1 - (1 - u) * (1 - u)
-	end
+	local w = 1 - (1 - u) * (1 - u)
 	p.drag = left - 1
 	-- its own point runs on with what it had, less and less
 	p.drag_x, p.drag_y = p.drag_x + p.drag_vx * dt * (1 - u), p.drag_y + p.drag_vy * dt * (1 - u)
@@ -1126,7 +1110,7 @@ local function control(state, p, b, ox, oy)
 				b.x, b.y = b.x - p.fy * side, b.y + p.fx * side -- (to his left)
 			end
 			if (p.drag or 0) > 0 then
-				drag(state, p, b, wasx, wasy) -- HE DRAGS IT IN: not there yet
+				drag(state, p, b, wasx, wasy) -- HIS FOOT BRINGS IT ROUND: not there yet
 			end
 			p.ctl_ticks = 0
 			p.ctl_roll = 0
@@ -1527,7 +1511,7 @@ end
 function M.steer(state, p, dir, pad)
 	local cfg = state.cfg
 	local dc = cfg.dribble
-	if (dc.drag_steer or 0) < 1 or dc.sticky < 1 then
+	if dc.sticky < 1 then
 		return nil
 	end
 	local pushed = dir ~= nil and dir >= 1 and dir <= 8
@@ -1543,7 +1527,7 @@ function M.steer(state, p, dir, pad)
 	if reach < body then
 		reach = body
 	end
-	local far = length(dc.drag_radius or 0)
+	local far = length(dc.steer_radius or 0)
 	local rx, ry = b.x - p.x, b.y - p.y
 	local dd = rx * rx + ry * ry
 	if not (far > reach) or not (dd <= far * far) or not persons(state, p) then
@@ -1629,23 +1613,15 @@ function M.step(state, p, swinging)
 	if reach < body then
 		reach = body
 	end
-	-- (HE DRAGS IT IN: a person's man reaches further)
-	local far = reach
-	local run_on = false
-	if dc.sticky >= 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
-		if (dc.drag_steer or 0) >= 1 then
-			-- HE IS RUN ONTO IT, THE BALL NEVER COMES TO HIM: his only at his feet
-			run_on = true
-			reach = length(dc.carry_distance)
-			if reach < body then
-				reach = body
-			end
-			far = reach
-		else
-			far = length(dc.drag_radius)
+	-- (HE IS RUN ONTO IT, THE BALL NEVER COMES TO HIM: a person's man has it only at his feet)
+	local run_on = dc.sticky >= 1 and length(dc.steer_radius or 0) > reach and persons(state, p)
+	if run_on then
+		reach = length(dc.carry_distance)
+		if reach < body then
+			reach = body
 		end
 	end
-	local range = far + closing * dt
+	local range = reach + closing * dt
 	if not (rx * rx + ry * ry <= range * range) then
 		return false
 	end
@@ -1669,17 +1645,6 @@ function M.step(state, p, swinging)
 			zone = cut_zone(state, p, b, reach, body) -- A PASS RUNS ON PAST HIM
 		end
 		local t = entry_time(rx, ry, wx, wy, zone, dt)
-		local dragged = false
-		if t < 0 and far > reach and zone == reach and not by_body and rx * rx + ry * ry <= far * far then
-			-- HE DRAGS IT IN: his where it is, if the way to his carry spot is open
-			local tx, ty = carry_spot(state, p, length(dc.carry_distance))
-			local geom = state.geom
-			local g = geom.goals[pitch.goal_index(tx)]
-			local zc = b.z + cfg.ball.radius
-			if not pitch.net_between(geom, g, b.x, b.y, zc, tx, ty, zc) and not pitch.wood_between(geom, g, b.x, b.y, zc, tx, ty, zc) then
-				t, dragged = 0, true
-			end
-		end
 		if t >= 0 then
 			-- His foot meets it where its path comes into the zone, (ox, oy)
 			-- further on.
@@ -1695,12 +1660,8 @@ function M.step(state, p, swinging)
 			if not pitch.net_between(geom, geom.goals[pitch.goal_index(ex)], p.x, p.y, zc, ex, ey, zc) then
 				local vx0, vy0 = b.vx, b.vy
 				local e = gather(state, p, b, ox, oy)
-				if dragged then
-					drag_begin(state, p, b, vx0, vy0)
-					e.drag = true
-				elseif run_on and not by_body then
-					-- (his foot brings it round to the way his stick points)
-					drag_begin(state, p, b, vx0, vy0, whole(dc.drag_touch_ticks or 0, 1))
+				if run_on and not by_body then
+					drag_begin(state, p, b, vx0, vy0) -- HIS FOOT BRINGS IT ROUND
 				end
 				if by_body then
 					e.body = true

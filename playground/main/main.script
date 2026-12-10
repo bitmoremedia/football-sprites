@@ -161,16 +161,6 @@ local function game_view(self, on)
 	self.cx, self.cy, self.widen = nil, nil, nil
 end
 
--- A TRIAL (10 Dec 2026; the owner: "I wonder actually if it's better to let the computer
--- control my player briefly and move them in line with the ball ... I'd need to try it and
--- see. can we draw a radius round the player for my testing: normal collection zone and this
--- extended one"). Under MENU: TAKE goes round how your man takes a loose ball near him (he is
--- run onto it, he drags it in, or neither: the match's dribble.drag_steer and drag_radius),
--- REACH round how near it has to be (the match's metres), and ZONES shows the two rings
--- (main/match_mode.lua). To go once one is chosen.
-local TAKES = { "STEER", "DRAG", "OFF" }
-local REACHES = { 2.2, 3, 4, 5 }
-
 -- REPLAYS (play/replay.lua, main/match_mode.lua). REPLAY shows the last so many seconds
 -- (REPLAY under MENU goes round them). A replay has the match's cameras, and these of its
 -- own: the free camera from each of these ways (its turn, how far it looks down, and how
@@ -345,7 +335,7 @@ local function matching(self, on, about)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { about = about == true, take = { self.take, REACHES[self.reach] }, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
@@ -580,7 +570,7 @@ local function hud(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
-		.. tostring(self.take) .. tostring(self.reach) .. tostring(self.zones)
+		.. tostring(self.zones)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
@@ -588,7 +578,7 @@ local function hud(self)
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
-			take = TAKES[self.take], reach = REACHES[self.reach], zones = self.zones == true,
+			zones = self.zones == true,
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
@@ -670,20 +660,8 @@ local function command(self, id, amount, said)
 		self.cost = not self.cost
 	elseif id == "view" then
 		self.one_camera = not self.one_camera
-	elseif id == "take" then
-		-- (a trial: how your man takes a loose ball near him)
-		self.take = self.take % #TAKES + 1
-		if self.match then
-			match.set_take(self.match, self.take, REACHES[self.reach])
-		end
-	elseif id == "reach" then
-		-- (a trial: how near the loose ball has to be)
-		self.reach = self.reach % #REACHES + 1
-		if self.match then
-			match.set_take(self.match, self.take, REACHES[self.reach])
-		end
 	elseif id == "zones" then
-		-- (a trial: the two rings round your man)
+		-- (for testing: the two rings round your man, main/match_mode.lua)
 		self.zones = not self.zones
 	elseif id == "grass" then
 		-- (mown the next way, and after the last, the first)
@@ -878,14 +856,14 @@ function init(self)
 	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)
 	self.no_keeper = cfg("no_keeper", 0) == 1 -- (with about = 1: KEEPER: OFF)
 	self.replay_last, self.goal_replays = REPLAY_LAST[2], true -- (REPLAY shows the last so many seconds; a goal is shown again by itself)
-	self.take, self.reach, self.zones = cfg("take", 1), cfg("reach", 2), cfg("zones", 1) == 1 -- (the trial: which of TAKES and REACHES, and the rings)
+	self.zones = cfg("zones", 0) == 1 -- (for testing, ZONES under MENU: the two rings round your man)
 	if cfg("shot", 0) > 0 then -- (for pictures of a goal: with about = 1 and demo = 1, he shoots and the keeper lets it by)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
 	end
 	if cfg("stand", 0) > 0 then -- (for pictures of his keepie-uppies: with about = 1 and demo = 1, he runs that many ticks and stands)
 		self.shot = { stand = cfg("stand", 30), hold = 0, my = 0, fire = cfg("fire", nil) }
 	end
-	if cfg("loose", 0) ~= 0 then -- (for pictures of him dragging a ball in: with about = 1 and demo = 1, a loose ball that many tenths of a metre to the left of his run)
+	if cfg("loose", 0) ~= 0 then -- (for pictures of him being run onto a ball: with about = 1 and demo = 1, a loose ball that many tenths of a metre to the left of his run)
 		self.shot = { loose = cfg("loose", 0) / 10, hold = 0, my = 0 }
 	end
 	if cfg("net_panel", 0) > 0 then -- (for pictures of a net bent as if the ball were in it)
@@ -968,10 +946,7 @@ function update(self, dt)
 				command(self, "rating", nil, { who = "you", name = "shooting", by = 1 })
 				command(self, "rating", nil, { who = "team_2", name = "handling", by = -1 })
 				command(self, "crosses") -- (and CROSSES)
-				command(self, "take") -- (and the trial: TAKE, REACH, ZONES)
-				command(self, "reach")
-				command(self, "zones")
-				command(self, "take")
+				command(self, "zones") -- (and ZONES)
 			end
 			-- (and a REPLAY: begun, gone back in a tick at a time, slowed, seen from another
 			-- camera, and left; the match is then exactly as it was)
