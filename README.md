@@ -484,17 +484,15 @@ played by these footballers.
 - A man with the ball prods it on as he runs, as in kicking. That is the
   match's own now (`match/sim/dribble.lua`, THE PROD; `dribble.prod*` in
   `match/config/defaults.lua`): once a stride, as his kicking foot comes
-  through, the ball is knocked 0.38 of the match's metres further ahead and he
-  catches it up. It is still his all the while. The match keeps each man's
+  through, the ball is knocked 0.1 of the match's metres further ahead and he
+  catches it up (it was 0.38; the owner, 10 Dec 2026, since the men were sped
+  up: "the knock ahead looks odd. maybe it should be such a small knock ahead
+  it's not actually noticeable", and of four sizes tried on a phone the
+  smallest). It is still his all the while. The match keeps each man's
   stride and his legs here run by it, so a boot is at the ball when it is
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
-  A trial (10 Dec 2026; the owner: "the knock ahead looks odd. maybe it should
-  be such a small knock ahead it's not actually noticeable"): `KNOCK` under
-  `MENU` goes round `SMALL` (0.10 m, what it opens on), `HALF` (0.19),
-  `AS IT WAS` (0.38) and `NONE` (the ball stays on the spot it is carried
-  at), in the match and CONTROL HIM. To go once one is chosen.
 - The pitch is 179.55 m by 102 m, for `football-game`'s 90 by 68. Two
   numbers in `play/match.lua` make it from that one. `PITCH` (1.5): that many
   times bigger in its width, its length and every line and area on it.

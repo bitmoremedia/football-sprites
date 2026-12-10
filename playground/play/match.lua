@@ -406,13 +406,6 @@ function M.set_down(S, down)
 	end
 end
 
---- THE KNOCK ON (a trial, 10 Dec 2026): how far ahead a running man knocks the ball each
--- stride, in the match's metres (its dribble.prod_distance; 0 is none: the ball stays on
--- the spot it is carried at)
-function M.set_knock(S, metres)
-	tune(S, "dribble.prod_distance", metres)
-end
-
 --- NO KEEPER (opts.no_keeper, M.set_keeper; the match's keeper.active, its own "shooting
 -- practice": at 0 its keeper stands still and the ball passes through him). The kick-about
 -- with its keeper stood down, to see the ball go into the net, or playing again.
