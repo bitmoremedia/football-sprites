@@ -279,11 +279,13 @@ bounce.
 The grass is mown while he kicks, and in the match: two tones of green in
 bands 2.4 of this world's metres wide (6.5 m of the match's), with a grain of
 fine fibres lying the way each band was mown, tufts among them, and soft
-lighter (drier) and darker (lusher) patches over everything. Where one band
-meets the next the edge is not ruled: it wavers as a mower's line does, is
-ragged with the tufts along it, and the mowing shows more in some places than
-others (`render/ground.fp` makes it, and says what it costs; the look is
-`football-game`'s grass and the owner's drawings of 10 Dec 2026). `GRASS`
+lighter and darker patches over everything (`render/ground.fp` makes it; the
+look is `football-game`'s grass and the owner's drawings of 10 Dec 2026). How
+like real grass it looks is ON TRIAL: `LOOK` under `MENU` goes round `OLD`
+(ruled edges, as it was), `A` (straight edges, ragged with the grass along
+them, a quieter grain), `B` (as it opens: the edges stray a little too) and
+`C` (more of all of it), until the owner has chosen (`LOOKS` in
+`main/main.script`). `GRASS`
 under `MENU` goes round the five ways it can be mown, and the one chosen is
 kept between visits: `STRIPES` along the pitch, `BANDS` across it,
 `DIAMONDS`, `CHECKS` (as it opens) and `DIAGONAL` stripes. They are mown on

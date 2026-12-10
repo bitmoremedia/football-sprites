@@ -87,3 +87,23 @@ fragment_constants {
     w: 0.0
   }
 }
+fragment_constants {
+  name: "look_a"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.27
+  }
+}
+fragment_constants {
+  name: "look_b"
+  type: CONSTANT_TYPE_USER
+  value {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    w: 0.11
+  }
+}

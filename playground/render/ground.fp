@@ -12,11 +12,14 @@
 // shader instead of from textures.
 //
 // It is GRASS, NOT A DRAWING OF IT (the owner, 10 Dec 2026: "the edges of the lines of the
-// two grass tone patterns should not be so straight"): where one band meets the next the
-// edge wavers the way a mower's line does, is ragged with the tufts along it, and is soft
-// over a few centimetres; and how strongly the mowing shows changes from place to place.
-// What that costs a phone is counted in lookups of noise for each bit of grass: 5 and a
-// bit (it was 4), so anything added here should take the place of something. Over it, the
+// two grass tone patterns should not be so straight", and of a first go at that: "too wavey
+// and predictable ... needs to look organic and slightly less uniform, the grass pattern
+// is too intense and blurry too. needs to be subtle"). How far to take it is ON TRIAL
+// (look_a and look_b, which LOOK under MENU sets): where one band meets the next the edge
+// can stray, be ragged with the tufts along it and be soft, and the mowing can show more in
+// some places than others. What it costs a phone is counted in lookups of noise for each
+// bit of grass: 4 as it was, up to 8 with everything on, so the look that is chosen should
+// then be made with as few as will do. Over it, the
 // lines of football-game's pitch at this world's scale (main/main.script sets them from
 // play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
 // it runs along y.
@@ -43,6 +46,9 @@ uniform fs_uniforms
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
+    // ON TRIAL (LOOK under MENU, main/main.script's LOOKS), until the owner has chosen one:
+    highp vec4 look_a;    // a band's edge: how far it strays, how far the tufts along it push it, how soft it is; the grain's strength
+    highp vec4 look_b;    // the tufts' share of the grain, how unevenly the mowing shows, how much the patches' colour differs, the patches' strength
 };
 
 const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
@@ -81,14 +87,7 @@ vec2 noise2(highp vec2 p)
     return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-const float GRAIN = 0.27;                      // how much lighter and darker the fibres and tufts make it (0: none)
-const float MOTTLE = 0.11;                     // and the patches
-const float TUFT = 2.4;                        // how far across a tuft is, in fibre widths
-const float WAVE = 1.7;                        // a band's edge wavers: about one bend every this far, in this world's metres
-const float WAVER = 0.24;                      // and from side to side this far in all
-const float RAG = 0.075;                       // the tufts along an edge push it about this far in all
-const float SOFT = 0.03;                       // and one band turns into the next over about twice this
-const float UNEVEN = 0.5;                      // how much more or less the mowing shows from place to place (0: the same everywhere)
+const float TUFT = 1.3;                        // how far across a tuft is, in fibre widths
 const vec3 DRY = vec3(1.05, 1.0, 0.88);        // the lighter patches' colour, of the grass's
 const vec3 LUSH = vec3(0.96, 1.0, 1.06);       // and the darker's
 
@@ -155,7 +154,7 @@ float lines(vec2 at, float grain)
 float bands(float t)
 {
     float f = abs(fract(t * 0.5) - 0.5) * 2.0;
-    float w = max(fwidth(t), SOFT / mow.w);
+    float w = max(fwidth(t), look_a.z / mow.w);
     return smoothstep(0.5 - w, 0.5 + w, f);
 }
 
@@ -195,20 +194,28 @@ void main()
     float px = max(max(fwidth(var_at.x), fwidth(var_at.y)), 1e-6);
     float fine = clamp(turf.y / px - 0.5, 0.0, 1.0);
     float patch = noise(var_at / turf.w);
-    vec2 bend = noise2(var_at / WAVE) - 0.5;
-    vec2 tuft = fine > 0.0 ? noise2(var_at / (turf.y * TUFT)) - 0.5 : vec2(0.0);
-    // (where the mowing is, here: an edge is not where a ruler would put it)
+    // (where the mowing is, here: an edge strays slowly and far and, across that, quicker and
+    // less, more in some places than in others, and neither the way the bands run)
+    vec2 bend = vec2(0.0);
+    if (look_a.x > 0.0) {
+        vec2 slow = noise2(vec2(dot(var_at, vec2(0.8, 0.6)), dot(var_at, vec2(-0.6, 0.8))) / 4.3) - 0.5;
+        vec2 quick = noise2(vec2(dot(var_at, vec2(0.6, -0.8)), dot(var_at, vec2(0.8, 0.6))) / 1.15 + 7.7) - 0.5;
+        bend = (slow + quick * (0.15 + 0.7 * patch)) * look_a.x;
+    }
+    bool tufty = fine > 0.0 && (look_a.y > 0.0 || look_b.x > 0.0);
+    vec2 tuft = tufty ? noise2(var_at / (turf.y * TUFT)) - 0.5 : vec2(0.0);
     vec2 way;
-    float k = mown(var_at + bend * WAVER + tuft * (RAG * fine), way);
-    k *= 1.0 + bend.y * UNEVEN;
+    float k = mown(var_at + bend + tuft * (look_a.y * fine), way);
+    k *= 1.0 + (patch - 0.5) * look_b.y;
     vec3 green = mix(grass.rgb, mow.rgb, k);
     float patches = clamp(turf.w / px * 0.1, 0.0, 1.0);
-    float shade = (patch - 0.5) * MOTTLE * patches;
+    float shade = (patch - 0.5) * look_b.w * patches;
     if (fine > 0.0) {
         vec2 q = vec2(dot(var_at, vec2(way.y, -way.x)) / turf.y, dot(var_at, way) / turf.z);
-        shade += (noise(q) * 0.6 + tuft.x * 0.8 - 0.3) * GRAIN * fine;
+        float second = look_b.x > 0.99 ? tuft.x : mix(noise(q * vec2(2.3, 1.7) + 31.7) - 0.5, tuft.x, look_b.x);
+        shade += ((noise(q) - 0.5) * 0.6 + second * 0.4) * look_a.w * fine;
     }
-    green *= (1.0 + shade) * mix(vec3(1.0), mix(LUSH, DRY, patch), patches);
+    green *= (1.0 + shade) * mix(vec3(1.0), mix(LUSH, DRY, patch), patches * look_b.z);
     vec3 col = green;
     if (pitch_a.w > 0.5) {
         float hw = pitch_a.z;
