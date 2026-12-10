@@ -403,7 +403,10 @@ played by these footballers.
   too: a ball that arrives at an angle carries on across the net, taking the
   piece of net that has hold of it with it, is pulled back harder the further
   it goes (`net_pull`) while it rolls on through the net (`net_slip`), and so
-  runs out across, slows, stops and is eased a little way back: the net pulls
+  runs out across, losing most of that pace early and easing to rest (at
+  `net_pull` 7 and `net_slip` 16 the net rubs it away; at 4 and 3 it was a
+  spring that stiffened, and the ball stopped short as at something in its
+  way: the owner, "an imaginary blocker"); what little it comes back, the net pulls
   with all it has only while the ball still carries it on, and with
   `net_recoil` of that once it has stopped (the owner's replay note of the
   same day, of one that swung 1.3 m back: "the ball seemed to hit an

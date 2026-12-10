@@ -40,7 +40,7 @@ M.REACH = 5.5         -- m, how far from the ball the net is drawn toward it at 
 M.DRAW = 0.32         -- how far the net across from the ball is pulled in toward it, for a metre of dent (0 = it only goes out)
 
 -- what is only drawn: the net thrown out round the ball, and the ripple
-M.CARRY_SHARE = 0.45 -- The match's ball carries the piece of net that has hold of it along the net (ball.net_ua, net_ub), rolling on through it: the picture's net goes this share of that way with it (all of it shears the roof over the whole goal)
+M.CARRY_SHARE = 0.6 -- The match's ball carries the piece of net that has hold of it along the net (ball.net_ua, net_ub), rolling on through it: the picture's net goes this share of that way with it (all of it shears the roof over the whole goal)
 M.CARRY = 1.6 -- m. ... and the net this far round the ball goes about a third as far as the net at it
 M.CARRY_WIDE = 1.7 -- ... and never less than this many times as far round as it is carried, so the net is bunched up ahead of the ball, not folded over
 M.BILLOW_REACH = 3.4  -- m, how far round the strike the net is thrown out
