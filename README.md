@@ -289,9 +289,10 @@ photographs of real pitches (`render/ground.fp` says what was measured). The
 darker tone is 6% less bright than the lighter (the owner's choice of four).
 It has no lighter and darker patches: they made the ground look lumpy from
 far off, and the owner had them taken out. `GRASS`
-under `MENU` goes round the five ways it can be mown, and the one chosen is
+under `MENU` goes round the six ways it can be mown, and the one chosen is
 kept between visits: `STRIPES` along the pitch, `BANDS` across it,
-`DIAMONDS`, `CHECKS` (as it opens) and `DIAGONAL` stripes. They are mown on
+`DIAMONDS`, `CHECKS` (as it opens), `DIAGONAL` stripes and `CIRCLES`: rings
+about the centre spot, one of their edges under the centre circle's line. They are mown on
 the ground, so the one camera sees them as it sees the centre circle: 0.66 as
 long up the screen as across it. The camera goes out after the
 ball, so that its pace and its bend can be seen. `DEMO` under `MENU` has the

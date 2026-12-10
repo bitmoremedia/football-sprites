@@ -1,6 +1,6 @@
 #version 140
 
-// Grass, mown: two tones of green in one of five patterns (turf.x), something for the eye
+// Grass, mown: two tones of green in one of six patterns (turf.x), something for the eye
 // to measure a moving ball against. mow.w is how wide a band of it is, in this world's
 // metres. It has a GRAIN: fine fibres lying the way each band was mown, and tufts among
 // them. Like the paint's unevenness the
@@ -50,7 +50,7 @@ uniform fs_uniforms
     mediump vec4 grass;   // the lighter tone
     mediump vec4 mow;     // the darker tone, and how wide a band is
     highp vec4 turf;      // the pattern (0 stripes along the pitch, 1 bands across it, 2 diamonds, 3 squares, 4 stripes
-                          // corner to corner); how wide a fibre of the grain is and how long (w: not used)
+                          // corner to corner, 5 rings about the centre spot); how wide a fibre of the grain is and how long (w: not used)
     highp vec4 pitch_a;   // half its length, half its width, half a line's width, 1 = draw the lines
     highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
@@ -193,8 +193,19 @@ float mown(vec2 at, out vec2 way)
         }
         return k;
     }
-    way = vec2(R, R);              // stripes from corner to corner
-    return bands((at.x - at.y) * R / w + 0.5);
+    if (turf.x < 4.5) {            // stripes from corner to corner
+        way = vec2(R, R);
+        return bands((at.x - at.y) * R / w + 0.5);
+    }
+    // rings about the centre spot, mown round and round, an edge under the centre circle's
+    // line (so 2/3 of its radius wide: the middle is a disc a third of it across, then a
+    // ring out to the line, and so on out; where no pitch is drawn, as wide as a band).
+    // Ovals where the circle is one: they are that circle, again and again
+    float share = pitch_c.w > 0.0 ? pitch_c.w : 1.0;
+    vec2 q = vec2(at.x, at.y / share);
+    float r = length(q);
+    way = r > 1e-4 ? vec2(-q.y, q.x) / r : vec2(1.0, 0.0);
+    return bands(r / (pitch_c.z > 0.0 ? pitch_c.z / 1.5 : w));
 }
 
 void main()

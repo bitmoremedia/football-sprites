@@ -65,7 +65,7 @@
 --   goal = 1.5 the match's goals that many times football-game's, tall = 1.2 that many times
 --              taller again, end = 2 looking at the far goal, 3 at the near one (tools/goal_sizes.sh)
 --   one = 0    the match's VIEW: MAP (football-game's flat grass; without it, ONE CAMERA)
---   grass = stripes   how the grass is mown: stripes, bands, diamonds, checks or diagonal (pictures)
+--   grass = stripes   how the grass is mown: stripes, bands, diamonds, checks, diagonal or circles (pictures)
 --   page = ratings with menu = 1: MENU open on the ratings
 --   t also holds the match at that many seconds in; seed says which match it is
 local rig = require("doll.rig")
@@ -87,7 +87,7 @@ local GROUND = "/ground#model"
 -- How the grass is mown (render/ground.fp, turf.x: its place here, less one), in the order
 -- of the owner's drawings of 10 Dec 2026. GRASS under MENU goes round them, and the one
 -- chosen is kept between visits.
-local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal" }
+local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal", "circles" } -- (circles: asked for after the drawings)
 local GRASS = "checks"
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
 -- The game's view (play/gameview.lua): the grass as football-game's map of its pitch, as
