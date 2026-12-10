@@ -851,6 +851,9 @@ function init(self)
 	-- taller again; the view on the far end's area, 1, on the far goal, 2, or the near one, 3)
 	self.goal_size, self.goal_tall = cfg("goal", nil), cfg("tall", nil)
 	self.match_end = cfg("end", 0)
+	if cfg("look_x", nil) or cfg("look_y", nil) then -- (for pictures, tools/shot.mjs: the match's camera on this place)
+		self.look_at = { cfg("look_x", 0), cfg("look_y", 0) }
+	end
 	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
 	self.crosses = cfg("crosses", 0) == 1
 	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)

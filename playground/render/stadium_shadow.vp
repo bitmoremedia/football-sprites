@@ -1,0 +1,20 @@
+#version 140
+
+// The stadium's shadow on the grass (its frame's: the boards, the stands, the pylons), thrown
+// by the same low sun as a footballer's (doll/shadow.vp): so far along the ground for each
+// metre a point of it is up. Laid in the same pass as theirs, so where they meet they are
+// one shadow.
+
+in highp vec4 position;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+    highp vec4 thrown;   // xy: how far along the ground the shadow of a point is thrown, for each metre it is up
+};
+
+void main()
+{
+    vec3 p = position.xyz;
+    gl_Position = view_proj * vec4(p.xy + max(p.z, 0.0) * thrown.xy, 0.0, 1.0);
+}

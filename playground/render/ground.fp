@@ -58,7 +58,12 @@ uniform fs_uniforms
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
     highp vec4 zones;     // (for testing) two thin rings: their middle x, y, the radius of each (0: none)
+    highp vec4 stadium;   // (in a match: play/stadium.lua) how far out the boards are, to either side and to either end, and the stands' fronts (0: no stadium)
 };
+
+// round a stadium's pitch: the ground between the boards and the stands, and beyond the stands
+const vec3 TRACK = vec3(0.33, 0.37, 0.31);
+const vec3 OUTSIDE = vec3(0.24, 0.26, 0.25);
 
 const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
 const vec3 PAINT = vec3(0.97, 0.98, 0.95);
@@ -227,6 +232,11 @@ float mown(vec2 at, out vec2 way)
 
 void main()
 {
+    if (stadium.x > 0.0 && (abs(var_at.x) > stadium.x || abs(var_at.y) > stadium.y)) {
+        bool beyond = abs(var_at.x) > stadium.z || abs(var_at.y) > stadium.w;
+        out_fragColor = vec4(beyond ? OUTSIDE : TRACK, 1.0);
+        return;
+    }
     // (px: how much of the grass one pixel covers)
     float px = max(max(fwidth(var_at.x), fwidth(var_at.y)), 1e-6);
     float fine = clamp(turf.y / px - 0.5, 0.0, 1.0);

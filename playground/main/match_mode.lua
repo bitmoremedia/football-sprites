@@ -18,6 +18,7 @@ local puppet = require("doll.puppet")
 local gameview = require("play.gameview")
 local kick = require("play.kick")
 local data = require("doll.rig_data")
+local stadium = require("play.stadium")
 
 local M = {}
 
@@ -98,6 +99,66 @@ local function nets(S, u)
 	end
 end
 
+-- THE STADIUM (play/stadium.lua): built once for a pitch's size and kept, its boards on
+-- the match's walls; its fans in the two sides' colours (KITS: home and away). Off when
+-- no match is on. The grass beyond the boards is the ground round a stadium's pitch
+-- (render/ground.fp's stadium).
+local STADIUM = { frame = "/stadium#frame", crowd = "/stadium#crowd", shadow = "/stadium#shadow" }
+local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
+
+local function fill(url, m)
+	local n = #m.C
+	local buf = buffer.create(math.max(n, 3), STREAMS)
+	local P, C = buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot"))
+	local mp, mc = m.P, m.C
+	for i = 1, #mp do
+		P[i] = mp[i]
+	end
+	for i = 1, n do
+		C[i] = mc[i]
+	end
+	resource.set_buffer(go.get(url, "vertices"), buf)
+end
+
+local function stadium_on(self, S)
+	local g = S.st.geom
+	local key = ("%.4f %.4f %.4f"):format(g.wall_x, g.wall_y, S.k)
+	if self.stadium_key ~= key then
+		local began = now()
+		local st = stadium.build(g, S.k)
+		fill(STADIUM.frame, st.frame)
+		fill(STADIUM.crowd, st.crowd)
+		self.stadium_key, self.stadium_at = key, st
+		print(("STADIUM %d + %d corners, made in %.0f ms"):format(#st.frame.C, #st.crowd.C, (now() - began) * 1000))
+	end
+	local st = self.stadium_at
+	-- (the light as the footballer's, doll/puppet.lua; its shade begins higher: render/stadium.fp)
+	local L = data.look.light
+	local len = math.sqrt(L[1] * L[1] + L[2] * L[2] + L[3] * L[3])
+	for _, url in ipairs({ STADIUM.frame, STADIUM.crowd }) do
+		go.set(url, "light", vmath.vector4(L[1] / len, L[2] / len, L[3] / len, 0.4))
+		local sh = data.look.shade
+		go.set(url, "shade", vmath.vector4(sh[1], sh[2], sh[3], 1))
+		local kit = { home = KITS[1].shirt, home2 = KITS[1].shorts, away = KITS[2].shirt, away2 = KITS[2].shorts }
+		for i, name in ipairs(stadium.SLOTS) do
+			local c = kit[name] or stadium.COLOURS[name]
+			go.set(url, "colours", vmath.vector4(c[1], c[2], c[3], 1), { index = i })
+		end
+	end
+	go.set(STADIUM.shadow, "thrown", vmath.vector4(puppet.CAST[1], puppet.CAST[2], 0, 0))
+	for _, url in pairs(STADIUM) do
+		msg.post(url, "enable")
+	end
+	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
+end
+
+local function stadium_off()
+	for _, url in pairs(STADIUM) do
+		msg.post(url, "disable")
+	end
+	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
+end
+
 -- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each
 local function lines(a, b, c, d)
 	go.set(GROUND, "pitch_a", vmath.vector4(a[1], a[2], a[3], 1))
@@ -118,6 +179,8 @@ end
 --- Before anything is seen: no goals yet, and kicking's pitch on the grass
 function M.init(self)
 	goals(self, false)
+	stadium_off()
+	stadium_off()
 	kicking_lines()
 end
 
@@ -152,6 +215,7 @@ function M.start(self, opts)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)
 	goals(self, true)
+	stadium_on(self, S)
 	lines(match.lines(S)) -- (the match's pitch on the grass)
 	self.match, self.match_part = S, 1
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
@@ -273,6 +337,7 @@ function M.stop(self)
 	end
 	show(self.puppet, true)
 	goals(self, false)
+	stadium_off()
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
@@ -388,7 +453,9 @@ function M.update(self, dt, tools)
 		hx, hy = match.place(S, 1, u)
 		wx, wy = (hx + bx) / 2, (hy + by) / 2
 	end
-	if self.match_end == 1 then -- (for pictures: the far end's penalty area, not the ball)
+	if self.look_at then -- (for pictures: a place of the match's, as shares of its half width and half length)
+		wx, wy = self.look_at[1] * W, self.look_at[2] * L
+	elseif self.match_end == 1 then -- (for pictures: the far end's penalty area, not the ball)
 		local _, area = match.lines(S)
 		wx, wy = 0, -(L - area[1] * 0.75)
 	elseif self.match_end then -- (and a goal, the far one, 2, or the near one, 3: END_M in front of its line)
