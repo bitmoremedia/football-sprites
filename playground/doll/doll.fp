@@ -12,7 +12,7 @@ out vec4 out_fragColor;
 uniform fs_uniforms
 {
     mediump vec4 light;        // xyz: towards the light, camera space; w: below this, shade
-    mediump vec4 colours[16];  // per slot: the lit tone, then the shade tone
+    mediump vec4 colours[18];  // per slot: the lit tone, then the shade tone
 };
 
 void main()

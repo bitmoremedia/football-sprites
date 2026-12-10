@@ -20,7 +20,7 @@ def run(step: int, steps: int = 8) -> dict:
         return dict(flex=10 + 40 * sin(radians(deg)), bend=16 + 72 * swing, ankle=30 * max(0.0, -sin(radians(deg))) + 10 * swing)
 
     def arm(deg):
-        return dict(flex=-42 * sin(radians(deg)), abd=12, twist=-15, bend=80)
+        return dict(flex=-42 * sin(radians(deg)), abd=24, twist=-15, bend=80)    # (abd: out from his sides; 12 until the owner tried wider, 2026-12-10: "wide is best")
 
     a = 360 * step / steps
     return pose(root=dict(pitch=12), head=dict(nod=-12),

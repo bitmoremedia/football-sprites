@@ -100,7 +100,7 @@ return {
 			},
 			arm_l = {
 				flex = -0.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -114,7 +114,7 @@ return {
 			},
 			arm_r = {
 				flex = -0.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -141,7 +141,7 @@ return {
 			},
 			arm_l = {
 				flex = -29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -155,7 +155,7 @@ return {
 			},
 			arm_r = {
 				flex = 29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -182,7 +182,7 @@ return {
 			},
 			arm_l = {
 				flex = -42.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -196,7 +196,7 @@ return {
 			},
 			arm_r = {
 				flex = 42.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -223,7 +223,7 @@ return {
 			},
 			arm_l = {
 				flex = -29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -237,7 +237,7 @@ return {
 			},
 			arm_r = {
 				flex = 29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -264,7 +264,7 @@ return {
 			},
 			arm_l = {
 				flex = -0.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -278,7 +278,7 @@ return {
 			},
 			arm_r = {
 				flex = 0.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -305,7 +305,7 @@ return {
 			},
 			arm_l = {
 				flex = 29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -319,7 +319,7 @@ return {
 			},
 			arm_r = {
 				flex = -29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -346,7 +346,7 @@ return {
 			},
 			arm_l = {
 				flex = 42.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -360,7 +360,7 @@ return {
 			},
 			arm_r = {
 				flex = -42.0,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -387,7 +387,7 @@ return {
 			},
 			arm_l = {
 				flex = 29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,
@@ -401,7 +401,7 @@ return {
 			},
 			arm_r = {
 				flex = -29.6984848098,
-				abd = 12,
+				abd = 24,
 				twist = -15,
 				bend = 80,
 				hand = 35,

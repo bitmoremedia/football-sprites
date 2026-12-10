@@ -175,6 +175,7 @@ def white(m)  = m | smooth(35) | mat("shorts", color=(0.95, 0.95, 0.95), roughne
 def sockc(m)  = m | smooth(60) | mat("sock",   color=(0.87, 0.11, 0.11), roughness=0.9)
 def black(m)  = m | smooth(60) | mat("boot",   color=(0.16, 0.14, 0.16), roughness=0.6)
 def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
+def studc(m)  = m | mat("stud", color=(0.46, 0.46, 0.48), roughness=0.6)
 
 # rigid pieces, in standing coordinates (same shapes as player.sculta)
 n = 24
@@ -262,7 +263,9 @@ _sock = revolve([(0.061, -0.016), (0.0667, 0.074), (0.0705, 0.076), (0.0722, 0.0
 _foot = sphere(1) | scale(0.066, 0.11, 0.055) | move(0, -0.04, 0.05)
 _ankle = cyl(0.067, 0.075, z0=0.04) | bevel(top_rim, 0.004, segs=2)
 _boot = _foot | add(_ankle) | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.082))) | move(0, 0, -0.10)
-_studs = cyl(0.013, 0.022, segs=10, z0=-0.10, at=[(0.027, -0.10, 0), (-0.027, -0.10, 0), (0.036, -0.045, 0),
+# (the studs: 9 mm below the sole and grey; they were 18 mm and the trim's white, as player.sculta's still are.
+#  The owner, 2026-12-10: "the studs are too long and too prevalent ... shorter and grey rather than white")
+_studs = cyl(0.013, 0.013, segs=10, z0=-0.091, at=[(0.027, -0.10, 0), (-0.027, -0.10, 0), (0.036, -0.045, 0),
                                                   (-0.036, -0.045, 0), (0.03, 0.03, 0), (-0.03, 0.03, 0)])
 _laces = cyl(0.007, 0.048, segs=10, axis=x, at=[(0, -0.072, 0.0006), (0, -0.10, -0.0059)])
 '''
@@ -325,7 +328,7 @@ def script(p: dict, drop=0.0, collar=True, rigid=False) -> str:
               f"shin_{side} = skin({_cone(kn, an, LEG_R[1], LEG_R[2])})",
               f"sock_{side} = sockc(_sock{_place(g['Rshin'], 0, an)})"]
         boot = _place(g["Rboot"], 0, an)
-        L += [f"boot_{side} = black(_boot{boot})", f"studs_{side} = trim(_studs{boot})", f"laces_{side} = trim(_laces{boot})"]
+        L += [f"boot_{side} = black(_boot{boot})", f"studs_{side} = studc(_studs{boot})", f"laces_{side} = trim(_laces{boot})"]
     return "\n".join(L) + "\n"
 
 
