@@ -490,6 +490,11 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+  A trial (10 Dec 2026; the owner: "the knock ahead looks odd. maybe it should
+  be such a small knock ahead it's not actually noticeable"): `KNOCK` under
+  `MENU` goes round `SMALL` (0.10 m, what it opens on), `HALF` (0.19),
+  `AS IT WAS` (0.38) and `NONE` (the ball stays on the spot it is carried
+  at), in the match and CONTROL HIM. To go once one is chosen.
 - The pitch is 179.55 m by 102 m, for `football-game`'s 90 by 68. Two
   numbers in `play/match.lua` make it from that one. `PITCH` (1.5): that many
   times bigger in its width, its length and every line and area on it.
