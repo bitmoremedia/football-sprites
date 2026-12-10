@@ -842,6 +842,13 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 	-- how far the far side of the ball is out past the panel, and its pace
 	-- outward
 	local pen, vn = net_pen(b, r, g, geom, panel)
+	if b.net_back ~= 0 and panel ~= 4 then
+		-- once a back or side net has stopped it, the net carries it: how far into the
+		-- net it is, and how fast that is changing, are the net's own from
+		-- then on (net_depth, net_vel), whatever the grass does to a slow
+		-- ball (a ball at rest on it would never be eased back otherwise)
+		pen, vn = b.net_depth, b.net_vel
+	end
 	local cap = bc.net_give_max or give
 	if cap < give then
 		cap = give
@@ -886,23 +893,76 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 		if b.net_back ~= 0 then
 			-- the net brings it back, the ball cradled in it: a damped
 			-- spring to where the panel hangs (net_return, net_wobble). The
-			-- roof only ever pushes down: a ball falling out of it is let fall
+			-- roof only ever pushes down: a ball falling out of it is let fall.
+			-- THE BALL LIES IN THE NET ON ITS WAY DOWN (the owner, 10 Dec
+			-- 2026: it "just drops dead as it hits the net rather than
+			-- rolling into it and slowing down / bulging out the net
+			-- material the whole time until coming to a rest"): a back or
+			-- side net is slack, so while the ball is off the grass the net
+			-- brings it back only as far as net_sag (never deeper than this
+			-- strike pushed it), and it slides down the net in that pocket;
+			-- over the last net_sag_height of its fall the pocket closes, so
+			-- it comes to the grass where the panel hangs and is let go there
+			local sag = 0
+			if panel ~= 4 then
+				sag = bc.net_sag or 0
+				if sag > b.net_peak then
+					sag = b.net_peak
+				end
+				local over = bc.net_sag_height or 0
+				if over > 0 and b.z < over then
+					sag = sag * (b.z > 0 and b.z or 0) / over
+				end
+			end
 			local w = bc.net_return or 0
 			local z = 1 - (bc.net_wobble or 0)
 			if z < 0.05 then
 				z = 0.05
 			end
-			local a = -w * w * pen - 2 * z * w * vn
+			local a = -w * w * (pen - sag) - 2 * z * w * vn
 			if panel ~= 4 or a < 0 then
 				vn = vn + a * h
 			end
+			if panel ~= 4 then
+				pen = pen + vn * h
+				moved = true
+				if pen < 0 then
+					pen = 0
+				end
+			end
 			dent_vel = vn
 			local slow = vn < 0 and -vn or vn
-			if pen < 0.005 and slow < 0.05 then
+			if sag < 0.005 and pen < 0.005 and slow < 0.05 then
 				pen = 0
 				moved = true
 				let_go = true
 			end
+		end
+	end
+	-- IT SLOWS ALONG THE NET ALL THE WHILE it is in the pocket (net_drag, a
+	-- share of that pace each second): an angled shot runs on along the net
+	-- and slows, the dent going with it, and a ball slides down the net
+	-- slower than it would fall. Going UP the net it is slowed three times as
+	-- hard: it has the net to lift, so a bounce in the pocket is a small one.
+	local drag = bc.net_drag or 0
+	if drag > 0 and h > 0 and not let_go then
+		local keep = 1 - drag * h
+		if keep < 0 then
+			keep = 0
+		end
+		local keep_up = 1 - 3 * drag * h
+		if keep_up < 0 then
+			keep_up = 0
+		end
+		if panel == 4 then
+			b.vx, b.vy = b.vx * keep, b.vy * keep
+		else
+			if panel == 1 then
+				b.vy = b.vy * keep
+			else
+				b.vx = b.vx * keep
+			end
+			b.vz = b.vz * (b.vz > 0 and keep_up or keep)
 		end
 	end
 	-- the ball where that leaves it, kept between the panels next door
@@ -972,6 +1032,9 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 		b.net_a, b.net_b = gs * b.x - g.plane, b.z + r
 	end
 	b.net_depth = pen
+	if panel ~= 4 then
+		b.net_vel = vn -- (while the net carries it: see above)
+	end
 	if pen > b.net_peak then
 		b.net_peak = pen
 	end

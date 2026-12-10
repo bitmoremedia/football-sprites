@@ -315,7 +315,8 @@ function M.new(opts)
 			over.kick[key] = fixture_defaults.kick[key]
 		end
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
-		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0 }
+		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0,
+			goal_reset_ticks = 150 } -- (two and a half seconds from a goal to him back on the ball, for the ball to come to rest in the net: the match's 90 cut that short)
 		over.attrs = { default = about_rated(opts.ratings) }
 		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })
 		if m and opts.down then

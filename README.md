@@ -356,8 +356,13 @@ played by these footballers.
   `tools/export_goal.lua`). The shader draws the net's cords
   (`render/net.fp`).
 - The net moves (`play/net.lua`, `render/net.vp`). The dent is the match's
-  own: from inside the goal its ball goes on into the net, is stopped, carried
-  back and dropped, and the dent swings until it is still; the picture's net is
+  own (`match/sim/ball.lua`, THE SOFT NET; `ball.net_*` in its config): from
+  inside the goal its ball goes on into the net, up to three quarters of a
+  metre for a full shot, and is stopped; it runs on along the net, slowing;
+  then it lies in the net's pocket and slides down it, slower than it would
+  fall, the pocket closing as it nears the grass, and is eased back to where
+  the net hangs and let go there; the dent then swings until it is still
+  (the owner, 10 Dec 2026: before, it "just drops dead as it hits the net"); the picture's net is
   bent exactly there, so the deepest point of the net is on the far side of
   the ball. Round it the net wraps the ball, is drawn tight to it like a tent,
   and is pulled in toward it, so the top rope dips to the ball, the roof and
