@@ -40,6 +40,9 @@ M.REACH = 5.5         -- m, how far from the ball the net is drawn toward it at 
 M.DRAW = 0.32         -- how far the net across from the ball is pulled in toward it, for a metre of dent (0 = it only goes out)
 
 -- what is only drawn: the net thrown out round the ball, and the ripple
+M.CARRY_SHARE = 0.45 -- The match's ball carries the piece of net that has hold of it along the net (ball.net_ua, net_ub), rolling on through it: the picture's net goes this share of that way with it (all of it shears the roof over the whole goal)
+M.CARRY = 1.6 -- m. ... and the net this far round the ball goes about a third as far as the net at it
+M.CARRY_WIDE = 1.7 -- ... and never less than this many times as far round as it is carried, so the net is bunched up ahead of the ball, not folded over
 M.BILLOW_REACH = 3.4  -- m, how far round the strike the net is thrown out
 M.BILLOW_GAIN = 0.11  -- m/s of that for each m/s the ball struck it at. UP: the net heaves more
 M.BILLOW_MOST = 3.8   -- m/s, the most
@@ -92,13 +95,13 @@ end
 --- A match's net, hanging still
 function M.new(S)
 	S.net = {
-		now = { goal = 0, panel = 0, a = 0, b = 0, depth = 0 },
-		was = { goal = 0, panel = 0, a = 0, b = 0, depth = 0 },
+		now = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0 },
+		was = { goal = 0, panel = 0, a = 0, b = 0, depth = 0, ua = 0, ub = 0 },
 		-- what is only drawn: where it was struck (the match's x, y, z and the way out),
 		-- how far the net round it is thrown out and how fast that is changing, how long
 		-- ago, and how high the ripple began
 		hit = { goal = 0, x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 1, out = 0, out_was = 0, vel = 0, age = 1e6, ring = 0 },
-		look = { dent = { 0, 0, 0, 0 }, dent_way = { 0, 0, 1, 1 }, hit = { 0, 0, 0, 0 }, hit_way = { 0, 0, 1, 0 }, wave = { 0, 1, 1, 0 }, soft = { 1, 1, 0, 1 } },
+		look = { dent = { 0, 0, 0, 0 }, dent_way = { 0, 0, 1, 1 }, drag = { 0, 0, 0, 0 }, hit = { 0, 0, 0, 0 }, hit_way = { 0, 0, 1, 0 }, wave = { 0, 1, 1, 0 }, soft = { 1, 1, 0, 1 } },
 	}
 end
 
@@ -148,6 +151,7 @@ function M.tick(S, dt)
 	n.now, n.was = n.was, n.now
 	local now, b = n.now, st.ball
 	now.goal, now.panel, now.a, now.b, now.depth = b.net_goal or 0, b.net_panel or 0, b.net_a or 0, b.net_b or 0, b.net_depth or 0
+	now.ua, now.ub = b.net_ua or 0, b.net_ub or 0
 	for _, e in ipairs(S.events) do
 		if e.type == "net" then
 			struck(S, st, e)
@@ -174,8 +178,9 @@ function M.pretend(S, dent)
 end
 
 --- What render/net.vp is told, part (0 to 1) of the way through the latest tick, in this
--- world's places and lengths (S.k for a metre): a table of six { x, y, z, w }, kept:
+-- world's places and lengths (S.k for a metre): a table of seven { x, y, z, w }, kept:
 --   dent      where the dent's middle hangs, and how deep it is (out of the goal)
+--   drag      how far that piece of the net is carried along the net (with the ball)
 --   dent_way  the way out of the goal there, and one over how free the net is there
 --   hit       where the net was struck, and how far the net round it is thrown out
 --   hit_way   the way out there, and how far the ripple has run
@@ -186,9 +191,11 @@ function M.look(S, part, dt)
 	local L = n.look
 	local now, was = n.now, n.was
 	local goal, panel, a, b, depth = now.goal, now.panel, now.a, now.b, now.depth
+	local ua, ub = now.ua, now.ub
 	if goal ~= 0 then
 		if was.goal == goal and was.panel == panel then
 			a, b, depth = was.a + (a - was.a) * u, was.b + (b - was.b) * u, was.depth + (depth - was.depth) * u
+			ua, ub = was.ua + (ua - was.ua) * u, was.ub + (ub - was.ub) * u
 		elseif was.goal ~= goal then
 			depth = depth * u -- (it has only just met the net)
 		end
@@ -199,6 +206,7 @@ function M.look(S, part, dt)
 	local p = n.pretend
 	if p then
 		goal, panel, a, b, depth = p.goal or 2, p.panel or 1, p.a or 0, p.b or 2, p.depth or 0
+		ua, ub = p.ua or 0, p.ub or 0
 		hit_goal = 0
 		if p.since then
 			-- (as if struck there: the same sums, run from the strike)
@@ -212,16 +220,29 @@ function M.look(S, part, dt)
 			hx, hy, hz, hnx, hny, hnz = hangs(st, goal, panel, a, b)
 		end
 	end
-	local D, W = L.dent, L.dent_way
-	if goal ~= 0 and depth ~= 0 then
-		local x, y, z, nx, ny, nz, d, across, drop = hangs(st, goal, panel, a, b)
+	-- the net is bent where the piece that has hold of the ball HANGS (the match's: the
+	-- ball has carried it ua, ub along the net from there), and carried along with it
+	ua, ub = ua * M.CARRY_SHARE, ub * M.CARRY_SHARE
+	local D, W, G = L.dent, L.dent_way, L.drag
+	if goal ~= 0 and (depth ~= 0 or ua ~= 0 or ub ~= 0) then
+		local x, y, z, nx, ny, nz, d, across, drop = hangs(st, goal, panel, a - ua, b - ub)
+		local s = st.geom.goals[goal].side
+		if panel == 1 then
+			G[1], G[2], G[3] = k * ua, 0, k * ub
+		elseif panel == 4 then
+			G[1], G[2], G[3] = k * ub, -k * s * ua, 0
+		else
+			G[1], G[2], G[3] = 0, -k * s * ua, k * ub
+		end
+		local round = max(M.CARRY, M.CARRY_WIDE * sqrt(ua * ua + ub * ub)) * k
+		G[4] = 1 / (round * round)
 		if depth > 0 then
 			depth = depth + drop * min(1, depth / 0.15) -- (the picture's roof hangs lower than the match's: it is pushed from there)
 		end
 		D[1], D[2], D[3], D[4] = k * y, -k * x, k * z, k * depth
 		W[1], W[2], W[3], W[4] = ny, -nx, nz, 1 / max(0.15, M.free(st.geom, d, across, z))
 	else
-		D[4] = 0
+		D[4], G[1], G[2], G[3] = 0, 0, 0, 0
 	end
 	local H, HW, V = L.hit, L.hit_way, L.wave
 	if hit_goal ~= 0 then

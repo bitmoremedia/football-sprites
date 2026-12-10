@@ -889,6 +889,7 @@ local function bar_ahead(state, b, raised)
 	sb.last_touch, sb.rebound, sb.in_goal, sb.held_by, sb.owner = b.last_touch, b.rebound, 0, 0, 0
 	sb.net_goal, sb.net_panel, sb.net_held, sb.net_back = 0, 0, 0, 0
 	sb.net_a, sb.net_b, sb.net_depth, sb.net_vel, sb.net_peak = 0, 0, 0, 0, 0
+	sb.net_grip, sb.net_ua, sb.net_ub, sb.net_uva, sb.net_uvb = 0, 0, 0, 0, 0
 	sc.cfg, sc.geom, sc.dt, sc.tick = state.cfg, state.geom, state.dt, state.tick
 	if raised and not bar_replan(sc, sb) then
 		return false, false

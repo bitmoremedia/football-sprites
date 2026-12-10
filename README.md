@@ -358,8 +358,15 @@ played by these footballers.
 - The net moves (`play/net.lua`, `render/net.vp`). The dent is the match's
   own (`match/sim/ball.lua`, THE SOFT NET; `ball.net_*` in its config): from
   inside the goal its ball goes on into the net, up to three quarters of a
-  metre for a full shot, and is stopped; it runs on along the net, slowing;
-  then it lies in the net's pocket and slides down it, slower than it would
+  metre for a full shot, and is stopped. The net has hold of it along itself
+  too: a ball that arrives at an angle carries on across the net, taking the
+  piece of net that has hold of it with it, is pulled back harder the further
+  it goes (`net_pull`) while it rolls on through the net (`net_slip`), and so
+  runs out across, slows and swings part of the way back (the owner, the same
+  day: "in a real net it would take into account the angle of the ball as it
+  arrives and move accordingly across the net"); the picture's net goes with
+  it (`CARRY_SHARE` in `play/net.lua`), bunched up ahead of the ball and
+  stretched behind. All the while it lies in the net's pocket and slides down it, slower than it would
   fall, the pocket closing as it nears the grass, and is eased back to where
   the net hangs and let go there; the dent then swings until it is still
   (the owner, 10 Dec 2026: before, it "just drops dead as it hits the net"); the picture's net is

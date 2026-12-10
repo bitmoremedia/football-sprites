@@ -187,6 +187,13 @@ function M.new()
 		net_depth = 0,
 		net_vel = 0,
 		net_peak = 0,
+		net_grip = 0,
+		net_ga = 0,
+		net_gb = 0,
+		net_ua = 0,
+		net_ub = 0,
+		net_uva = 0,
+		net_uvb = 0,
 	}
 end
 
@@ -783,6 +790,9 @@ local function net_meet(state, b, bc, gi, p, s)
 			ev.goal = gi
 		end
 	end
+	-- the net takes hold of it where it is now (soft_net); a net still
+	-- swinging back from where this ball carried it has hold of it as it is
+	b.net_grip = (b.net_goal == gi and b.net_panel == p) and 2 or 0
 	b.net_goal, b.net_panel = gi, p
 	b.net_held, b.net_back = 1, 0
 	b.net_peak, b.net_vel = 0, 0
@@ -939,30 +949,61 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 			end
 		end
 	end
-	-- IT SLOWS ALONG THE NET ALL THE WHILE it is in the pocket (net_drag, a
-	-- share of that pace each second): an angled shot runs on along the net
-	-- and slows, the dent going with it, and a ball slides down the net
-	-- slower than it would fall. Going UP the net it is slowed three times as
-	-- hard: it has the net to lift, so a bounce in the pocket is a small one.
-	local drag = bc.net_drag or 0
-	if drag > 0 and h > 0 and not let_go then
-		local keep = 1 - drag * h
-		if keep < 0 then
-			keep = 0
-		end
-		local keep_up = 1 - 3 * drag * h
-		if keep_up < 0 then
-			keep_up = 0
-		end
-		if panel == 4 then
-			b.vx, b.vy = b.vx * keep, b.vy * keep
+	-- THE NET HAS HOLD OF IT ALONG ITSELF TOO (the owner, 10 Dec 2026: "in
+	-- a real net it would take into account the angle of the ball as it
+	-- arrives and move accordingly across the net, right now it is still
+	-- just a vertical drop no matter the angle of the shot"). Where it meets
+	-- the net, the net takes hold of it (net_ga, net_gb: where that piece of
+	-- net hangs). A ball going on ACROSS the net carries that piece with it,
+	-- and the further it is carried the harder the net pulls it back
+	-- (net_pull): it runs on across, slowing, and swings back. All the while
+	-- it rolls on through the net (net_slip): the piece that has hold of it
+	-- creeps after it, so it does not come all the way back. DOWN the net it
+	-- only rubs (net_drag, a share of that pace each second: it slides down
+	-- slower than it would fall); UP it, three times as hard: it has the net
+	-- to lift, so a bounce in the pocket is a small one. In the roof it is
+	-- held both ways across.
+	if not let_go then
+		local a, c, va, vc
+		if panel == 1 then
+			a, c, va, vc = b.y, b.z + r, b.vy, b.vz
+		elseif panel == 4 then
+			a, c, va, vc = gs * b.x - g.plane, b.y, gs * b.vx, b.vy
 		else
-			if panel == 1 then
-				b.vy = b.vy * keep
-			else
-				b.vx = b.vx * keep
+			a, c, va, vc = gs * b.x - g.plane, b.z + r, gs * b.vx, b.vz
+		end
+		if b.net_grip == 0 then
+			b.net_grip, b.net_ga, b.net_gb = 1, a, c
+		elseif b.net_grip == 2 then
+			b.net_grip, b.net_ga, b.net_gb = 1, a - b.net_ua, c - b.net_ub
+		end
+		if h > 0 then
+			local pull = bc.net_pull or 0
+			local slip = (bc.net_slip or 0) * h
+			if slip > 1 then
+				slip = 1
 			end
-			b.vz = b.vz * (b.vz > 0 and keep_up or keep)
+			local ua = a - b.net_ga
+			va = va - pull * pull * ua * h
+			b.net_ga = b.net_ga + slip * ua
+			if panel == 4 then
+				local uc = c - b.net_gb
+				vc = vc - pull * pull * uc * h
+				b.net_gb = b.net_gb + slip * uc
+			else
+				local keep = 1 - (bc.net_drag or 0) * h * (vc > 0 and 3 or 1)
+				if keep < 0 then
+					keep = 0
+				end
+				vc = vc * keep
+			end
+			if panel == 1 then
+				b.vy, b.vz = va, vc
+			elseif panel == 4 then
+				b.vx, b.vy = gs * va, vc
+			else
+				b.vx, b.vz = gs * va, vc
+			end
 		end
 	end
 	-- the ball where that leaves it, kept between the panels next door
@@ -1031,6 +1072,17 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 	else
 		b.net_a, b.net_b = gs * b.x - g.plane, b.z + r
 	end
+	-- and how far it has carried the net along itself (for whoever draws
+	-- it: the piece of net that hangs at net_a - net_ua is at the ball)
+	if b.net_grip == 1 then
+		if panel ~= 4 then
+			b.net_gb = b.net_b
+		end
+		b.net_ua, b.net_ub = b.net_a - b.net_ga, b.net_b - b.net_gb
+		b.net_uva, b.net_uvb = 0, 0
+	elseif b.net_grip == 0 then
+		b.net_ua, b.net_ub, b.net_uva, b.net_uvb = 0, 0, 0, 0
+	end
 	b.net_depth = pen
 	if panel ~= 4 then
 		b.net_vel = vn -- (while the net carries it: see above)
@@ -1059,21 +1111,23 @@ local function settle_net(b, bc, dt)
 	end
 	if not (w > 0) then
 		b.net_goal, b.net_panel, b.net_depth, b.net_vel = 0, 0, 0, 0
+		b.net_ua, b.net_ub, b.net_uva, b.net_uvb = 0, 0, 0, 0
 		return
 	end
 	local v = b.net_vel + (-w * w * b.net_depth - 2 * z * w * b.net_vel) * dt
 	local p = b.net_depth + v * dt
-	local ap, av = p, v
-	if ap < 0 then
-		ap = -ap
-	end
-	if av < 0 then
-		av = -av
-	end
-	if ap < 0.002 and av < 0.02 then
+	-- (and where it was carried along itself, the same way)
+	local va = b.net_uva + (-w * w * b.net_ua - 2 * z * w * b.net_uva) * dt
+	local vb = b.net_uvb + (-w * w * b.net_ub - 2 * z * w * b.net_uvb) * dt
+	local ua, ub = b.net_ua + va * dt, b.net_ub + vb * dt
+	local ap = p * p + ua * ua + ub * ub
+	local av = v * v + va * va + vb * vb
+	if ap < 0.002 * 0.002 and av < 0.02 * 0.02 then
 		b.net_goal, b.net_panel, b.net_depth, b.net_vel = 0, 0, 0, 0
+		b.net_ua, b.net_ub, b.net_uva, b.net_uvb = 0, 0, 0, 0
 	else
 		b.net_depth, b.net_vel = p, v
+		b.net_ua, b.net_ub, b.net_uva, b.net_uvb = ua, ub, va, vb
 	end
 end
 
