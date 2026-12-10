@@ -1,22 +1,66 @@
 #version 140
 
-// A goal's net: pieces (render/goal_net.glb, written by tools/export_goal.lua), in the
-// world's own places. Where a fragment is on its piece (texcoord0, the world's lengths
-// along the piece both ways: a piece may curve) goes to net.fp, which draws the cords.
+// A goal's net, its ropes and its strings (render/goal_net.glb, written by
+// tools/export_goal.lua), in the world's own places, and BENT ROUND THE BALL: what
+// play/net.lua says of the dent the match has in it, and of the heave and the ripple that
+// are only drawn, moves each knot from where it hangs. A knot goes as far as it is free to
+// (texcoord1.x: 0 where the net is tied to the frame, 1 where it hangs free).
+// Where a fragment is on its sheet (texcoord0, the world's lengths along it both ways)
+// goes to net.fp, which draws the cords.
 
 in highp vec4 position;
 in highp vec2 texcoord0;
+in highp vec2 texcoord1;
 
 uniform vs_uniforms
 {
     highp mat4 view_proj;
+    highp vec4 dent;      // where the dent's middle hangs; how deep it is, out of the goal
+    highp vec4 dent_way;  // the way out of the goal there; one over how free the net is there
+    highp vec4 hit;       // where the net was struck; how far the net round it is thrown out
+    highp vec4 hit_way;   // the way out there; how far the ripple has run
+    highp vec4 wave;      // the ripple: how high now, crest to crest, how wide its band
+    highp vec4 soft;      // how far the net wraps the ball, from how far it is drawn to it, how much it is pulled in across, how far round a strike is thrown out
 };
 
 out highp vec2 var_on;
+out mediump float var_rope;
+out mediump float var_tone;
 
 void main()
 {
     // (the file is glTF, y up: the world is x to the pitch's left, -y up it, z up)
+    vec3 at = vec3(position.x, -position.z, position.y);
+    float free = texcoord1.x;
+    vec3 move = vec3(0.0);
+
+    // the dent: the net wraps the ball, and is drawn tight to it from all round, a tent;
+    // and across the net it is pulled in toward the ball
+    vec3 d = at - dent.xyz;
+    float r = length(d);
+    float s = clamp(1.0 - r / soft.y, 0.0, 1.0);
+    float tent = 0.55 * exp(-r * r / (soft.x * soft.x)) + 0.45 * s * sqrt(s);
+    move += dent_way.xyz * (dent.w * tent * min(1.0, free * dent_way.w));
+    vec3 across = d - dot(d, dent_way.xyz) * dent_way.xyz;
+    float ra = length(across);
+    float q = ra / (1.4 * soft.x);
+    move -= across * (max(dent.w, 0.0) * soft.z * q * exp(1.0 - q) * s * free / max(ra, 1e-5));
+
+    // what is only drawn: the net round where it was struck thrown out, and the ripple
+    // running out from there. Neither moves the net where the ball is.
+    d = at - hit.xyz;
+    r = length(d);
+    float not_ball = 1.0 - exp(-r * r / (soft.x * soft.x));
+    float t = (r - hit_way.w) / wave.z;
+    float heave = hit.w * exp(-r * r / (soft.w * soft.w)) + wave.x * sin(6.2832 * (r - hit_way.w) / wave.y) * exp(-t * t);
+    move += hit_way.xyz * (heave * not_ball * free);
+
+    at += move;
+    at.z = max(at.z, 0.0); // (the grass)
     var_on = texcoord0;
-    gl_Position = view_proj * vec4(position.x, -position.z, position.y, 1.0);
+    var_rope = texcoord1.y;
+    // (toward the camera, which looks up the pitch and down, or away from it: net.fp
+    // shades it a little by that, in pockets' widths)
+    var_tone = dot(move, vec3(0.0, 0.66, 0.75)) / max(soft.x, 1e-5);
+    gl_Position = view_proj * vec4(at, 1.0);
 }

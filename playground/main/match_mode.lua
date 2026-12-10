@@ -78,6 +78,19 @@ local function goals(self, on)
 	msg.post(NET, on and "enable" or "disable")
 end
 
+-- The nets, bent round the ball: what the match has of the dent in one, and the heave and
+-- the ripple that are only drawn (play/net.lua), told to the net's shader (render/net.vp)
+local NET_TOLD = { "dent", "dent_way", "hit", "hit_way", "wave", "soft" }
+local net_v = vmath.vector4()
+local function nets(S, u)
+	local look = match.net(S, u)
+	for _, name in ipairs(NET_TOLD) do
+		local v = look[name]
+		net_v.x, net_v.y, net_v.z, net_v.w = v[1], v[2], v[3], v[4]
+		go.set(NET, name, net_v)
+	end
+end
+
 -- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each
 local function lines(a, b, c, d)
 	go.set(GROUND, "pitch_a", vmath.vector4(a[1], a[2], a[3], 1))
@@ -109,6 +122,9 @@ end
 --- Begin a match: opts as play/match.lua's new (seed, human, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
+	if opts.net then -- (for pictures: a net as if the match had this dent in it, play/net.lua's pretend)
+		require("play.net").pretend(S, opts.net)
+	end
 	-- (as many footballers as it has men, made once and kept: 22, or the kick-about's 2)
 	local D = self.match_dolls or {}
 	self.match_dolls = D
@@ -303,6 +319,7 @@ function M.update(self, dt, tools)
 		puppet.shape(self.ball)
 		puppet.ball_at(self.ball, bx, by, bz, bq)
 	end
+	nets(S, u)
 	-- the ring under the man the pad drives
 	local mine = match.driven(S)
 	if mine then

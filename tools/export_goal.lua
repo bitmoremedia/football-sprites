@@ -19,15 +19,19 @@
 -- play/match.lua); the ropes and strings are only drawn.
 --
 -- Writes, at this world's scale and in its places (play/match.lua), both goals in each:
---   playground/render/goal_frame.glb   posts, bar, ropes and strings (colour slot 0, the
---                                      ball's white) and the poles (slot 1, its dark):
---                                      on the footballer's shaders (doll/doll.material)
---   playground/render/goal_net.glb     the net's pieces, each corner with where it is on
---                                      its piece (TEXCOORD_0, in this world's lengths: the
---                                      cords are drawn along those, render/net.fp)
+--   playground/render/goal_frame.glb   posts and bar (colour slot 0, the ball's white)
+--                                      and the poles (slot 1, its dark): on the
+--                                      footballer's shaders (doll/doll.material)
+--   playground/render/goal_net.glb     the net, its ropes and its strings, in small pieces
+--                                      so that it bends (render/net.vp, play/net.lua). Each
+--                                      knot has where it is on its sheet (TEXCOORD_0, this
+--                                      world's lengths: the cords are drawn along those,
+--                                      render/net.fp), how free it is to move and whether
+--                                      it is rope (TEXCOORD_1)
 package.path = "playground/?.lua;" .. package.path
 local ffi = require("ffi")
 local match = require("play.match")
+local shape = require("play.net")
 
 -- (luajit tools/export_goal.lua 1.5 1.33: for a pitch that many times football-game's and
 -- that many times longer again, for pictures of one, tools/pitch_sizes.sh; and
@@ -38,15 +42,14 @@ local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(a
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 
--- THE NET'S ROPES (the match's metres)
-local BOW = 0.22      -- how far the rope along the top of the back net bows down in the middle
-local ROPE = 0.035    -- how thick that rope and the one along the back net's foot are (their radius)
-local STRING = 0.02   -- and the strings from its ends to the poles
+-- THE NET'S ROPES (the match's metres; how far the top one bows is play/net.lua's BOW)
+local ROPE = 0.035    -- how thick the rope along the top of the back net and the one along its foot are (their radius)
+local STRING = 0.02   -- and the strings from its ends to the poles, and down its corners
 local TIE = 0.12      -- how far below a pole's top its string is tied
-local ACROSS = 16     -- pieces across the roof and the back net (the bow is that smooth)
+local CELL = 0.22     -- the net's mesh is made of pieces no bigger than this, so that it bends smoothly round the ball (play/net.lua's POCKET)
 
 local function mesh()
-	return { P = {}, N = {}, F = {}, T = {}, C = {} }
+	return { P = {}, N = {}, F = {}, T = {}, C = {}, W = {}, R = {} }
 end
 
 local slot = 0 -- the colour slot of what is being made
@@ -170,59 +173,108 @@ for _, G in ipairs(g.goals) do
 	at(-P, 0, 0, -1)
 	tube(frame, path, R, 14)
 	local yb = y + away * deep        -- the back net
-	local bow, rope, string = k * BOW, k * ROPE, k * STRING
+	local bow, rope, string = k * shape.BOW, k * ROPE, k * STRING
 	local function hung(x) -- how high the top of the back net is, x across
 		return top - bow * (1 - (x / P) ^ 2)
 	end
-	-- the rope along the top of the back net, and the one along its foot
-	local along = {}
-	for i = 0, ACROSS do
-		local x = -P + 2 * P * i / ACROSS
-		local slope = 2 * bow * x / (P * P)
-		local n = sqrt(1 + slope * slope)
-		along[#along + 1] = { x, yb, hung(x), u = { 0, 1, 0 }, v = { -slope / n, 0, 1 / n } }
-	end
-	tube(frame, along, rope, 8)
-	bar_between(frame, { -P, yb, rope }, { P, yb, rope }, rope, 8)
-	-- and a string down each of its corners (from behind, the back net's edge)
-	for s = -1, 1, 2 do
-		bar_between(frame, { s * P, yb, 0 }, { s * P, yb, top }, string, 6)
-	end
-	-- the poles, and a string from each to its end of the rope
+	-- the poles: the match's, and the only thing here that does not move with the net
+	local poles = {}
 	if g.pole_radius > 0 and (G.pole_h or 0) > 0 then
 		for s = -1, 1, 2 do
 			local px, py, ph = s * k * g.pole_y, -k * G.pole_x, k * G.pole_h
 			slot = 1
 			bar_between(frame, { px, py, 0 }, { px, py, ph }, k * g.pole_radius, 10, true)
 			slot = 0
-			bar_between(frame, { s * P, yb, top }, { px, py, ph - k * TIE }, string, 6)
+			poles[#poles + 1] = { s = s, px, py, ph - k * TIE }
 		end
 	end
-	-- the net: a side behind each post's middle
+
+	-- THE NET, its ropes and its strings: one mesh, bent by render/net.vp
+	local first = #net.P / 3
+	-- a sheet of it, nu by nv pieces: at(u, v), each 0 to 1, gives a knot's place and where it is on the sheet
+	local function sheet(nu, nv, at)
+		local base = #net.P / 3
+		for j = 0, nv do
+			for i = 0, nu do
+				local x, yy, z, a, b = at(i / nu, j / nv)
+				knot(net, x, yy, z, 0, 0, 1, a, b)
+			end
+		end
+		local F = net.F
+		for j = 0, nv - 1 do
+			for i = 0, nu - 1 do
+				local v = base + j * (nu + 1) + i
+				F[#F + 1], F[#F + 2], F[#F + 3] = v, v + 1, v + nu + 2
+				F[#F + 1], F[#F + 2], F[#F + 3] = v, v + nu + 2, v + nu + 1
+			end
+		end
+	end
+	local cell = k * CELL
+	local n_across, n_deep, n_up = math.ceil(2 * P / cell), math.ceil(deep / cell), math.ceil(top / cell)
+	-- a side behind each post's middle
 	for s = -1, 1, 2 do
-		local a = knot(net, s * P, y, 0, s, 0, 0, 0, 0)
-		knot(net, s * P, yb, 0, s, 0, 0, deep, 0)
-		knot(net, s * P, yb, top, s, 0, 0, deep, top)
-		knot(net, s * P, y, top, s, 0, 0, 0, top)
-		triangle(net, a, a + 1, a + 2)
-		triangle(net, a, a + 2, a + 3)
+		sheet(n_deep, n_up, function(u, v)
+			return s * P, y + away * deep * u, top * v, deep * u, top * v
+		end)
 	end
-	-- the roof, from the bar's middle back to the bowed rope; and the back, from it to the grass
-	local last
-	for i = 0, ACROSS do
-		local x = -P + 2 * P * i / ACROSS
-		local z = hung(x)
-		local at = knot(net, x, y, top, 0, 0, 1, x, 0)
-		knot(net, x, yb, z, 0, 0, 1, x, deep)
-		knot(net, x, yb, z, 0, away, 0, x, z)
-		knot(net, x, yb, 0, 0, away, 0, x, 0)
-		if last then
-			triangle(net, last, at, at + 1)
-			triangle(net, last, at + 1, last + 1)
-			triangle(net, last + 2, at + 2, at + 3)
-			triangle(net, last + 2, at + 3, last + 3)
+	-- the roof, from the bar's middle back to the bowed rope
+	sheet(n_across, n_deep, function(u, v)
+		local x = -P + 2 * P * u
+		return x, y + away * deep * v, top + (hung(x) - top) * v, x, deep * v
+	end)
+	-- the back, from that rope to the grass
+	sheet(n_across, n_up, function(u, v)
+		local x = -P + 2 * P * u
+		return x, yb, hung(x) * v, x, hung(x) * v
+	end)
+	local knots = #net.P / 3
+	-- the rope along the top of the back net, the one along its foot, a string down each corner
+	local along = {}
+	for i = 0, n_across do
+		local x = -P + 2 * P * i / n_across
+		local slope = 2 * bow * x / (P * P)
+		local n = sqrt(1 + slope * slope)
+		along[#along + 1] = { x, yb, hung(x), u = { 0, 1, 0 }, v = { -slope / n, 0, 1 / n } }
+	end
+	tube(net, along, rope, 6)
+	local foot = {}
+	for i = 0, n_across do
+		foot[#foot + 1] = { -P + 2 * P * i / n_across, yb, rope, u = { 0, 1, 0 }, v = { 0, 0, 1 } }
+	end
+	tube(net, foot, rope, 6)
+	for s = -1, 1, 2 do
+		local down = {}
+		for i = 0, n_up do
+			down[#down + 1] = { s * P, yb, top * i / n_up, u = { 1, 0, 0 }, v = { 0, 1, 0 } }
 		end
-		last = at
+		tube(net, down, string, 5)
+	end
+	-- how free each of those is to move, where it is (play/net.lua)
+	local function free_at(x, yy, z)
+		return shape.free(g, away * (yy - y) / k, x / k, z / k)
+	end
+	for i = first, #net.P / 3 - 1 do
+		net.W[i + 1] = free_at(net.P[i * 3 + 1], net.P[i * 3 + 2], net.P[i * 3 + 3])
+		net.R[i + 1] = i >= knots and 1 or 0
+	end
+	-- and a string from each pole to its end of the rope: the pole's end is still, the
+	-- rope's goes with the net's corner
+	for _, pole in ipairs(poles) do
+		local from = #net.P / 3
+		local cx, cy, cz = pole.s * P, yb, top
+		local parts = {}
+		local tx, ty, tz = pole[1] - cx, pole[2] - cy, pole[3] - cz
+		local len, flat = sqrt(tx * tx + ty * ty + tz * tz), sqrt(tx * tx + ty * ty)
+		for i = 0, 6 do
+			parts[#parts + 1] = { cx + tx * i / 6, cy + ty * i / 6, cz + tz * i / 6, u = { 0, 0, 1 }, v = { ty / flat, -tx / flat, 0 } }
+		end
+		tube(net, parts, string, 5)
+		local corner = free_at(cx, cy, cz)
+		for i = from, #net.P / 3 - 1 do
+			local dx, dy, dz = net.P[i * 3 + 1] - cx, net.P[i * 3 + 2] - cy, net.P[i * 3 + 3] - cz
+			net.W[i + 1] = corner * math.max(0, 1 - sqrt(dx * dx + dy * dy + dz * dz) / len)
+			net.R[i + 1] = 1
+		end
 	end
 end
 
@@ -230,6 +282,7 @@ end
 local function write_glb(path, m, name)
 	local n = #m.P / 3
 	local pos, nor, col, tex = ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 4), ffi.new("float[?]", n * 2)
+	local hold = ffi.new("float[?]", n * 2)
 	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 	for i = 0, n - 1 do
 		local p = { m.P[i * 3 + 1], m.P[i * 3 + 3], -m.P[i * 3 + 2] }
@@ -237,6 +290,7 @@ local function write_glb(path, m, name)
 		nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2] = m.N[i * 3 + 1], m.N[i * 3 + 3], -m.N[i * 3 + 2]
 		col[i * 4], col[i * 4 + 1], col[i * 4 + 2], col[i * 4 + 3] = 0, (m.C[i + 1] or 0) / 16, 0, 1 -- (bone 0, and its colour slot)
 		tex[i * 2], tex[i * 2 + 1] = m.T[i * 2 + 1] or 0, m.T[i * 2 + 2] or 0
+		hold[i * 2], hold[i * 2 + 1] = m.W[i + 1] or 0, m.R[i + 1] or 0
 		for a = 1, 3 do
 			local v = tonumber(ffi.cast("float", p[a]))
 			lo[a], hi[a] = math.min(lo[a], v), math.max(hi[a], v)
@@ -248,6 +302,7 @@ local function write_glb(path, m, name)
 		{ ffi.string(nor, n * 12), 5126, "VEC3", 34962, n },
 		{ ffi.string(col, n * 16), 5126, "VEC4", 34962, n },
 		{ ffi.string(tex, n * 8), 5126, "VEC2", 34962, n },
+		{ ffi.string(hold, n * 8), 5126, "VEC2", 34962, n },
 		{ ffi.string(idx, #m.F * 4), 5125, "SCALAR", 34963, #m.F },
 	}
 	local blob, views, accessors = "", {}, {}
@@ -258,8 +313,8 @@ local function write_glb(path, m, name)
 		blob = blob .. part[1]
 	end
 	local text = ('{"asset":{"version":"2.0","generator":"football-sprites tools/export_goal.lua"},"scene":0,"scenes":[{"nodes":[0]}],'
-		.. '"nodes":[{"name":"%s","mesh":0}],"meshes":[{"name":"%s","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"COLOR_0":2,"TEXCOORD_0":3},'
-		.. '"indices":4,"material":0,"mode":4}]}],"materials":[{"name":"doll"}],"buffers":[{"byteLength":%d}],"bufferViews":[%s],"accessors":[%s]}')
+		.. '"nodes":[{"name":"%s","mesh":0}],"meshes":[{"name":"%s","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"COLOR_0":2,"TEXCOORD_0":3,"TEXCOORD_1":4},'
+		.. '"indices":5,"material":0,"mode":4}]}],"materials":[{"name":"doll"}],"buffers":[{"byteLength":%d}],"bufferViews":[%s],"accessors":[%s]}')
 		:format(name, name, #blob, table.concat(views, ","), table.concat(accessors, ","))
 	text = text .. (" "):rep(-#text % 4)
 	local function u32(...)

@@ -31,6 +31,7 @@ local data = require("doll.rig_data")
 -- model (doll.rig_data's) football-game's ball of 0.27 m, as kicking's scale does.
 local METRE = data.ball.radius / defaults.ball.radius
 local body = require("play.match_pose")
+local net = require("play.net")
 
 local M = {}
 
@@ -342,6 +343,11 @@ function M.new(opts)
 		men = {}, events = {}, goals = 0,
 		frame = {}, inputs = {},
 	}
+	net.new(S)
+	if about and opts.shot then -- (for pictures of a goal: M.demo shoots, and the keeper lets it by)
+		S.shot = opts.shot
+		assert(m:set_tuning("keeper.active", 0))
+	end
 	local b = st.ball
 	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
 	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
@@ -488,12 +494,25 @@ function M.tick(S, pad)
 	ball_turn(S, b, g.spin or 0)
 
 	body.tick(S)
+	net.tick(S, 1 / M.ticks)
+end
+
+--- The goals' nets then, for render/net.vp (play/net.lua)
+function M.net(S, part)
+	return net.look(S, part, 1 / M.ticks)
 end
 
 --- A pad that plays by itself, for pictures and tests: what it is doing on the tick
 -- after this one. Up the pitch and round a bit, and a tap now and then.
 function M.demo(S)
 	local t = S.st.tick + 1
+	local shot = S.shot
+	if shot then
+		-- (for pictures of a goal: the kick-about's man runs at the goal he shoots at and
+		-- shoots, the button held shot.hold ticks, the stick shot.my across as he does)
+		local on = t >= 40 and t < 40 + shot.hold
+		return { mx = (t <= 46 + shot.hold) and (M.down(S) and -1 or 1) or 0, my = (t > 40 and t < 46 + shot.hold) and shot.my or 0, kick = on, through = false }
+	end
 	local a = t / 60
 	return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false }
 end

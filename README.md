@@ -354,7 +354,20 @@ played by these footballers.
   poles are the match's too (`GOAL_POLE`: its ball and its men meet them);
   the ropes and strings are only drawn (`BOW`, `ROPE`, `STRING` in
   `tools/export_goal.lua`). The shader draws the net's cords
-  (`render/net.fp`). The net does not bulge round the ball yet.
+  (`render/net.fp`).
+- The net moves (`play/net.lua`, `render/net.vp`). The dent is the match's
+  own: from inside the goal its ball goes on into the net, is stopped, carried
+  back and dropped, and the dent swings until it is still; the picture's net is
+  bent exactly there, so the deepest point of the net is on the far side of
+  the ball. Round it the net wraps the ball, is drawn tight to it like a tent,
+  and is pulled in toward it, so the top rope dips to the ball, the roof and
+  sides come with it and the strings to the poles follow. Two things are only
+  drawn: the net round the strike is thrown out and swings back more slowly,
+  and a ripple runs out across it; a ball that hits the net from outside
+  throws it inward the same way. The net is tied along the posts and bar and
+  free behind them. Its numbers are at the top of `play/net.lua`. For
+  pictures: `about=1&demo=1&shot=30` has him shoot with the keeper stood
+  down, and `net_panel=1&net_depth=0.6` poses a net with a dent in it.
 - The game's view follows the ball as that game's camera does. `ZOOM` goes
   out until the whole pitch shows. A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
