@@ -4,8 +4,7 @@
 // net.y metres to either side of its middle, net.z of the way to solid. Between the cords
 // there is nothing: the piece is drawn after the figures, blended, and hides nothing.
 
-in highp vec3 var_at;
-in mediump vec3 var_face;
+in highp vec2 var_on;
 
 out vec4 out_fragColor;
 
@@ -26,9 +25,6 @@ float cord(float t)
 
 void main()
 {
-    // the two ways across this piece: the two the piece does not face
-    vec3 f = abs(var_face);
-    vec2 at = f.x > 0.5 ? var_at.yz : (f.y > 0.5 ? var_at.xz : var_at.xy);
-    float k = max(cord(at.x), cord(at.y));
+    float k = max(cord(var_on.x), cord(var_on.y));
     out_fragColor = vec4(0.96, 0.97, 0.95, k * net.z);
 }

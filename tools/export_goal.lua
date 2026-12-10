@@ -6,14 +6,26 @@
 -- football-game's goal (its match/sim/pitch.lua): two posts on the goal line, up to the
 -- bar's underside; a bar between their inner faces; a quarter turn of the same tube
 -- joining each post to it, so the mouth keeps its square corner and the outside is round.
--- Behind it the net is a box: a side in the plane of each post's middle, a roof at the
--- bar's middle, a back that far behind the line. Two thin poles stand behind each goal.
+-- Behind it, the owner's goal (10 Dec 2026, from his drawing of an "integrated D-shaped
+-- goal": "looks like you could pick it up and move it"): from the top of each post a tube
+-- of the same thickness runs back level, turns down round a shoulder, slants to a heel on
+-- the grass and comes back along the grass to the foot of the post, a D seen from the
+-- side; a bar on the grass joins the two heels. The net is a side inside each D and one
+-- piece from the bar back along the roof and down the slant to that bar. The D is ROOF,
+-- SHOULDER and HEEL below; how deep it is the match's (goal_depth: GOAL_DEEP in
+-- play/match.lua).
+-- THE MATCH'S NET IS STILL A BOX that deep (its roof at the bar's middle, its back at the
+-- heel): the D is inside it, so a ball high at the back is seen to go through the slant
+-- before the match stops it. Making the match's net this shape is the next piece of work.
+-- (The match can have poles behind a goal, pitch.pole_*; this one has none.)
 --
 -- Writes, at this world's scale and in its places (play/match.lua), both goals in each:
---   playground/render/goal_frame.glb   posts, bar and poles: on the footballer's shaders
---                                      (doll/doll.material: bone 0, colour slot 0)
---   playground/render/goal_net.glb     the net's panels: flat pieces, their mesh drawn by
---                                      render/net.fp
+--   playground/render/goal_frame.glb   posts, bar, the Ds and the bar behind: on the
+--                                      footballer's shaders (doll/doll.material: bone 0,
+--                                      colour slot 0)
+--   playground/render/goal_net.glb     the net's pieces, each corner with where it is on
+--                                      its piece (TEXCOORD_0, in this world's lengths: the
+--                                      cords are drawn along those, render/net.fp)
 package.path = "playground/?.lua;" .. package.path
 local ffi = require("ffi")
 local match = require("play.match")
@@ -27,8 +39,16 @@ local S = match.new({ human = false, pitch = tonumber(arg[1]), long = tonumber(a
 local g, k = S.st.geom, S.k
 local sin, cos, pi, sqrt = math.sin, math.cos, math.pi, math.sqrt
 
+-- THE D, seen from the side (the owner's drawing: level for the first third, a round
+-- shoulder, a straight slant, a small heel)
+local ROOF = 0.35     -- of the goal's depth: how far back the roof runs level
+local SHOULDER = 0.25 -- of the height of the bar's middle: the radius of the turn down from the roof. UP: rounder, the slant steeper
+local HEEL = 0.08     -- of that height: the radius of the turn at the bottom of the slant
+local STAY = 1        -- of a post's thickness: how thick the Ds are (the drawing: one thickness all round)
+local SILL = 1        -- of a post's thickness: how thick the bar behind, on the grass, is. From the game's camera it shows across the far goal's mouth, six tenths of the way up: DOWN for a thinner one there
+
 local function mesh()
-	return { P = {}, N = {}, F = {} }
+	return { P = {}, N = {}, F = {}, T = {} }
 end
 
 local function vertex(m, x, y, z, nx, ny, nz)
@@ -97,14 +117,44 @@ local function tube(m, path, r, sides, cap)
 	end
 end
 
--- a flat four-sided piece, a b c d round its edge, facing n
-local function panel(m, a, b, c, d, n)
-	local i = vertex(m, a[1], a[2], a[3], n[1], n[2], n[3])
-	vertex(m, b[1], b[2], b[3], n[1], n[2], n[3])
-	vertex(m, c[1], c[2], c[3], n[1], n[2], n[3])
-	vertex(m, d[1], d[2], d[3], n[1], n[2], n[3])
-	triangle(m, i, i + 1, i + 2)
-	triangle(m, i, i + 2, i + 3)
+-- a corner of a piece of net: where it is, the way the piece faces there, and where it is
+-- on the piece (a, b: this world's lengths, the cords run along them)
+local function knot(m, x, y, z, nx, ny, nz, a, b)
+	local i = vertex(m, x, y, z, nx, ny, nz)
+	m.T[i * 2 + 1], m.T[i * 2 + 2] = a, b
+	return i
+end
+
+-- The D's middle line from the side: points { d = behind the goal line, z = up, s = along
+-- it from the front, td, tz = the way it runs }, from the bar's middle back along the roof,
+-- round the shoulder, down the slant and round the heel to the grass (a tube r thick lies
+-- on it there). The slant is the line that touches both turns.
+local function profile(top, deep, r)
+	local a, rb, rs = ROOF * deep, SHOULDER * top, HEEL * top
+	local c1d, c1z, c2d, c2z = a, top - rb, deep - rs, r + rs
+	local dx, dz = c2d - c1d, c2z - c1z
+	local len = sqrt(dx * dx + dz * dz)
+	local lean = math.atan2(dz, dx) + math.acos((rb - rs) / len) -- the way the slant faces: up from level
+	local pts, s = {}, 0
+	local function add(d, z, td, tz)
+		local last = pts[#pts]
+		if last then
+			s = s + sqrt((d - last.d) ^ 2 + (z - last.z) ^ 2)
+		end
+		pts[#pts + 1] = { d = d, z = z, s = s, td = td, tz = tz }
+	end
+	for i = 0, 4 do
+		add(a * i / 4, top, 1, 0)
+	end
+	for i = 1, 12 do
+		local t = pi / 2 + (lean - pi / 2) * i / 12
+		add(c1d + rb * cos(t), c1z + rb * sin(t), sin(t), -cos(t))
+	end
+	for i = 0, 10 do
+		local t = lean + (-pi / 2 - lean) * i / 10
+		add(c2d + rs * cos(t), c2z + rs * sin(t), sin(t), -cos(t))
+	end
+	return pts
 end
 
 local frame, net = mesh(), mesh()
@@ -132,7 +182,7 @@ for _, G in ipairs(g.goals) do
 	end
 	at(-P, 0, 0, -1)
 	tube(frame, path, R, 14)
-	-- the poles behind it
+	-- the poles behind it, if the match has them
 	if g.pole_radius > 0 and (G.pole_h or 0) > 0 then
 		for s = -1, 1, 2 do
 			local px, py = s * k * g.pole_y, -k * G.pole_x
@@ -142,25 +192,63 @@ for _, G in ipairs(g.goals) do
 			}, k * g.pole_radius, 8, true)
 		end
 	end
-	-- the net: a side behind each post's middle, the roof, the back
-	local yb = y + away * deep
+	-- the D behind each post, and its foot along the grass back to the post. It leaves the
+	-- frame from the middle of the bend at the top corner (so the corner is as round from
+	-- the front as it was) and is out in the net's planes by the end of the roof.
+	local D = profile(top, deep, R * STAY)
+	local tuck = math.max(0, R * (sqrt(2) + STAY - 2) / sqrt(2))
 	for s = -1, 1, 2 do
-		panel(net, { s * P, y, 0 }, { s * P, yb, 0 }, { s * P, yb, top }, { s * P, y, top }, { s, 0, 0 })
+		local side = {}
+		for i, q in ipairs(D) do
+			local in_by = tuck * math.max(0, 1 - q.d / (ROOF * deep))
+			side[i] = { s * (P - in_by), y + away * q.d, q.z - in_by, u = { 1, 0, 0 }, v = { 0, away * q.tz, -q.td } }
+		end
+		side[#side + 1] = { s * P, y, R * STAY, u = { 1, 0, 0 }, v = { 0, 0, 1 } }
+		tube(frame, side, R * STAY, 14)
 	end
-	panel(net, { -P, y, top }, { P, y, top }, { P, yb, top }, { -P, yb, top }, { 0, 0, 1 })
-	panel(net, { -P, yb, 0 }, { P, yb, 0 }, { P, yb, top }, { -P, yb, top }, { 0, away, 0 })
+	-- the bar on the grass that joins the two heels
+	local heel = D[#D]
+	tube(frame, {
+		{ -P, y + away * heel.d, R * SILL, u = { 0, 1, 0 }, v = { 0, 0, 1 } },
+		{ P, y + away * heel.d, R * SILL, u = { 0, 1, 0 }, v = { 0, 0, 1 } },
+	}, R * SILL, 14)
+	-- the net: a side inside each D (from the foot of the post, out to the D's middle line)
+	for s = -1, 1, 2 do
+		local corner = knot(net, s * P, y, 0, s, 0, 0, 0, 0)
+		local last
+		for _, q in ipairs(D) do
+			local at = knot(net, s * P, y + away * q.d, q.z, s, 0, 0, q.d, q.z)
+			if last then
+				triangle(net, corner, last, at)
+			end
+			last = at
+		end
+	end
+	-- and one piece between them, from the bar back along the roof and down to the heels
+	local last
+	for _, q in ipairs(D) do
+		local ny, nz = away * -q.tz, q.td
+		local at = knot(net, -P, y + away * q.d, q.z, 0, ny, nz, -P, q.s)
+		knot(net, P, y + away * q.d, q.z, 0, ny, nz, P, q.s)
+		if last then
+			triangle(net, last, last + 1, at)
+			triangle(net, last + 1, at + 1, at)
+		end
+		last = at
+	end
 end
 
 -- glTF is y up, facing +z: a place here (x his left, -y his front, z up) is its (x, z, -y)
 local function write_glb(path, m, name)
 	local n = #m.P / 3
-	local pos, nor, col = ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 4)
+	local pos, nor, col, tex = ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 3), ffi.new("float[?]", n * 4), ffi.new("float[?]", n * 2)
 	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
 	for i = 0, n - 1 do
 		local p = { m.P[i * 3 + 1], m.P[i * 3 + 3], -m.P[i * 3 + 2] }
 		pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2] = p[1], p[2], p[3]
 		nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2] = m.N[i * 3 + 1], m.N[i * 3 + 3], -m.N[i * 3 + 2]
 		col[i * 4], col[i * 4 + 1], col[i * 4 + 2], col[i * 4 + 3] = 0, 0, 0, 1 -- (bone 0, colour slot 0)
+		tex[i * 2], tex[i * 2 + 1] = m.T[i * 2 + 1] or 0, m.T[i * 2 + 2] or 0
 		for a = 1, 3 do
 			local v = tonumber(ffi.cast("float", p[a]))
 			lo[a], hi[a] = math.min(lo[a], v), math.max(hi[a], v)
@@ -171,6 +259,7 @@ local function write_glb(path, m, name)
 		{ ffi.string(pos, n * 12), 5126, "VEC3", 34962, n },
 		{ ffi.string(nor, n * 12), 5126, "VEC3", 34962, n },
 		{ ffi.string(col, n * 16), 5126, "VEC4", 34962, n },
+		{ ffi.string(tex, n * 8), 5126, "VEC2", 34962, n },
 		{ ffi.string(idx, #m.F * 4), 5125, "SCALAR", 34963, #m.F },
 	}
 	local blob, views, accessors = "", {}, {}
@@ -181,8 +270,8 @@ local function write_glb(path, m, name)
 		blob = blob .. part[1]
 	end
 	local text = ('{"asset":{"version":"2.0","generator":"football-sprites tools/export_goal.lua"},"scene":0,"scenes":[{"nodes":[0]}],'
-		.. '"nodes":[{"name":"%s","mesh":0}],"meshes":[{"name":"%s","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"COLOR_0":2},'
-		.. '"indices":3,"material":0,"mode":4}]}],"materials":[{"name":"doll"}],"buffers":[{"byteLength":%d}],"bufferViews":[%s],"accessors":[%s]}')
+		.. '"nodes":[{"name":"%s","mesh":0}],"meshes":[{"name":"%s","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"COLOR_0":2,"TEXCOORD_0":3},'
+		.. '"indices":4,"material":0,"mode":4}]}],"materials":[{"name":"doll"}],"buffers":[{"byteLength":%d}],"bufferViews":[%s],"accessors":[%s]}')
 		:format(name, name, #blob, table.concat(views, ","), table.concat(accessors, ","))
 	text = text .. (" "):rep(-#text % 4)
 	local function u32(...)

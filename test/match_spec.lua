@@ -104,10 +104,14 @@ do
 				want = was * match.GOAL * match.GOAL_TALL
 			elseif key == "line_width" then
 				want = match.LINE
+			elseif key == "goal_depth" then
+				want = match.GOAL_DEEP
+			elseif key == "pole_radius" then
+				want = 0 -- (no poles behind its goals)
 			end
 			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
 		end
-		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL) whatever the pitch, a line the match's own width (LINE) whatever the pitch, and the run-off as it was"):format(try[1], try[2]))
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL, GOAL_DEEP, no poles) whatever the pitch, a line the match's own width (LINE) whatever the pitch, and the run-off as it was"):format(try[1], try[2]))
 	end
 	local P = S.st.cfg.pitch
 	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
@@ -123,7 +127,8 @@ do
 	f:close()
 	local lo, hi = glb:match('"min":%[[^,]+,[^,]+,([^%]]+)%]'), glb:match('"max":%[[^,]+,[^,]+,([^%]]+)%]')
 	lo, hi = tonumber(lo), tonumber(hi)
-	check(lo and hi and -lo > L and -lo < L + 3 * S.k and hi > L and hi < L + 3 * S.k,
+	local behind = (S.st.geom.goal_depth + 2 * S.st.geom.post_radius) * S.k -- (as far behind a line as the goal's frame goes, and a little)
+	check(lo and hi and -lo > L and -lo < L + behind and hi > L and hi < L + behind,
 		("the goals' models are at this pitch's ends (%.2f and %.2f for %.2f: luajit tools/export_goal.lua)"):format(lo or 0, hi or 0, L))
 	check(#goals == 2 and goals[2].y < 0 and goals[2].away == -1 and goals[1].y > 0 and goals[1].away == 1, "a goal at each end, goal 2 up the pitch")
 	check(near(goals[1].post, (5.5 * match.GOAL + 0.18) * S.k, 1e-9) and near(goals[1].top, (3.17 * match.GOAL * match.GOAL_TALL + 0.18) * S.k, 1e-9),
@@ -144,8 +149,8 @@ do
 			same = same and (type(was) ~= "number" or near(Q[key], want, 1e-9))
 		end
 		check(same, ("goals %.2f times the size and %.2f times taller: between the posts by the first, under the bar by both, and the posts' thickness, the nets' depth and the pitch as they were"):format(try[1], try[2]))
-		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, 3 * match.BALL, 1e-9),
-			"and the match plays to that goal (its net three of its ball's radii deep, 1.14 m: football-game's 0.9 m is less than that)")
+		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, match.GOAL_DEEP, 1e-9) and tg.pole_radius == 0 and tg.goals[1].pole_h == 0,
+			"and the match plays to that goal (GOAL_DEEP deep whatever its mouth, 3.2 m, and no poles behind it)")
 		local _, _, tgoals = match.pitch(T)
 		check(near(tgoals[1].post, (5.5 * try[1] + 0.18) * T.k, 1e-9) and near(tgoals[1].top, (3.17 * try[1] * try[2] + 0.18) * T.k, 1e-9), "and it is drawn that size")
 		-- what goes with the bar: a held shot, the shots at the bar and a free kick's dip are as
