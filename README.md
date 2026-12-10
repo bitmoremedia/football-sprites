@@ -175,7 +175,7 @@ takes the team match's (`match.AS_MATCH`).
   opens; both are kept between visits). A replay's own buttons, along the
   bottom: `|<` to its start, `-1` and `+1` a tick back and on (held: tick
   after tick), `II` / `>` to stop and run it, `x1` its speed (a quarter,
-  half, the match's, double), `CAMERA` (the game's, then the free camera
+  half, the match's, double), `CAM` (the game's, then the free camera
   `LOW` from behind him, from the `SIDE`, in `REVERSE` from behind the goal
   and from `HIGH`; a finger turns those and two fingers slide and zoom them),
   `Z -` and `Z +`, and `LIVE` back to the match. Touching any of the first

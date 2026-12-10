@@ -515,7 +515,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.goal_replays.text, message.goal_replays and "GOAL REPLAYS: ON" or "GOAL REPLAYS: OFF")
 		gui.set_text(self.by_id.rp_play.text, message.rp_paused and ">" or "II")
 		gui.set_text(self.by_id.rp_speed.text, tostring(message.rp_speed or ""))
-		gui.set_text(self.by_id.rp_cam.text, "CAMERA: " .. tostring(message.camera))
+		gui.set_text(self.by_id.rp_cam.text, "CAM: " .. tostring(message.camera)) -- (short: the widest, REVERSE, has to fit beside NOTE)
 		if was ~= message.pad_on then
 			-- (the pad comes or goes: nothing is left held on it)
 			for ptr in pairs(self.on) do
