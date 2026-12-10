@@ -346,7 +346,11 @@ played by these footballers.
 - Every footballer's shadow is thrown long across the grass by a low sun
   (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
   the grass (a keeper down, a slide, a man floored) throws his much less
-  (`LAID` in `main/match_mode.lua`). The ball's is straight under it.
+  (`LAID` in `main/match_mode.lua`). The ball's is straight under it. A
+  shadow is shade laid over the grass, half as dark again as the grass under
+  it (`tint` in `doll/shadow.material`), so the mowing, the grain and the
+  lines show through it; the render script lays it once on each bit of grass,
+  so two shadows that meet are one.
 - A man with the ball prods it on as he runs, as in kicking. That is the
   match's own now (`match/sim/dribble.lua`, THE PROD; `dribble.prod*` in
   `match/config/defaults.lua`): once a stride, as his kicking foot comes

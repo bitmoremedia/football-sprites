@@ -1,7 +1,8 @@
 -- The playground's render script.
 --
 -- Every frame: the grass (one green, and over it the mown squares of render/ground.* while
--- main/main.script has them switched on); the figures' shadows flat on the ground; the
+-- main/main.script has them switched on); the figures' shadows flat on the ground, as
+-- shade over the grass (doll/shadow.fp); the
 -- figures (and in a match the goals' frames), with depth so that their pieces hide one
 -- another; the goals' nets over them; then the buttons (the GUI) in window pixels.
 --
@@ -64,7 +65,21 @@ function update(self)
 	render.draw(self.ground)
 	-- (the figures: as far either way as the far end of the longest pitch is, seen whole from its middle)
 	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -64, 64))
+	-- The shadows are shade laid over the grass. A figure's is all his pieces flattened, and
+	-- they lie over one another and over other men's: the stencil lets each bit of grass be
+	-- shaded once, so a shadow is one evenness of dark and two that meet are one shadow.
+	render.enable_state(graphics.STATE_BLEND)
+	render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.enable_state(graphics.STATE_STENCIL_TEST)
+	render.set_stencil_func(graphics.COMPARE_FUNC_NOTEQUAL, 1, 0xff)
+	render.set_stencil_op(graphics.STENCIL_OP_KEEP, graphics.STENCIL_OP_KEEP, graphics.STENCIL_OP_REPLACE)
 	render.draw(self.shadow)
+	-- (and the stencil as it was, for the buttons)
+	render.set_stencil_func(graphics.COMPARE_FUNC_ALWAYS, 0, 0xff)
+	render.set_stencil_op(graphics.STENCIL_OP_KEEP, graphics.STENCIL_OP_KEEP, graphics.STENCIL_OP_KEEP)
+	render.disable_state(graphics.STATE_STENCIL_TEST)
+	render.disable_state(graphics.STATE_BLEND)
+	render.clear({ [graphics.BUFFER_TYPE_STENCIL_BIT] = 0 })
 
 	render.set_depth_mask(true)
 	render.enable_state(graphics.STATE_DEPTH_TEST)
