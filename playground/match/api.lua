@@ -77,6 +77,10 @@
 --         again after m:restore, which replaces the table)
 --   tick, dt, format (state layout version), mode ("sandbox")
 --   ball     { x, y, z, vx, vy, vz, spin (rad/s, + bends left of travel),
+--              wx, wy, wz (rad/s: how it is turning, about x, y and up; a
+--              ball rolling toward +x turns about +y) and qx, qy, qz, qw
+--              (how it is turned, a quaternion): THE BALL'S TURNING,
+--              match/sim/turn.lua; for drawing it, and nothing moves by them,
 --              last_touch (player id or 0), rebound (1 once it has come off
 --              post, bar, net or wall since a player last played it),
 --              in_goal (0 or goal index), held_by (0 or the id of the keeper

@@ -758,7 +758,7 @@ function init(self)
 	msg.post("/hud", "acquire_input_focus") -- (after this object: the buttons get a touch first)
 	local cfg = settings()
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
-	self.ball = puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))
+	self.ball = puppet.ball_spins(puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))) -- (doll/ball.fp: its panels are smeared as it turns)
 	match_mode.init(self)
 	-- (and the pitch for the grass to draw, render/ground.fp: kicking's, and the match's while it is on)
 	self.cx, self.cy, self.drop = 0, 0, 0
@@ -1043,12 +1043,15 @@ function update(self, dt)
 	local target
 	local S, K = self.keepy, self.kick
 	local bx, by, bz, bq
+	local sx, sy, sz = 0, 0, 0 -- (the turn the ball makes in the picture: doll/puppet.lua ball_at)
 	if S then
 		if not self.fixed_t and not self.paused then
 			keepy.update(S, dt)
 		end
 		target = keepy.pose(S)
 		bx, by, bz, bq = S.ball.x, S.ball.y, S.ball.z, S.ball.q
+		local took = puppet.SHUTTER * math.min(dt, 1 / 30)
+		sx, sy, sz = (S.ball.wx or 0) * took, (S.ball.wy or 0) * took, (S.ball.wz or 0) * took
 	elseif K then
 		-- the game's ticks, as many as this frame's time holds; drawn part way through the latest
 		if not self.fixed_t and not self.paused then
@@ -1070,6 +1073,8 @@ function update(self, dt)
 		end
 		target = kick.pose(K, self.kick_part)
 		bx, by, bz, bq = kick.ball(K, self.kick_part)
+		local took = puppet.SHUTTER * math.min(dt, 1 / 30)
+		sx, sy, sz = (K.ball.wx or 0) * took, (K.ball.wy or 0) * took, (K.ball.spin or 0) * took
 	elseif self.running then
 		self.phase = self.fixed_phase or (self.phase + dt / RUN_S) % 1
 		if self.snap then
@@ -1104,11 +1109,11 @@ function update(self, dt)
 			local x, y, z = gameview.ball(bx, by, bz, hx, hy)
 			puppet.shape(self.puppet, hx, hy, 0, gameview.depth, gameview.tall, gameview.tilt)
 			puppet.shape(self.ball, x, y, z, gameview.depth, gameview.tall, gameview.tilt)
-			puppet.ball_at(self.ball, x, y, z, bq)
+			puppet.ball_at(self.ball, x, y, z, bq, sx, sy, sz)
 		else
 			puppet.shape(self.puppet)
 			puppet.shape(self.ball)
-			puppet.ball_at(self.ball, bx, by, bz, bq)
+			puppet.ball_at(self.ball, bx, by, bz, bq, sx, sy, sz)
 		end
 		self.drop = 0
 	else

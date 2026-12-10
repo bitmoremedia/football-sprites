@@ -15,6 +15,11 @@ local V4 = vmath.vector4
 -- The ball's shadow is not thrown: it is straight under the ball.
 M.CAST = { -0.62, 0.5 }
 
+-- The share of a frame's time the picture of the ball is taken over: its panels are smeared
+-- over the turn it makes in that (doll/ball.fp), and no further than SMEAR_MOST radians.
+M.SHUTTER = 0.5
+M.SMEAR_MOST = 2.0
+
 --- A puppet of the model component at `model`, with its shadow's at `shadow` (or nil)
 function M.new(model, shadow)
 	local c = { model = model, urls = { model, shadow }, q = V4(), t = V4() }
@@ -98,8 +103,10 @@ function M.ball_size(c, k)
 	end
 end
 
---- Put the ball at x, y, z turned by the quaternion q (x, y, z, w), or hide it (x = nil)
-function M.ball_at(c, x, y, z, q)
+--- Put the ball at x, y, z turned by the quaternion q (x, y, z, w), or hide it (x = nil).
+-- (sx, sy, sz): the turn it makes while the picture is taken, its axis times the angle
+-- in radians (this world's axes), for doll/ball.fp to smear its panels over; nil is none.
+function M.ball_at(c, x, y, z, q, sx, sy, sz)
 	local shown = x ~= nil
 	if shown ~= c.shown then
 		c.shown = shown
@@ -116,6 +123,28 @@ function M.ball_at(c, x, y, z, q)
 		go.set(c.urls[j], "bone_q", c.q, { index = 1 })
 		go.set(c.urls[j], "bone_t", c.t, { index = 1 })
 	end
+	if c.spins then
+		-- (into the ball's own axes: turned back by q; then the mesh's, which the shader's place is in)
+		local s = c.spin
+		sx, sy, sz = sx or 0, sy or 0, sz or 0
+		local a = math.sqrt(sx * sx + sy * sy + sz * sz)
+		if a > M.SMEAR_MOST then
+			sx, sy, sz = sx * M.SMEAR_MOST / a, sy * M.SMEAR_MOST / a, sz * M.SMEAR_MOST / a
+		end
+		local qx, qy, qz, qw = -q[1], -q[2], -q[3], q[4]
+		local tx, ty, tz = qy * sz - qz * sy + qw * sx, qz * sx - qx * sz + qw * sy, qx * sy - qy * sx + qw * sz
+		local lx = sx + 2 * (qy * tz - qz * ty)
+		local ly = sy + 2 * (qz * tx - qx * tz)
+		local lz = sz + 2 * (qx * ty - qy * tx)
+		s.x, s.y, s.z = lx, lz, -ly
+		go.set(c.model, "spin", s)
+	end
+end
+
+--- The ball's panels are painted by doll/ball.fp, which smears them as it turns (M.ball_at)
+function M.ball_spins(c)
+	c.spins, c.spin = true, V4()
+	return c
 end
 
 --- Put the figure in a pose (doll/rig.lua). ground = false leaves it where the pose's root

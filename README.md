@@ -438,6 +438,36 @@ played by these footballers.
   drives. The name bar has the score and the clock.
 - The pad has that game's second button, `THRU` (the through ball; `C` on a
   keyboard), in the match only: kicking has no through ball.
+- The ball's turning is the match's (`match/sim/turn.lua`, `ball.turn_*` in its
+  config; the owner, 10 Dec 2026: "the ball spin throughout the game, it's very
+  basic right now. needs a from scratch rebuild"). Before, the match knew one
+  number of it (the curl that bends a kick) and the drawing made up the rest.
+  Now the match's ball has all of it: how it is turning about three axes and
+  how it is turned, in its state, so in a snapshot and a replay. It is one
+  way: the turning never moves the ball (its flight, bounces and curl are as
+  they were); it is what the flight and the contacts say it must be.
+  - Struck along the grass it skids and then rolls (the grass takes hold in
+    about a quarter of a second for a tap); at a man's feet his touches take
+    hold of it faster, so it rolls the way he turns with it.
+  - A lofted ball spins back by how steeply it climbs, a shot on a flight plan
+    as a driven ball does, the chip a lot, a dipping free kick forward. A
+    header has less.
+  - A ball whose line bends is spinning that way about the upright (a
+    kicker's curl, a free kick's bend), and keeps that spin for the rest of
+    its flight.
+  - A bounce grips it: a ball that lands spinning back leaves rolling forward.
+    A post, the bar, a wall, a keeper's hands or a body sets it turning over
+    what it met (off a post it comes away spinning like a top).
+  - In a net's pocket it rolls over the net as it slides down or across it;
+    in a keeper's hands, or put down, it is still.
+  - The ball is painted by its own shader (`doll/ball.fp`: the same twelve
+    dark panels, worked out, not read from the mesh), which smears the panels
+    round the axis over the turn the ball makes while a frame is on screen
+    (`SHUTTER` in `doll/puppet.lua`, half a frame). Slowly turning it is
+    sharp; quickly it is soft bands about its axis, and it cannot seem to
+    turn the wrong way. A paused replay is sharp, and between ticks it is
+    turned evenly, so slow motion is smooth. Kicking and keepie-uppies have
+    their own balls and their own older turning, on the same shader.
 - The match's ball is 0.38 m in radius (`BALL` in `play/match.lua`;
   `football-game`'s is 0.27), and it is drawn exactly that size: what is seen
   to touch a post, a boot or a keeper's hands is what the match has touching

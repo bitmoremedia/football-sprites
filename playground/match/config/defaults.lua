@@ -83,6 +83,28 @@ return {
 		lift_decay = 1.5, -- 1/s, how fast a struck ball's lift fades while it flies (a punt has it: kick.punt_lift; nothing has lift while that is 0). UP: the lift is gone sooner, so a rising kick levels off early and drops more steeply. DOWN: it is carried for longer.
 		curl_ground_factor = 0.5, -- 0..1, share of the curl that still acts on a rolling ball
 		max_spin = 120.0, -- rad/s, clamp
+		-- THE BALL'S TURNING (match/sim/turn.lua, 10 Dec 2026; the owner: "the ball spin throughout the game, it's very basic right now. needs a from scratch rebuild"). How the ball is seen to turn: all of
+		-- it is worked out from what the ball does, and none of it moves the ball. Rates are rad/s of the match's own time (it is played at 1.75 times that: 36 here is ten turns a second to the eye).
+		turn_grip = 180.0, -- rad/s each second: how fast the grass brings a sliding ball's turning to rolling. 180: a tap struck at 26 m/s (rolling is 68 rad/s) skids for about a quarter of a second and then rolls. UP: it rolls sooner. DOWN: it skids further.
+		turn_feet = 3.0, -- times turn_grip: how much faster the turning of a ball at a man's feet closes on rolling (his touches turn it as well as the grass: as he turns with it, it rolls his new way within a few ticks).
+		turn_skid = 0.25, -- 0..1, the share of rolling a ball struck along the grass leaves the foot with (struck through its middle it has hardly any: the grass gives it the rest, turn_grip).
+		turn_loft = 1.0, -- backspin of a lofted ball: this times its climbing speed over its radius, rad/s. 1.0: a ball that leaves climbing at 10 m/s turns back at 26. UP: lofted balls spin back more.
+		turn_plan = 14.0, -- rad/s, the backspin of a shot on a flight plan (a driven ball: a little under four turns a second to the eye).
+		turn_chip = 34.0, -- rad/s, the backspin of the chip (plan 67): a lot, as a chip has.
+		turn_dip = 30.0, -- rad/s, the topspin of a dipping free kick (plan 69), from the strike on.
+		turn_head = 0.3, -- 0..1, a header has this share of the spin a kick like it would.
+		turn_bend = 40.0, -- rad/s of spin about the upright for each rad/s the ball's line turns (a kicker's curl, a free kick's bend), and of backspin for each m/s^2 of lift over its speed. UP: a ball that bends a little spins more.
+		turn_max = 45.0, -- rad/s, the most spin a strike, a bend or lift gives it (12 turns a second to the eye). Rolling is not held to this.
+		turn_ease = 15.0, -- 1/s, how fast it gets up to the spin its bend or its lift says.
+		turn_air = 0.25, -- 1/s, the share of its spin a ball in the air loses each second (a ball keeps its spin through a flight).
+		turn_ground = 2.5, -- 1/s, and
+		turn_scrub = 20.0, -- rad/s each second: how the grass rubs off a ball's spin about the upright.
+		turn_bounce = 0.8, -- 0..1, how far toward rolling a bounce takes its turning (at the pace it leaves with): a ball that lands spinning back leaves rolling forward.
+		turn_knock = 0.5, -- 0..1, the same for a post, the bar, a wall, a net from outside, a keeper's hands or a body: toward rolling over what it met.
+		turn_twist = 0.7, -- 0..1, the share of its spin about the line of such a knock it keeps.
+		turn_net = 12.0, -- 1/s, how fast a net's pocket takes its turning to
+		turn_net_roll = 0.7, -- 0..1, this share of rolling over the panel it lies in, as it slides down it.
+		turn_hold = 25.0, -- 1/s, how fast it stops turning in a keeper's hands.
 		-- goal frame, net and contact handling
 		post_restitution = 0.6, -- 0..1, bounce off posts and bar
 		post_friction = 0.1, -- 0..1, sliding speed lost on a post/bar hit

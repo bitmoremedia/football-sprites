@@ -65,6 +65,11 @@
 --                          other way as it settles)
 --               net_vel    m/s, how fast that is changing while it settles
 --               net_peak   m, the deepest it got this time
+--   wx, wy, wz, qx, qy, qz, qw
+--               THE BALL'S TURNING (match/sim/turn.lua): how it is turning (rad/s
+--               about x, y and up) and how it is turned (a quaternion). Worked
+--               out there, after ball.step, from what the ball did; nothing in
+--               here reads them, and ball.step does not touch them.
 --   last_touch  id of the last player to touch it, 0 = nobody
 --   rebound     1 once the ball has come off a post, the bar, a net or a wall
 --               since a player last played it, else 0. A player's body leaves
@@ -202,6 +207,13 @@ function M.new()
 		net_v2 = 0,
 		net_k2 = 0,
 		net_h2 = 0,
+		wx = 0, -- (match/sim/turn.lua)
+		wy = 0,
+		wz = 0,
+		qx = 0,
+		qy = 0,
+		qz = 0,
+		qw = 1,
 	}
 end
 
@@ -235,6 +247,7 @@ function M.place(b, x, y, z)
 	b.x, b.y, b.z = x, y, z or 0
 	b.vx, b.vy, b.vz = 0, 0, 0
 	b.spin = 0
+	b.wx, b.wy, b.wz = 0, 0, 0 -- (match/sim/turn.lua: put down, it is not turning)
 	M.end_flight(b)
 	M.end_bend(b)
 	b.last_touch = 0

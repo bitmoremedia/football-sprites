@@ -357,7 +357,7 @@ function M.new(opts)
 		assert(m:set_tuning("keeper.active", 0))
 	end
 	local b = st.ball
-	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
+	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, wz = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
 	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
 	S.ball.px, S.ball.py, S.ball.pz = S.ball.x, S.ball.y, S.ball.z
 	for i, p in ipairs(st.players) do
@@ -454,28 +454,12 @@ function M.world(S, gx, gy, gz)
 	return k * gy, -k * gx, k * (gz or 0)
 end
 
---- The ball's turn: it rolls over the grass as far as it goes, and in the air keeps the
--- turn it left with, with the match's spin about the upright (play/kick.lua's ball_turn)
-local function ball_turn(S, b, spin)
-	if b.z <= S.r + 1e-6 then
-		b.wx, b.wy = -b.vy / S.r, b.vx / S.r
-	end
-	local wx, wy, wz = b.wx, b.wy, spin
-	local w = sqrt(wx * wx + wy * wy + wz * wz)
-	local q, pq = b.q, b.pq
-	pq[1], pq[2], pq[3], pq[4] = q[1], q[2], q[3], q[4]
-	if w > 1e-6 then
-		local h = w / M.ticks / 2
-		local s = sin(h) / w
-		local ax, ay, az, aw = wx * s, wy * s, wz * s, cos(h)
-		local x, y, z, qw = q[1], q[2], q[3], q[4]
-		q[1] = aw * x + ax * qw + ay * z - az * y
-		q[2] = aw * y - ax * z + ay * qw + az * x
-		q[3] = aw * z + ax * y - ay * x + az * qw
-		q[4] = aw * qw - ax * x - ay * y - az * z
-		local n = sqrt(q[1] * q[1] + q[2] * q[2] + q[3] * q[3] + q[4] * q[4])
-		q[1], q[2], q[3], q[4] = q[1] / n, q[2] / n, q[3] / n, q[4] / n
-	end
+--- The ball's turning: the match's own (match/sim/turn.lua: how it is turning, and how it is
+-- turned), in this world's axes. Nothing of it is made up here.
+local function ball_turn(b, g)
+	local q = b.q
+	q[1], q[2], q[3], q[4] = g.qy or 0, -(g.qx or 0), g.qz or 0, g.qw or 1
+	b.wx, b.wy, b.wz = g.wy or 0, -(g.wx or 0), g.wz or 0
 end
 
 --- One tick of the match. pad: { mx, my, kick, through }, the stick up the pitch and to its left
@@ -535,7 +519,7 @@ step = function(S)
 	if dx * dx + dy * dy + dz * dz > cut2 then
 		b.px, b.py, b.pz = b.x, b.y, b.z
 	end
-	ball_turn(S, b, g.spin or 0)
+	ball_turn(b, g)
 
 	body.tick(S)
 	net.tick(S, 1 / M.ticks)
@@ -569,11 +553,34 @@ function M.place(S, i, part)
 	return c.x - (c.x - c.px) * v, c.y - (c.y - c.py) * v, c.yaw
 end
 
---- The ball then, as the match has it: its middle x, y, z and its turn (a quaternion x, y, z, w)
+--- The ball then, as the match has it: its middle x, y, z and its turn (a quaternion x, y, z, w).
+-- A part of the way through a tick it is turned back from the tick's own turn by the turning
+-- the match had for it over that tick, so it turns evenly however slowly it is shown.
 function M.ball(S, part)
 	local b = S.ball
 	local u = part or 1
-	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
+	local q, pq = b.q, b.pq
+	local wx, wy, wz = b.wx, b.wy, b.wz
+	local w = sqrt(wx * wx + wy * wy + wz * wz)
+	local h = -w * (1 - u) / M.ticks / 2
+	if w > 1e-6 and h ~= 0 then
+		local s = sin(h) / w
+		local ax, ay, az, aw = wx * s, wy * s, wz * s, cos(h)
+		local x, y, z, qw = q[1], q[2], q[3], q[4]
+		pq[1] = aw * x + ax * qw + ay * z - az * y
+		pq[2] = aw * y - ax * z + ay * qw + az * x
+		pq[3] = aw * z + ax * y - ay * x + az * qw
+		pq[4] = aw * qw - ax * x - ay * y - az * z
+		q = pq
+	end
+	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, q
+end
+
+--- How the ball is turning, as the match has it: about this world's x, y and up, radians to
+-- one of the match's own seconds
+function M.ball_turning(S)
+	local b = S.ball
+	return b.wx, b.wy, b.wz
 end
 
 --- How fast the ball is going over the grass (m/s here): for a camera to look ahead by

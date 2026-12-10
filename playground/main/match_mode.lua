@@ -303,6 +303,7 @@ end
 function M.update(self, dt, tools)
 	local S = self.match
 	local began = now()
+	local took = 0 -- (the match's own seconds this frame shows: the ball's panels are smeared over the turn it makes in them)
 	if M.replaying(self) then
 		-- a replay: the tape's ticks, as many as the frame's time holds at its speed
 		local rp = self.replay
@@ -313,6 +314,7 @@ function M.update(self, dt, tools)
 				speed = (goal and at >= goal - GOAL_SLOW_TICKS) and GOAL_SLOW or 1
 			end
 			self.match_part = self.match_part + dt * match.ticks * match.SPEED * speed
+			took = math.min(dt, 1 / 30) * match.SPEED * speed
 			local n = 0
 			while self.match_part > 1 and n < 8 do
 				if not replay.forward(S) then
@@ -336,6 +338,7 @@ function M.update(self, dt, tools)
 	elseif not self.fixed_t and not self.paused then -- (II, beside MENU: it stops where it is)
 		-- (the smoke run gets on with it: six ticks a frame)
 		self.match_part = self.match_part + ((self.smoke or 0) > 0 and 6 or dt * match.ticks * match.SPEED)
+		took = math.min(dt, 1 / 30) * match.SPEED
 		local n = 0
 		while self.match_part > 1 and n < 8 do
 			local pad = S.human and tools.pad(self) or nil
@@ -362,6 +365,12 @@ function M.update(self, dt, tools)
 	local ticked = now()
 	local u, game = self.match_part, self.game
 	local bx, by, bz, bq = match.ball(S, u) -- (where the match has it, and S.size makes it the match's size)
+	if self.fixed_t then
+		took = match.SPEED / 60 -- (a picture of a moment: as a frame of play has it)
+	end
+	took = took * puppet.SHUTTER
+	local sx, sy, sz = match.ball_turning(S) -- (the match's own: play/match.lua)
+	sx, sy, sz = sx * took, sy * took, sz * took
 
 	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
 	local vx, vy = match.ball_pace(S)
@@ -466,10 +475,10 @@ function M.update(self, dt, tools)
 			x, y, z = gameview.ball(bx, by, bz, hx, hy)
 		end
 		puppet.shape(self.ball, x, y, z, gameview.depth, gameview.tall, gameview.tilt)
-		puppet.ball_at(self.ball, x, y, z, bq)
+		puppet.ball_at(self.ball, x, y, z, bq, sx, sy, sz)
 	else
 		puppet.shape(self.ball)
-		puppet.ball_at(self.ball, bx, by, bz, bq)
+		puppet.ball_at(self.ball, bx, by, bz, bq, sx, sy, sz)
 	end
 	nets(S, u)
 	-- the ring under the man the pad drives

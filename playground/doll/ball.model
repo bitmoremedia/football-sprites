@@ -1,7 +1,7 @@
 mesh: "/doll/ball.glb"
 materials {
   name: "doll"
-  material: "/doll/doll.material"
+  material: "/doll/ball.material"
 }
 skeleton: ""
 animations: ""

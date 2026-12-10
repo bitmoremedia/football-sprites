@@ -82,7 +82,9 @@
 --   7. ball.step: flight, bounce, roll, posts, bar, net, walls, goal test;
 --      then kick.after_ball ends aftertouch and dribble.after_ball ends
 --      ownership if the ball hit something, and keeper.after_ball judges a
---      dive at feet's foul that waited on the floored man's kick (plan 67)
+--      dive at feet's foul that waited on the floored man's kick (plan 67);
+--      then turn.step: the ball's turning, from what steps 4 to 7 did to it
+--      (match/sim/turn.lua: it moves nothing)
 --   8. the mode's rules (sandbox: goals, shots on target, saves, woodwork,
 --      respawn timers, dead-ball check)
 --   9. team match only: perceive.run writes the shared facts the brains
@@ -98,6 +100,7 @@ local rng = require("match.sim.rng")
 local pitch = require("match.sim.pitch")
 local input = require("match.sim.input")
 local events = require("match.sim.events")
+local turn = require("match.sim.turn")
 local ball = require("match.sim.ball")
 local player = require("match.sim.player")
 local dribble = require("match.sim.dribble")
@@ -235,6 +238,8 @@ function M.step(state, inputs, probe)
 	-- 1.
 	state.tick = state.tick + 1
 	events.clear(state)
+	local sb = state.ball
+	local v0x, v0y, v0z, held0 = sb.vx, sb.vy, sb.vz, sb.held_by -- (for match/sim/turn.lua)
 
 	-- 2.
 	if team then
@@ -308,10 +313,13 @@ function M.step(state, inputs, probe)
 	end
 
 	-- 7.
+	sb = state.ball
+	local v1x, v1y, v1z = sb.vx, sb.vy, sb.vz
 	local ball_ok = ball.step(state)
 	kick.after_ball(state)
 	dribble.after_ball(state)
 	keeper.after_ball(state)
+	turn.step(state, v0x, v0y, v0z, v1x, v1y, v1z, held0) -- (the ball's turning, from what all of that did to it)
 
 	-- 8.
 	mode.rules(state, ball_ok)
@@ -363,7 +371,7 @@ local MAYBE_PLAYER_NUMBERS = { "floored", "floor_dir", "run_lock", "chip_wait", 
 	"stride", "stride_step", "ctl_lead", "ctl_l0", "ctl_bump", "ctl_since", "ctl_pace", "ctl_tick", "ctl_ax", "ctl_ay" } -- (the prod: absent in a snapshot from before it)
 local _ = nil -- (plan 79: back_x .. cel_end only while he runs back after a goal; plan 83: up_t)
 local MAYBE_KEEPER_NUMBERS = { "k_take", "k_got", "k_foul", "k_man", "k_owe", "k_vx", "k_back", "k_shot", "k_beat", "k_beat_y", "k_beat_z", "k_fp", "k_fd", "k_ft" } -- (k_fp, k_fd, k_ft: plan 82 B, keeper_feet.lua)
-local MAYBE_BALL_NUMBERS = { "chip_by", "chip_t", "chip_s", "chip_k", "at_long", "at_full", "fly_dn", "fly_drop", "bend", "bend_i", "bend_n", "bend_late", "bar_wait", "at_ux", "at_uy" } -- (plan 67, match/sim/chip.lua; plan 68; plan 69, match/sim/free_kick.lua)
+local MAYBE_BALL_NUMBERS = { "wx", "wy", "wz", "qx", "qy", "qz", "qw", "chip_by", "chip_t", "chip_s", "chip_k", "at_long", "at_full", "fly_dn", "fly_drop", "bend", "bend_i", "bend_n", "bend_late", "bar_wait", "at_ux", "at_uy" } -- (plan 67, match/sim/chip.lua; plan 68; plan 69, match/sim/free_kick.lua)
 
 local HEAD_NUMBERS = { "kind", "t", "n", "m", "dir", "hit", "met", "x", "y", "mx", "my", "v", "z", "s", "c", "vz", "ph", "k", "nd", "nk" } -- (plan 68, match/sim/head.lua: only while he is heading)
 local MAYBE_HEAD_NUMBERS = { "mu" } -- (plan 82 A: absent in a snapshot from before)
