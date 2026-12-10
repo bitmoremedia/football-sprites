@@ -237,6 +237,7 @@ local function layout(self, force)
 	ids[#ids + 1] = "kick"
 	if about then
 		ids[#ids + 1] = "ends"
+		ids[#ids + 1] = "keeper"
 		ids[#ids + 1] = "crosses"
 		ids[#ids + 1] = "stick"
 		ids[#ids + 1] = "view"
@@ -339,6 +340,7 @@ function init(self)
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
 	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true, about = true })
 	button(self, "ends", "GOAL: TOP", { menu = true, about = true })
+	button(self, "keeper", "KEEPER: ON", { menu = true, about = true })
 	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
@@ -448,6 +450,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
 		gui.set_text(self.by_id.crosses.text, message.crosses and "CROSSES: ON" or "CROSSES: OFF")
 		gui.set_text(self.by_id.ends.text, message.down and "GOAL: BOTTOM" or "GOAL: TOP")
+		gui.set_text(self.by_id.keeper.text, message.no_keeper and "KEEPER: OFF" or "KEEPER: ON")
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then

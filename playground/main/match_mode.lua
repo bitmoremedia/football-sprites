@@ -292,6 +292,7 @@ function M.update(self, dt, tools)
 		local c = self.match_dolls[i]
 		local x, y = match.place(S, i, u)
 		local seen = not half_w or (math.abs(x - self.cx) < half_w + OFF_M and math.abs(y - self.cy) < half_h + OFF_M)
+		seen = seen and not match.stood_down(S, i) -- (KEEPER: OFF: the match's ball goes through him)
 		show(c, seen)
 		if seen then
 			drawn = drawn + 1

@@ -157,6 +157,10 @@ takes the team match's (`match.AS_MATCH`).
 - `GOAL: TOP` / `GOAL: BOTTOM` under `MENU` is which goal he shoots at: the
   far one, or the near one seen from behind. The keeper is in that goal and he
   and the ball begin at that end (the match's own swap of ends).
+- `KEEPER: ON` / `KEEPER: OFF` under `MENU` stands the keeper down, to see
+  the ball go into the net: the match's own shooting practice
+  (`keeper.active` 0: he stands still and its ball passes through him), and
+  he is not drawn. It opens on `ON` each time.
 - `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
   and volleys (`FIRE` as it gets to him): the match's own header practice
   (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment

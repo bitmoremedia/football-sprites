@@ -349,6 +349,9 @@ function M.new(opts)
 		S.shot = opts.shot
 		assert(m:set_tuning("keeper.active", 0))
 	end
+	if about and opts.no_keeper then
+		assert(m:set_tuning("keeper.active", 0))
+	end
 	local b = st.ball
 	S.ball = { x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0, vx = 0, vy = 0, wx = 0, wy = 0, q = { 0, 0, 0, 1 }, pq = { 0, 0, 0, 1 } }
 	S.ball.x, S.ball.y, S.ball.z = M.world(S, b.x, b.y, b.z + st.cfg.ball.radius)
@@ -388,6 +391,22 @@ function M.set_down(S, down)
 	if S.about then
 		S.swap = (M.down(S) ~= (down == true)) or nil
 	end
+end
+
+--- NO KEEPER (opts.no_keeper, M.set_keeper; the match's keeper.active, its own "shooting
+-- practice": at 0 its keeper stands still and the ball passes through him). The kick-about
+-- with its keeper stood down, to see the ball go into the net, or playing again.
+function M.set_keeper(S, on)
+	if S.about then
+		assert(S.m:set_tuning("keeper.active", on and 1 or 0))
+	end
+end
+
+--- Is man i a keeper the match has stood down? The ball goes through him: whoever draws
+-- the match leaves him out.
+function M.stood_down(S, i)
+	local p = S.st.players[i]
+	return p ~= nil and p.role == "keeper" and S.st.cfg.keeper.active == 0
 end
 
 --- Is he shooting at the near goal?
