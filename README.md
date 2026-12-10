@@ -528,6 +528,14 @@ played by these footballers.
   `dribble.drag_radius`); `ZONES` shows two rings round your man, white for
   where a loose ball is his (`gather_radius`) and blue for the reach. It
   opens on `STEER`, 3 m, rings on. The buttons go once one is chosen.
+  With `STEER` the ball never comes to him (the owner: "the ball should
+  never move of its own accord until under the control of a player ... this
+  auto moving the player to the ball is working well so make that happen on
+  the white circle too"): a loose ball is his only at his feet, he is run at
+  it all the way there, inside the white ring he goes to it with the stick
+  let go too, and once it is his his foot brings it round to the way the
+  stick points over `dribble.drag_touch_ticks` (6). The computer's men still
+  take a loose ball from `gather_radius`, as they did.
 - Your man does keepie-uppies when you leave him standing with the ball for
   two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a

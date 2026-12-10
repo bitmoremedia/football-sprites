@@ -132,6 +132,21 @@
 --   player.step asks before it moves him by his pad: ANY WAY's own
 --   movement, at his one pace), whatever his stick's exact line. The tick
 --   he has it, or it is no longer there for him, his stick is his again.
+--   THE BALL NEVER COMES TO HIM (the owner, the same day: "I notice the
+--   ball still moves towards the player when it's in the white circle. that
+--   should never happen! the ball should never move of its own accord until
+--   under the control of a player ... this auto moving the player to the
+--   ball is working well so make that happen on the white circle too").
+--   With drag_steer 1 a person's man does not gather from gather_radius at
+--   all: a free ball is his only at his feet (within carry_distance of his
+--   centre, or his body), where running at it puts it on his carry spot.
+--   He is run at it all the way there; and within gather_radius he goes to
+--   it by himself, his stick let go too (pushed away from it he leaves it,
+--   as in the rest of drag_radius). Once it is his, it is his foot that
+--   moves it: over drag_touch_ticks it is brought from where he met it to
+--   the carry spot of the way his stick now points, quickly at first (HE
+--   DRAGS IT IN's writing of it, with 1 - (1 - u) * (1 - u) for its share;
+--   p.drag_out 1 says so).
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -702,9 +717,10 @@ local function pin(state, p, b, dist)
 end
 
 -- HE DRAGS IT IN (see the header): he has it, where it lies, with what it had.
-local function drag_begin(state, p, b, vx, vy)
-	local n = whole(state.cfg.dribble.drag_ticks or 0, 1)
+local function drag_begin(state, p, b, vx, vy, touch)
+	local n = touch or whole(state.cfg.dribble.drag_ticks or 0, 1)
 	p.drag, p.drag_n = n, n
+	p.drag_out = touch and 1 or 0 -- (a touch at his feet: quickly at first)
 	p.drag_tick = state.tick
 	p.drag_x, p.drag_y = b.x, b.y
 	p.drag_vx, p.drag_vy = vx, vy
@@ -720,6 +736,9 @@ local function drag(state, p, b, wasx, wasy)
 	local n, left = p.drag_n, p.drag
 	local u = (n - left + 1) / n
 	local w = u * u * (3 - 2 * u)
+	if p.drag_out == 1 then
+		w = 1 - (1 - u) * (1 - u)
+	end
 	p.drag = left - 1
 	-- its own point runs on with what it had, less and less
 	p.drag_x, p.drag_y = p.drag_x + p.drag_vx * dt * (1 - u), p.drag_y + p.drag_vy * dt * (1 - u)
@@ -1508,9 +1527,10 @@ end
 function M.steer(state, p, dir, pad)
 	local cfg = state.cfg
 	local dc = cfg.dribble
-	if (dc.drag_steer or 0) < 1 or dc.sticky < 1 or dir == nil or dir < 1 or dir > 8 then
+	if (dc.drag_steer or 0) < 1 or dc.sticky < 1 then
 		return nil
 	end
+	local pushed = dir ~= nil and dir >= 1 and dir <= 8
 	local b = state.ball
 	if b.owner ~= 0 or b.held_by ~= 0 or b.in_goal ~= 0 or p.touch_cooldown > 0 or not (b.z <= dc.gather_height) then
 		return nil
@@ -1529,6 +1549,9 @@ function M.steer(state, p, dir, pad)
 	if not (far > reach) or not (dd <= far * far) or not persons(state, p) then
 		return nil
 	end
+	if not pushed and not (dd <= reach * reach) then
+		return nil -- (his stick let go: only to a ball within gather_radius)
+	end
 	if M.shot_through_him(state, p) or (M.no_deflect(cfg) and M.not_there(state, p)) or M.cut_off(state, p) or cut_zone(state, p, b, reach, body) ~= reach then
 		return nil
 	end
@@ -1541,12 +1564,14 @@ function M.steer(state, p, dir, pad)
 		return nil
 	end
 	tx, ty = tx / n, ty / n
-	local sx, sy = pad.ux, pad.uy
-	if sx == nil then
-		sx, sy = trig.dir_vec(dir)
-	end
-	if not (tx * sx + ty * sy > 0) then
-		return nil -- (pushed away from it: he leaves it)
+	if pushed then
+		local sx, sy = pad.ux, pad.uy
+		if sx == nil then
+			sx, sy = trig.dir_vec(dir)
+		end
+		if not (tx * sx + ty * sy > 0) then
+			return nil -- (pushed away from it: he leaves it)
+		end
 	end
 	local way = trig.dir_index(tx, ty)
 	if way < 1 then
@@ -1606,8 +1631,19 @@ function M.step(state, p, swinging)
 	end
 	-- (HE DRAGS IT IN: a person's man reaches further)
 	local far = reach
-	if dc.sticky >= 1 and (dc.drag_steer or 0) < 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
-		far = length(dc.drag_radius)
+	local run_on = false
+	if dc.sticky >= 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
+		if (dc.drag_steer or 0) >= 1 then
+			-- HE IS RUN ONTO IT, THE BALL NEVER COMES TO HIM: his only at his feet
+			run_on = true
+			reach = length(dc.carry_distance)
+			if reach < body then
+				reach = body
+			end
+			far = reach
+		else
+			far = length(dc.drag_radius)
+		end
 	end
 	local range = far + closing * dt
 	if not (rx * rx + ry * ry <= range * range) then
@@ -1662,6 +1698,9 @@ function M.step(state, p, swinging)
 				if dragged then
 					drag_begin(state, p, b, vx0, vy0)
 					e.drag = true
+				elseif run_on and not by_body then
+					-- (his foot brings it round to the way his stick points)
+					drag_begin(state, p, b, vx0, vy0, whole(dc.drag_touch_ticks or 0, 1))
 				end
 				if by_body then
 					e.body = true
