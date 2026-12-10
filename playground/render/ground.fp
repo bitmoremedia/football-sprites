@@ -14,12 +14,12 @@
 // It is GRASS, NOT A DRAWING OF IT (the owner, 10 Dec 2026: "the edges of the lines of the
 // two grass tone patterns should not be so straight", and of a first go at that: "too wavey
 // and predictable ... needs to look organic and slightly less uniform, the grass pattern
-// is too intense and blurry too. needs to be subtle"). How far to take it is ON TRIAL
-// (look_a and look_b, which LOOK under MENU sets): where one band meets the next the edge
-// can stray, be ragged with the tufts along it and be soft, and the mowing can show more in
-// some places than others. What it costs a phone is counted in lookups of noise for each
-// bit of grass: 4 as it was, up to 8 with everything on, so the look that is chosen should
-// then be made with as few as will do. Over it, the
+// is too intense and blurry too. needs to be subtle"). So, by look_a and look_b (the owner
+// chose these of four looks tried: "C is best"): where one band meets the next the edge
+// strays, is ragged with the tufts along it and is a little soft, and the mowing shows more
+// in some places than others. What it costs a phone is counted in lookups of noise for
+// each bit of grass: 4 as it was, about 8 now, and it has yet to be made with as few as
+// will do (its two greens are still on trial: COLOUR under MENU). Over it, the
 // lines of football-game's pitch at this world's scale (main/main.script sets them from
 // play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
 // it runs along y.
@@ -46,7 +46,7 @@ uniform fs_uniforms
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
-    // ON TRIAL (LOOK under MENU, main/main.script's LOOKS), until the owner has chosen one:
+    // (the owner's choice of four looks, 10 Dec 2026: "C is best")
     highp vec4 look_a;    // a band's edge: how far it strays, how far the tufts along it push it, how soft it is; the grain's strength
     highp vec4 look_b;    // the tufts' share of the grain, how unevenly the mowing shows, how much the patches' colour differs, the patches' strength
 };
