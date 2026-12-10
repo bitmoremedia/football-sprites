@@ -89,20 +89,16 @@ local GROUND = "/ground#model"
 -- chosen is kept between visits.
 local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal" }
 local GRASS = "checks"
--- ON TRIAL: the grass's two greens (render/ground.fp's grass and mow). COLOUR under MENU
--- goes round them so the owner can say which, and what to change; when one is chosen its
--- numbers go into render/ground.material and this and the button go. They come from
--- measuring the grass in 19 photographs of real, well kept pitches (10 Dec 2026): its hue
--- there is 71 to 112 and most often about 84 (ours was 110: a purer, bluer green than
--- nearly all of them), it is about as strong a colour as ours (0.54 of the way from grey;
--- ours 0.50) but darker, and where the mowing shows clearly the darker tone is 0.88 to
--- 0.93 as bright as the lighter (ours 0.82) and the same hue.
+-- ON TRIAL: how much darker the darker of the grass's two tones is than the lighter (the
+-- owner, 10 Dec 2026: "i'm still wondering if the difference between the two ... is too
+-- harsh ... just change the darker one maybe"). TONES under MENU goes round them; when
+-- one is chosen its numbers go into render/ground.material's mow and this and the button
+-- go. Each is named by how much less bright the darker tone is; the lighter is not changed.
 local LOOKS = {
-	{ name = "NOW", grass = { 0.35, 0.6, 0.3 }, mow = { 0.27, 0.495, 0.245 } }, -- as it was: a pure green (hue 110), the darker tone 0.82 as bright as the lighter
-	{ name = "SOFT", grass = { 0.379, 0.590, 0.336 }, mow = { 0.328, 0.525, 0.289 } }, -- the same green, a little greyer, the tones closer (0.89)
-	{ name = "REAL", grass = { 0.435, 0.580, 0.290 }, mow = { 0.369, 0.510, 0.245 } }, -- the yellower green of real pitches in photographs (hue 90), as strong, the tones 0.88
-	{ name = "MUTED", grass = { 0.432, 0.560, 0.358 }, mow = { 0.373, 0.500, 0.310 } }, -- between the two in hue, a good deal greyer, the tones 0.89
-	{ name = "SUNNY", grass = { 0.503, 0.630, 0.283 }, mow = { 0.425, 0.550, 0.237 } }, -- a pitch in the sun: yellower again and brighter, the tones 0.87
+	{ name = "12%", mow = { 0.369, 0.510, 0.245 } }, -- as chosen with the greens
+	{ name = "9%", mow = { 0.386, 0.527, 0.256 } },
+	{ name = "6%", mow = { 0.402, 0.545, 0.267 } },
+	{ name = "4%", mow = { 0.413, 0.557, 0.275 } }, -- only just there
 }
 local LOOK = 1
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
@@ -397,11 +393,10 @@ local function keep(self)
 	end
 end
 
--- (on trial) the grass in LOOKS[i]'s greens
+-- (on trial) the grass with LOOKS[i]'s darker tone
 local function look(self, i)
 	local l = LOOKS[i] or LOOKS[LOOK]
 	self.look = LOOKS[i] and i or LOOK
-	go.set(GROUND, "grass", vmath.vector4(l.grass[1], l.grass[2], l.grass[3], 1))
 	local mown = go.get(GROUND, "mow") -- (its w is how wide a band is)
 	go.set(GROUND, "mow", vmath.vector4(l.mow[1], l.mow[2], l.mow[3], mown.w))
 end
