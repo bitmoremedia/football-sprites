@@ -12,7 +12,9 @@
 -- that many times taller: the game's view, whose ground is as long up the screen as it is
 -- wide across it.
 
-local GRASS = vmath.vector4(90 / 255, 160 / 255, 63 / 255, 1)
+-- (the lighter of the grass's two greens, render/ground.material's grass: behind him where
+-- there is no grass, as in SHOW POSES; web/page.css has it too, round the picture)
+local GRASS = vmath.vector4(0.435, 0.58, 0.29, 1)
 
 function init(self)
 	self.doll = render.predicate({ "doll" })
