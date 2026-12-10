@@ -194,6 +194,42 @@ function M.replay_end(self)
 	self.match_part = 1
 end
 
+--- The replay being shown as a NOTE (play/replay.lua: it can be opened again elsewhere, at
+-- this tick): its text, and a few plain facts about it for whoever reads the note
+function M.replay_note(self)
+	local S = self.match
+	local note = M.replaying(self) and replay.note(S)
+	if not note then
+		return nil
+	end
+	local at, first, last, goal = replay.where(S)
+	local b = S.st.ball
+	local facts = {
+		mode = S.about and "CONTROL HIM" or "11 v 11",
+		["at tick"] = tostring(at),
+		["at"] = ("%.1f s before the replay's end"):format((last - at) / match.ticks / match.SPEED),
+		["replay ticks"] = ("%d to %d"):format(first, last),
+		["score"] = (match.label(S):gsub("%s+", " ")),
+		["ball"] = ("%.1f, %.1f, %.1f m (along, across, up)"):format(b.x, b.y, b.z),
+	}
+	if goal then
+		facts["goal at tick"] = tostring(goal)
+	end
+	return replay.text(note), facts
+end
+
+--- Open a note (as play/replay.lua reads it) in the match that is on, which must have
+-- been begun as the note's was: its replay, stopped at the tick the note was made on.
+-- True and whether the match there is exactly the note's, or false and why.
+function M.replay_open(self, note)
+	local ok, same = replay.open(self.match, note)
+	if ok then
+		self.replay = { paused = true, speed = 3, shown = false }
+		self.match_part = 1
+	end
+	return ok, same
+end
+
 --- One of a replay's buttons: "play" (run it, or stop it where it is; from its start
 -- again if it has run), "start", "back" and "fwd" (a tick, and it stops there), "speed"
 -- (the next of SPEEDS)

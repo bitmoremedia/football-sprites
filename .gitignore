@@ -8,3 +8,5 @@ __pycache__/
 # the playground (Defold): build output, and the engine unzipped from the editor
 playground/build/
 .internal/
+# replay notes sent from the page (tools/serve_web.py): an inbox, not source
+notes/

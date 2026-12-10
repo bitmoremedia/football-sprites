@@ -235,8 +235,8 @@ local function layout(self, force)
 	place(B.replay, W - r - m - 84 * u - gap - 46 * u, top - ih - gap, 84 * u + gap + 46 * u, ih, 1.1 * u)
 	do
 		local rows = { { { "rp_start", 56 }, { "rp_back", 56 }, { "rp_play", 76 }, { "rp_fwd", 56 }, { "rp_speed", 76 } },
-			{ { "rp_cam", 150 }, { "rp_zoom_out", 56 }, { "rp_zoom_in", 56 }, { "rp_live", 76 } } }
-		local s = math.min(1, (W - l - r - 2 * m) / (356 * u))
+			{ { "rp_cam", 130 }, { "rp_zoom_out", 46 }, { "rp_zoom_in", 46 }, { "rp_note", 64 }, { "rp_live", 60 } } }
+		local s = math.min(1, (W - l - r - 2 * m) / (370 * u))
 		for n, row in ipairs(rows) do
 			local wide = (#row - 1) * gap
 			for _, it in ipairs(row) do
@@ -386,6 +386,7 @@ function init(self)
 	button(self, "rp_cam", "CAMERA: GAME", { replay = true })
 	button(self, "rp_zoom_out", "Z -", { replay = true, hold = true, cmd = "zoom_out" })
 	button(self, "rp_zoom_in", "Z +", { replay = true, hold = true, cmd = "zoom_in" })
+	button(self, "rp_note", "NOTE", { replay = true })
 	button(self, "rp_live", "LIVE", { replay = true })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })

@@ -191,6 +191,69 @@ local function replay_over(self)
 	replay_ended(self)
 end
 
+-- A REPLAY'S NOTE (its NOTE button): a comment on the moment the replay stands at, sent
+-- with the replay itself (play/replay.lua's note) to whoever serves the page, who keeps
+-- it (tools/serve_web.py: notes/ in the checkout; tools/replay_note.lua opens one again).
+-- The page asks for the comment and posts it; the name bar says how that went.
+local NOTE_ASK = [[(function () { var t = window.prompt("Comment on this moment of the replay:", ""); return t === null ? "" : t; })()]]
+local NOTE_SEND = [[(function (body) {
+	window.playground_note = "sending";
+	fetch("note", { method: "POST", headers: { "Content-Type": "application/json" }, body: body })
+		.then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); })
+		.then(function (t) { window.playground_note = "sent " + t.trim(); })
+		.catch(function () { window.playground_note = "failed"; });
+})]]
+
+-- text as a string of JSON's, and of JavaScript's
+local function quoted(text)
+	return '"' .. tostring(text):gsub('[%c"\\]', function(c)
+		return ("\\u%04x"):format(c:byte())
+	end) .. '"'
+end
+
+local function note_say(self, what, frames)
+	self.note_said, self.note_until = what, self.frame + frames
+end
+
+local function note_send(self)
+	local text, facts = match_mode.replay_note(self)
+	if not text then
+		return
+	end
+	if not html5 then
+		note_say(self, "NOTE: FROM THE PAGE ONLY", 150)
+		return
+	end
+	local comment = self.note_text or html5.run(NOTE_ASK) -- (note_text: a test's, in place of asking)
+	if comment == "" then
+		return -- (nothing said, or it was put away)
+	end
+	facts.camera = self.note_camera or ""
+	local list = {}
+	for k, v in pairs(facts) do
+		list[#list + 1] = quoted(k) .. ":" .. quoted(v)
+	end
+	local body = '{"text":' .. quoted(comment) .. ',"summary":{' .. table.concat(list, ",") .. '},"context":' .. quoted(text) .. "}"
+	html5.run(NOTE_SEND .. "(" .. quoted(body) .. ")")
+	self.note_wait = true
+	note_say(self, "NOTE: SENDING", 900)
+end
+
+-- how the sending went, when the page knows
+local function note_heard(self)
+	if not self.note_wait or self.frame % 10 ~= 0 or not html5 then
+		return
+	end
+	local said = html5.run("window.playground_note || ''")
+	if said:sub(1, 4) == "sent" then
+		self.note_wait = nil
+		note_say(self, "NOTE SENT", 180)
+	elseif said == "failed" then
+		self.note_wait = nil
+		note_say(self, "NOTE NOT SENT", 300)
+	end
+end
+
 -- a replay's next camera
 local function replay_camera(self)
 	local rp = self.replay
@@ -500,6 +563,9 @@ local function hud(self)
 	if self.crowd then
 		name = ("%d  %.1f ms  %.0f fps"):format(#self.crowd + 1, self.pose_ms or 0, self.fps or 0)
 	end
+	if self.note_said and self.frame < (self.note_until or 0) then
+		name = self.note_said -- (how a replay's note went)
+	end
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
@@ -552,6 +618,12 @@ local function command(self, id, amount, said)
 		keep(self)
 	elseif id == "rp_live" then
 		replay_over(self)
+	elseif id == "rp_note" then
+		if match_mode.replaying(self) then
+			self.replay.paused, self.replay.shown = true, false -- (it stops at the moment, and stays)
+			self.note_camera = camera_name(self)
+			note_send(self)
+		end
 	elseif id == "rp_cam" then
 		if match_mode.replaying(self) then
 			replay_camera(self)
@@ -787,7 +859,30 @@ function init(self)
 			since = cfg("net_since", -1) >= 0 and cfg("net_since", 0) or nil, speed = cfg("net_speed", 30) }
 	end
 	self.ball_times = cfg("ball", nil) -- (for pictures: the match's ball of that radius in its metres, play/match.lua BALL)
-	if cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
+	self.note_text = cfg("note_text", nil) and tostring(cfg("note_text", "")) or nil -- (for a test of NOTE: the comment, not asked for)
+	local note_name = tostring(cfg("note", "")):match("^[%w%-]+$")
+	if note_name then
+		-- (for pictures of a replay NOTE: notes/NAME.tape.lua beside the page is opened, in a
+		-- match begun as its was, and stood at the tick it was made on, or note_tick; rp_cam
+		-- as above. tools/note_shot.sh)
+		local text = html5 and html5.run('(function () { var x = new XMLHttpRequest(); x.open("GET", "notes/' .. note_name .. '.tape.lua", false); x.send(); return x.status === 200 ? x.responseText : ""; })()') or ""
+		local note = require("play.replay").read(text)
+		if note then
+			self.human = note.human == true
+			matching(self, true, note.about == true)
+			local ok, same = match_mode.replay_open(self, note)
+			print(("NOTE %s opened=%s exactly=%s"):format(note_name, tostring(ok), tostring(same)))
+			if ok then
+				replay_began(self)
+				if cfg("note_tick", -1) >= 0 then
+					require("play.replay").seek(self.match, cfg("note_tick", 0))
+				end
+				for _ = 2, cfg("rp_cam", 1) do
+					replay_camera(self)
+				end
+			end
+		end
+	elseif cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true, cfg("about", 0) == 1)
 		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
@@ -822,6 +917,7 @@ function update(self, dt)
 	if self.match then
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
+		note_heard(self)
 		if match_mode.replaying(self) then
 			if not self.replay_was then
 				replay_began(self) -- (a goal's, shown by itself)
@@ -857,6 +953,9 @@ function update(self, dt)
 				command(self, "rp_cam")
 				command(self, "rp_play")
 				self.smoke_rp.camera = camera_name(self)
+				local text, facts = match_mode.replay_note(self)
+				local note = text and require("play.replay").read(text)
+				self.smoke_rp.note = note ~= nil and note.at == self.match.st.tick and facts.mode == "CONTROL HIM" and #text
 			elseif self.frame == at + 24 and self.smoke_rp then
 				self.smoke_rp.ran = self.match.st.tick
 				command(self, "rp_live")
@@ -864,8 +963,8 @@ function update(self, dt)
 			end
 			if self.frame >= self.smoke then
 				local rp = self.smoke_rp or {}
-				print(("ABOUT REPLAY began=%s back=%s camera=%s live_again=%s"):format(tostring(rp.began), tostring(rp.back), tostring(rp.camera), tostring(rp.same)))
-				assert(rp.began and rp.back == 5 and rp.same, "the replay")
+				print(("ABOUT REPLAY began=%s back=%s camera=%s live_again=%s note_bytes=%s"):format(tostring(rp.began), tostring(rp.back), tostring(rp.camera), tostring(rp.same), tostring(rp.note)))
+				assert(rp.began and rp.back == 5 and rp.same and rp.note, "the replay")
 				local st = self.match.st
 				print(match_mode.report(self))
 				print(("ABOUT MENU any_way=%d bar=%.2f goal=%.2f leap_10=%.1f man=%.1f,%.1f"):format(st.cfg.sandbox.any_way, st.cfg.pitch.bar_height, st.cfg.pitch.goal_width,

@@ -182,6 +182,19 @@ takes the team match's (`match.AS_MATCH`).
   five in a goal's own replay keeps it until `LIVE`. For pictures:
   `rp=0.5&rp_cam=3` stands a replay half a second from its end, seen from its
   third camera.
+- REPLAY NOTES: a comment on a moment of a replay, sent with the replay
+  itself. `NOTE`, among a replay's buttons, stops it there, asks for the
+  comment and posts both to whoever serves the page (`tools/serve_web.py`),
+  who keeps them in `notes/` in the checkout (not in git, not served):
+  `NAME.md`, the comment with the tick, the mode, the camera, the commit and
+  the build; and `NAME.tape.lua`, the replay as text (the match as it stood
+  before the replay and every tick's pad since: `play/replay.lua`'s note).
+  The name bar says `NOTE SENT`, or `NOTE NOT SENT`. To look into one:
+  `luajit tools/replay_note.lua notes/NAME` prints the comment and the match
+  tick by tick round that moment (and whether this checkout's match is
+  exactly the one the note was made by: if not, check out the note's commit);
+  `tools/note_shot.sh notes/NAME out.png [TICK] [CAMERA]` is a still of it
+  from the built page. A note is only ever read as a table, never run.
 - `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
   and volleys (`FIRE` as it gets to him): the match's own header practice
   (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment

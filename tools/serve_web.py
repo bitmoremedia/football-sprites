@@ -6,11 +6,86 @@
 python -m http.server sends no caching rules, and a browser may then go on showing a
 page it has for the best part of an hour without asking for it again. Every answer
 from this one says no-store, so the plain address always gives what is in the folder.
+
+REPLAY NOTES. The page's NOTE button (a replay's, playground/main/main.script) POSTs to
+/note: { "text": the comment, "summary": { a few plain facts }, "context": the replay as
+text (playground/play/replay.lua's note) }. Each is kept in the checkout's notes/ folder
+(not served, and not in git) under a name made here from the time: NAME.md, the comment
+and the facts, with the commit and the build it was made on, and NAME.tape.lua, the
+replay. tools/replay_note.lua reads them. Nothing in a note is run or trusted here: it is
+only written down, and no more than NOTE_MOST bytes of one, NOTES_MOST of them all.
 """
 
 import functools
 import http.server
+import json
+import os
+import re
+import subprocess
 import sys
+import time
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NOTES = os.path.join(REPO, "notes")
+NOTE_MOST = 8 * 1024 * 1024
+NOTES_MOST = 1024 * 1024 * 1024
+
+
+def plain(value, most):
+    """A value from a note as one line of text: nothing but what can be printed."""
+    text = value if isinstance(value, str) else json.dumps(value)
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", text)[:most]
+
+
+def git(*args):
+    try:
+        return subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def keep_note(body, folder):
+    """Write a note down. Returns its name."""
+    note = json.loads(body)
+    if not isinstance(note, dict):
+        raise ValueError("not a note")
+    comment = note.get("text")
+    context = note.get("context")
+    summary = note.get("summary")
+    if not isinstance(comment, str) or not isinstance(context, str) or not isinstance(summary, dict):
+        raise ValueError("not a note")
+    os.makedirs(NOTES, exist_ok=True)
+    held = sum(e.stat().st_size for e in os.scandir(NOTES) if e.is_file())
+    if held + len(body) > NOTES_MOST:
+        raise ValueError("the notes folder is full")
+    name = time.strftime("%Y%m%d-%H%M%S")
+    n = 1
+    while os.path.exists(os.path.join(NOTES, name + ".md")):
+        n += 1
+        name = time.strftime("%Y%m%d-%H%M%S") + "-%d" % n
+    build = ""
+    try:
+        with open(os.path.join(folder, "build.txt")) as f:
+            build = plain(f.read().strip(), 40)
+    except OSError:
+        pass
+    lines = [
+        "# Replay note " + name,
+        "",
+        "- when: " + time.strftime("%Y-%m-%d %H:%M:%S"),
+        "- commit: %s%s" % (git("rev-parse", "--short", "HEAD") or "?", " (with changes not committed)" if git("status", "--porcelain") else ""),
+        "- build: " + build,
+    ]
+    for key in sorted(summary):
+        lines.append("- %s: %s" % (plain(str(key), 40), plain(summary[key], 200)))
+    lines += ["- tape: notes/%s.tape.lua (luajit tools/replay_note.lua notes/%s)" % (name, name), "", "## Comment", ""]
+    # (the comment keeps its lines; nothing else of it but what can be printed)
+    lines += [plain(line, 2000) for line in comment[:20000].splitlines()] or [""]
+    with open(os.path.join(NOTES, name + ".tape.lua"), "w", encoding="utf-8") as f:
+        f.write(context)
+    with open(os.path.join(NOTES, name + ".md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return name
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -19,6 +94,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         del self.headers["If-Modified-Since"]
         del self.headers["If-None-Match"]
         return super().send_head()
+
+    def do_POST(self):
+        if self.path.split("?")[0].rstrip("/") != "/note":
+            self.send_error(404)
+            return
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            if size <= 0 or size > NOTE_MOST:
+                raise ValueError("too big")
+            name = keep_note(self.rfile.read(size).decode("utf-8"), self.directory)
+        except (ValueError, OSError, UnicodeDecodeError) as why:
+            self.send_error(400, plain(str(why), 100))
+            return
+        answer = name.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+        print("serve_web.py: a replay note, notes/%s.md" % name, flush=True)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, max-age=0")

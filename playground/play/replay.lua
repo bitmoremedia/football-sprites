@@ -25,6 +25,16 @@
 --   replay.where(S)                the tick it is at, its first, its last, the goal's (or nil)
 --   replay.finish(S)               back to the match as it was
 --
+-- A NOTE is a replay to be kept, or sent to somebody, and shown again somewhere else: the
+-- match as it stood before the replay's first tick and the tape from there to its last,
+-- as plain data (replay.note), written out as text that is a Lua table (replay.text) and
+-- read back without running anything of it (replay.read). replay.open puts a match made
+-- the same way (CONTROL HIM or the 11 v 11 match, with or without somebody at the pad)
+-- into that replay, at the tick the note was made on.
+--   replay.note(S)                 the replay being shown, as a note
+--   replay.text(note)              ... as text;  replay.read(text) the note again, or nil and why
+--   replay.open(S, note)           S into that replay; true and whether its match is exactly the note's
+--
 -- Plain Lua: it runs in the engine and in a test alike.
 
 local M = {}
@@ -285,6 +295,140 @@ function M.where(S)
 		return nil
 	end
 	return S.st.tick, P.first, P.last, P.goal
+end
+
+--- The replay being shown, as a note: plain data, all of it the match's own and the tape's.
+-- at = the tick it stands on (and the match's hash there, to know it again by).
+function M.note(S)
+	local T = S.tape
+	local P = T and T.play
+	if not P then
+		return nil
+	end
+	local key
+	for _, k in ipairs(T.keys) do
+		if k.tick < P.first and (not key or k.tick > key.tick) then
+			key = k
+		end
+	end
+	key = key or T.keys[1]
+	local note = {
+		version = 1, about = S.about == true, human = S.human == true,
+		at = S.st.tick, first = P.first, last = P.last, goal = P.goal, hash_at = S.m:hash(),
+		key_tick = key.tick, snap = key.snap, mx = {}, my = {}, bits = {}, writes = {},
+	}
+	for t = key.tick + 1, P.last do
+		local i = t - key.tick
+		note.mx[i], note.my[i], note.bits[i] = T.mx[t] or 0, T.my[t] or 0, T.bits[t] or 0
+	end
+	for _, w in ipairs(T.writes) do
+		if w.at >= key.tick and w.at < P.last then
+			note.writes[#note.writes + 1] = { at = w.at, path = w.path, value = w.value }
+		end
+	end
+	return note
+end
+
+-- a value as Lua text: numbers exactly, strings quoted, tables all the way down
+local function text(v, out)
+	local kind = type(v)
+	if kind == "number" then
+		if v ~= v then
+			out[#out + 1] = "0/0"
+		elseif v == math.huge then
+			out[#out + 1] = "1/0"
+		elseif v == -math.huge then
+			out[#out + 1] = "-1/0"
+		elseif v == floor(v) and v > -1e15 and v < 1e15 then
+			out[#out + 1] = ("%d"):format(v)
+		else
+			out[#out + 1] = ("%.17g"):format(v)
+		end
+	elseif kind == "string" then
+		out[#out + 1] = ("%q"):format(v)
+	elseif kind == "boolean" then
+		out[#out + 1] = v and "true" or "false"
+	elseif kind == "table" then
+		out[#out + 1] = "{"
+		local n = #v
+		for i = 1, n do
+			text(v[i], out)
+			out[#out + 1] = ","
+		end
+		for k, x in pairs(v) do
+			if not (type(k) == "number" and k >= 1 and k <= n and k == floor(k)) then
+				out[#out + 1] = "["
+				text(k, out)
+				out[#out + 1] = "]="
+				text(x, out)
+				out[#out + 1] = ","
+			end
+		end
+		out[#out + 1] = "}"
+	else
+		out[#out + 1] = "nil"
+	end
+end
+
+--- A note as text: a Lua table, and nothing else
+function M.text(note)
+	local out = {}
+	text(note, out)
+	return table.concat(out)
+end
+
+--- The note that text is, or nil and why. The text is read as a table and nothing of it
+-- is run: it is given nothing to call, and compiled code is refused.
+function M.read(s)
+	if type(s) ~= "string" or s:byte(1) == 27 then
+		return nil, "not a note"
+	end
+	local f, why = loadstring("return " .. s, "=note")
+	if not f then
+		return nil, why
+	end
+	setfenv(f, {})
+	local ok, note = pcall(f)
+	if not ok or type(note) ~= "table" or note.version ~= 1 or type(note.snap) ~= "table" or type(note.bits) ~= "table" then
+		return nil, ok and "not a note" or tostring(note)
+	end
+	return note
+end
+
+--- S (a match made as the note's was: play/match.lua's new with its about and human) into
+-- the note's replay, at the tick the note was made on. True, and whether the match there
+-- is exactly the note's (false: this build's match is not the one the note was made by);
+-- or false and why.
+function M.open(S, note)
+	local T = S.tape
+	if not T then
+		return false, "no tape"
+	end
+	if (S.about == true) ~= (note.about == true) or (S.human == true) ~= (note.human == true) then
+		return false, "the note is of another kind of match"
+	end
+	local ok, why = S.m:restore(note.snap)
+	if not ok then
+		return false, why
+	end
+	S.st = S.m:state()
+	S.events = {}
+	T.mx, T.my, T.bits, T.writes, T.goal_at, T.goal_shown = {}, {}, {}, {}, note.goal, true
+	for i = 1, #note.bits do
+		local t = note.key_tick + i
+		T.mx[t], T.my[t], T.bits[t] = note.mx[i], note.my[i], note.bits[i]
+	end
+	for _, w in ipairs(note.writes or {}) do
+		T.writes[#T.writes + 1] = { at = w.at, path = w.path, value = w.value }
+	end
+	local key = whole(S)
+	T.keys = { key }
+	T.play = {
+		first = note.first, last = note.last, goal = note.goal, live = key, near = {}, fine = {},
+		near_every = max(M.NEAR, math.ceil((note.last - note.first) / M.NEAR_MOST)),
+	}
+	M.seek(S, note.at)
+	return true, S.m:hash() == note.hash_at
 end
 
 --- Back to the match as it was when the replay began
