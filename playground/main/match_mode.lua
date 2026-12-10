@@ -194,7 +194,7 @@ function M.update(self, dt, tools)
 	end
 	local ticked = now()
 	local u, game = self.match_part, self.game
-	local bx, by, bz, bq = match.ball_shown(S, u) -- (where the match has it; bigger than the match's)
+	local bx, by, bz, bq = match.ball(S, u) -- (where the match has it, and S.size makes it the match's size)
 
 	-- the camera, after the ball: a little ahead of where it is going, and never off the pitch
 	local vx, vy = match.ball_pace(S)

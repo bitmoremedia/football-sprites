@@ -500,7 +500,7 @@ function M.pose(S, i, u)
 		end
 		if on > 0.001 then
 			local K = kick.tune
-			local big = (S.size - 1) * S.r
+			local big = S.r * (1 - 1 / S.size) -- (how much more the match's ball's radius is than the model's own)
 			r.pitch = r.pitch + 3 * on
 			p.head.nod = p.head.nod + 18 * on
 			local A = rig.bones(p)[14] -- (his right ankle, as the pose has it)

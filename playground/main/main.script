@@ -632,7 +632,7 @@ function init(self)
 	self.match_end = cfg("end", 0)
 	self.match_end = (self.match_end == 1 or self.match_end == 2 or self.match_end == 3) and self.match_end or nil
 	self.crosses = cfg("crosses", 0) == 1
-	self.ball_times = cfg("ball", nil) -- (for pictures: the ball drawn that many times the match's own, play/match.lua BALL)
+	self.ball_times = cfg("ball", nil) -- (for pictures: the match's ball of that radius in its metres, play/match.lua BALL)
 	if cfg("match", 0) == 1 or cfg("about", 0) == 1 then -- (about = 1: CONTROL HIM, the match's kick-about)
 		self.match_demo = cfg("demo", nil) ~= nil -- (for pictures: the pad plays by itself, play/match.lua demo)
 		matching(self, true, cfg("about", 0) == 1)

@@ -139,8 +139,8 @@ do
 			same = same and (type(was) ~= "number" or near(Q[key], want, 1e-9))
 		end
 		check(same, ("goals %.2f times the size and %.2f times taller: between the posts by the first, under the bar by both, and the posts' thickness, the nets' depth and the pitch as they were"):format(try[1], try[2]))
-		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, 0.9, 1e-9),
-			"and the match plays to that goal")
+		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, 3 * match.BALL, 1e-9),
+			"and the match plays to that goal (its net three of its ball's radii deep, 1.14 m: football-game's 0.9 m is less than that)")
 		local _, _, tgoals = match.pitch(T)
 		check(near(tgoals[1].post, (5.5 * try[1] + 0.18) * T.k, 1e-9) and near(tgoals[1].top, (3.17 * try[1] * try[2] + 0.18) * T.k, 1e-9), "and it is drawn that size")
 		-- what goes with the bar: a held shot, the shots at the bar and a free kick's dip are as
@@ -161,8 +161,12 @@ do
 		local r = g.post_radius
 		local tall = up * (g.bar_height + r) + r + deep * r
 		local wide = 2 * (g.goal_half_width + 2 * r)
-		check(near(tall / 2.2535, 70 / 47, 0.01) and near(wide / tall, 283 / 70, 0.02),
-			("the goal is the owner's drawing's on the screen: 1.49 times a man tall, 4.04 times as wide as tall (%.3f, %.3f)"):format(tall / 2.2535, wide / tall))
+		-- and then 10% bigger both ways (GOAL_MORE): 14.13 m between the posts, 4.28 m under the bar
+		local more = match.GOAL_MORE
+		check(more == 1.1 and near(2 * g.goal_half_width, 12.848 * more, 0.005) and near(g.bar_height, 3.895 * more, 0.005),
+			("the goal's mouth is the owner's drawing's and 10%% more both ways: 14.13 m by 4.28 m (%.3f, %.3f)"):format(2 * g.goal_half_width, g.bar_height))
+		check(near(tall / 2.2535, 1.62, 0.01) and near(wide / tall, 4.07, 0.01),
+			("on the screen its frame is 1.62 times a man tall, and 4.07 times as wide as tall (the drawing's: 1.49 and 4.04) (%.3f, %.3f)"):format(tall / 2.2535, wide / tall))
 		local kc = S.st.cfg.keeper
 		check(kc.leap_speed_1 == match.GOAL_KEEPER.leap_speed_1 and kc.leap_speed_10 == match.GOAL_KEEPER.leap_speed_10 and kc.rise_over == match.GOAL_KEEPER.rise_over,
 			"the match's keepers are the ones set for that goal (GOAL_KEEPER)")
@@ -235,12 +239,12 @@ do
 		local _, _, own = held_shots(nil, 5)
 		local _, _, was = held_shots({ keeper = { leap_speed_1 = 5.9, leap_speed_10 = 12, rise_over = 0.3 } }, 5)
 		local _, _, best = held_shots(nil, 10)
-		check(own < was - 3 and own < 0.5 * n and best < 0.12 * n,
+		check(own < was - 3 and own < 0.5 * n and best < 0.2 * n,
 			("the match's keeper, rated 5, lets in %d of %d held shots at its goal where football-game's keeper lets in %d; rated 10, %d"):format(own, n, was, best))
 	end
 	check(#S.men == 22, "22 men")
 	local bx, by, bz = match.ball(S, 1)
-	check(near(bx, 0) and near(by, 0) and near(bz, 0.1, 1e-9), "the ball is on the centre spot, its middle a radius up")
+	check(near(bx, 0) and near(by, 0) and near(bz, S.r, 1e-9) and near(S.r, 0.38 * S.k, 1e-12), "the ball is on the centre spot, its middle a radius of the match's ball up")
 	local home, away, keepers = 0, 0, 0
 	for i = 1, 22 do
 		local side, keeper = match.side(S, i)
@@ -681,10 +685,12 @@ local function play(seed, human, ticks, any)
 	for t = 1, ticks do
 		match.tick(S, human and pad_at(t) or nil)
 		st = S.st
-		-- the ball is drawn exactly where the match has it (bigger, and that much higher)
+		-- the ball is drawn exactly where the match has it and exactly its size: its middle one
+		-- of its own radii over where the match has its underside
 		local mx, my, mz = match.ball(S, 1)
-		local sx, sy, sz = match.ball_shown(S, 1)
-		ok_ball = ok_ball and sx == mx and sy == my and near(sz - mz, (S.size - 1) * S.r, 1e-12)
+		local gx, gy, gz = match.world(S, st.ball.x, st.ball.y, st.ball.z)
+		ok_ball = ok_ball and near(mx, gx, 1e-12) and near(my, gy, 1e-12) and near(mz - gz, S.r, 1e-12)
+			and near(S.r, S.k * st.cfg.ball.radius, 1e-12)
 		-- and the match has it in front of the boots of the man who has it, prodded on as he runs
 		local own = st.ball.owner ~= 0 and st.ball.held_by == 0 and st.players[st.ball.owner]
 		if own and own.ctl_tick == st.tick then
@@ -821,7 +827,25 @@ for _, run in ipairs({ { 3, false, false }, { 3, true, false }, { 8, true, true 
 	print(name .. ": " .. match.label(S) .. "   (" .. table.concat(t, ", ") .. ")")
 end
 check(slides > 0, "men slide in them (" .. slides .. " ticks of it in the four)")
-check(feet > 0, "in the pad's matches a man who stops with the ball puts his foot on it (" .. feet .. ")")
+-- A man who stops with the ball puts his foot on it. (In four matches' play it is rare: a
+-- man has to stop dead with it for a fifth of a second; so it is looked for where he can be
+-- made to, in CONTROL HIM, which poses him as the match does.)
+do
+	local S = match.new({ about = true, seed = 1, any = true })
+	local on = 0
+	for t = 1, 600 do
+		local pad = { mx = 0, my = 0, kick = false }
+		if t % 150 < 60 then
+			pad.my = (math.floor(t / 150) % 2 == 0) and 1 or -1
+		end
+		match.tick(S, pad)
+		local b = S.men[1].body
+		if b.trap and not b.trap.off and S.st.tick - b.trap.t == kick.tune.trap_on then
+			on = on + 1
+		end
+	end
+	check(on == 4, "a man who stops with the ball puts his foot on it: 4 times in 4 stops (" .. on .. "; and " .. feet .. " times in the four matches)")
+end
 
 -- drawn part of the way through a tick, he is part of the way from one place to the next
 do
@@ -863,6 +887,47 @@ do
 	local F = match.new({ seed = 1, human = false })
 	check(st.cfg.kick.hold_ticks == F.st.cfg.kick.hold_ticks, "the button is held as long as in the match for the power kick")
 	check(st.cfg.ball.radius == F.st.cfg.ball.radius and S.size == F.size and S.r == F.r, "the ball is the match's, and drawn its size")
+	check(F.st.cfg.ball.radius == match.BALL and match.BALL == 0.38, "the match plays the ball of BALL's radius (0.38 m)")
+	check(near(F.size * require("doll.rig_data").ball.radius, F.k * match.BALL, 1e-12), "and that is exactly the size it is drawn")
+	check(match.BALL + F.st.cfg.player.body_radius <= F.st.cfg.dribble.carry_distance, "and the ball at his feet is outside his body")
+	-- THE SIZES THE OWNER PLAYED IN CONTROL HIM AND SAID TO KEEP (10 Dec 2026), and the 11 v 11
+	-- match has every one of them exactly: the pitch, the goals, the ball, the men, the keeper,
+	-- and the scale all of it is drawn at
+	check(match.PITCH == 1.5 and match.LONG == 1.33 and match.ARC == 1 and match.GOAL == 1.168 * 1.1 and match.GOAL_TALL == 1.052 and match.BALL == 0.38,
+		"the sizes are the ones the owner said to keep: PITCH 1.5, LONG 1.33, GOAL 1.168 x 1.1, GOAL_TALL 1.052, BALL 0.38")
+	-- every number both have is the same in both, whatever it is of (but the ratings, and each
+	-- mode's own rules)
+	local differ = {}
+	local function alike(a, b, path)
+		for key, v in pairs(a) do
+			local w = b[key]
+			if type(v) == "table" and type(w) == "table" then
+				alike(v, w, path .. tostring(key) .. ".")
+			elseif type(v) ~= "table" and w ~= nil and v ~= w then
+				differ[#differ + 1] = path .. tostring(key)
+			end
+		end
+	end
+	for part, v in pairs(st.cfg) do
+		if type(v) == "table" and type(F.st.cfg[part]) == "table" and part ~= "attrs" and part ~= "sandbox" and part ~= "fixture" then
+			alike(v, F.st.cfg[part], part .. ".")
+		end
+	end
+	table.sort(differ)
+	check(#differ == 0, ("CONTROL HIM and the 11 v 11 match have the same pitch, goals, ball, men, keeper, kicks and all: no number both have differs (%s)"):format(table.concat(differ, " ")))
+	for _, part in ipairs({ "pitch", "ball", "player" }) do
+		local same = true
+		for key, v in pairs(F.st.cfg[part]) do
+			same = same and (type(v) == "table" or st.cfg[part][key] == v)
+		end
+		check(same, "and it has every number of the match's " .. part)
+	end
+	do
+		differ = {}
+		alike(st.geom, F.st.geom, "geom.")
+		check(#differ == 0, ("and the same pitch and goals as the match has them laid out (%s)"):format(table.concat(differ, " ")))
+		check(S.k == F.k and S.size == F.size and S.r == F.r, "and both are drawn at the same scale, with the same ball")
+	end
 	local same = true
 	for key, v in pairs(match.GOAL_KEEPER) do
 		same = same and st.cfg.keeper[key] == v
@@ -921,10 +986,11 @@ do
 			if n < 20 and wait == 0 and hold == 0 then
 				hold, wait = 20 + (shots % 3) * 4, 90
 			end
-		elseif b.held_by == 0 then
-			-- (after the ball; and with it too near the goal, back out with it first)
+		else
+			-- (after the ball; and with it too near the goal, back out with it first; and out of
+			-- the keeper's way while he has it, who never throws it out past a man near him)
 			local tx, ty = b.x, b.y
-			if b.owner == 1 then
+			if b.owner == 1 or b.held_by ~= 0 then
 				tx, ty = g.half_length - 30, 0
 			end
 			local dx, dy = tx - p.x, ty - p.y
@@ -1037,7 +1103,8 @@ do
 			ok = ok and finite(match.pose(S, i, 0.5))
 		end
 	end
-	check(wings[1] >= 10 and math.abs(wings[1] - wings[2]) <= 1, "the ball is crossed in again and again, from each wing in turn (" .. wings[1] .. " and " .. wings[2] .. ")")
+	-- (in turn, but for a ball put down out wide that he gets to before it is struck: the next is from the other wing again)
+	check(wings[1] >= 10 and wings[2] >= 10 and math.abs(wings[1] - wings[2]) <= 3, "the ball is crossed in again and again, from each wing in turn (" .. wings[1] .. " and " .. wings[2] .. ")")
 	check(S.crossed == wings[1] + wings[2] and wide, "from out wide, 3.5 to 10 m in from the touchline")
 	check(heads > 0 and ok, "he gets his head or his foot to them (" .. heads .. "), and is posed all the while")
 	match.set_crosses(S, false)

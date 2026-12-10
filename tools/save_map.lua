@@ -177,7 +177,7 @@ text(lx + 406, 85, 14, INK, "start", 600, "the keeper, standing")
 for ci, r in ipairs(results) do
 	local g, size = r.geom, sizes[ci]
 	local cx = LEFT + (ci - 0.5) * col_w
-	local name = ci == 1 and size.goal == 1 and "The goal now" or ("%+.0f%%"):format((size.goal - 1) * 100)
+	local name = size.goal == 1 and "The goal now" or ("%+.0f%%"):format((size.goal - 1) * 100)
 	if size.tall and size.tall ~= 1 then
 		name = name .. (", %+.0f%% taller again"):format((size.tall - 1) * 100)
 	end

@@ -26,6 +26,10 @@ local api = require("match.api")
 local defaults = require("match.config.defaults")
 local fixture_defaults = require("match.config.fixture_defaults")
 local data = require("doll.rig_data")
+
+-- This world's length for one of the match's metres. It is what makes this world's ball
+-- model (doll.rig_data's) football-game's ball of 0.27 m, as kicking's scale does.
+local METRE = data.ball.radius / defaults.ball.radius
 local body = require("play.match_pose")
 
 local M = {}
@@ -150,6 +154,14 @@ end
 -- and the red box is the relative goal height to that sprite and then width of posts
 -- relative to the bar height"): on the screen the frame is 1.49 times as tall as a man
 -- standing on its line, and 4.04 times as wide as that.
+-- GOAL_MORE (1.1): that mouth 10% bigger again both ways, 14.13 m between the posts and
+-- 4.28 m under the bar (the owner, 10 Dec 2026: "it feels too hard to score right now. I
+-- think the goal needs to be slightly bigger (a bit taller and wider) not much but a bit").
+-- Why 10 and not 5: the same day the match's ball became the size it had been drawn (BALL,
+-- 0.38 m where it played 0.27), and a keeper stops more of a bigger ball. Of held shots
+-- straight at a keeper rated 5 from 10 to 28 m (tools/save_map.sh, which draws them): the
+-- drawing's mouth and the 0.27 m ball let in 40 in a hundred; the drawing's mouth and this
+-- ball 34; 5% more 39, which is no easier than it was; 10% more 46.
 -- The goals' models are made for it: luajit tools/export_goal.lua after changing PITCH,
 -- LONG, GOAL or GOAL_TALL.
 --
@@ -171,21 +183,34 @@ end
 -- time. They are set by a sweep of held shots at a keeper on his line, from 10 to 28 m
 -- and all across the mouth: with these a keeper rated 1, 5 and 10 lets in 62, 35 and 4
 -- in a hundred, where football-game's goal and keeper let in 56, 27 and 2; with
--- football-game's keeper in this goal it is 77, 51 and 16. They are for GOAL and GOAL_TALL
--- as they are: a goal of another size wants them set again.
+-- football-game's keeper in this goal it is 77, 51 and 16. They were set for the drawing's
+-- mouth (GOAL_MORE 1) and football-game's ball, and are left as they were for GOAL_MORE
+-- and the match's ball now, which was to make a goal easier to score.
 M.PITCH = 1.5
 M.LONG = 1.33
-M.GOAL = 1.168
+M.GOAL_MORE = 1.1
+M.GOAL = 1.168 * M.GOAL_MORE
 M.GOAL_TALL = 1.052
 M.ARC = 1
 M.GOAL_KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
+
+-- THE MATCH'S BALL: its radius, in the match's metres (football-game's is 0.27). This is
+-- the ball the match plays with, and it is drawn exactly that size: what is seen to touch a
+-- post, a boot or a keeper's hands is what the match has touching it. (The owner, 10 Dec
+-- 2026: "if we change it we change THE MATCH BALL not our drawing of the ball. our drawing
+-- IS THE MATCH as far as the user is concerned". Until then it was football-game's 0.27 m,
+-- drawn one and a half times that; he asked for one ever so slightly smaller than he saw.)
+-- With a man's body (player.body_radius 0.47) it has to stay under dribble.carry_distance
+-- (0.86), or the ball at his feet is inside him.
+M.BALL = 0.38
 local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
 local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
 --- The match's config for a pitch that many times football-game's, that many times
 -- longer again, its penalty arcs that many times bigger again; its goals that many times
--- football-game's and that many times taller again, and what goes with the bar
-function M.sized(times, long, arc, goal, tall)
+-- football-game's and that many times taller again, and what goes with the bar; its ball
+-- of that radius (m)
+function M.sized(times, long, arc, goal, tall, ball)
 	times, long, arc = times or M.PITCH, long or M.LONG, arc or M.ARC
 	goal, tall = goal or M.GOAL, tall or M.GOAL_TALL
 	local pitch = { oval_along = 1 }
@@ -203,6 +228,7 @@ function M.sized(times, long, arc, goal, tall)
 	local free = fixture_defaults.free_kick
 	return {
 		pitch = pitch,
+		ball = { radius = ball or M.BALL },
 		kick = { shot_top = kick.shot_top + rise, bar_in_top = kick.bar_in_top + rise, bar_out_top = kick.bar_out_top + rise },
 		free_kick = { dip_top = free.dip_top + rise, dip_end = free.dip_end + rise },
 	}
@@ -223,6 +249,7 @@ end
 -- driven in low, the rest played to where he stands. He begins on the edge of the penalty
 -- area, in the middle, and is put back there after a goal.
 M.ABOUT_OUT = 3
+M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
@@ -234,7 +261,7 @@ function M.new(opts)
 	opts = opts or {}
 	local about = opts.about == true
 	local human = about or opts.human ~= false
-	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall)
+	local over = M.sized(opts.pitch, opts.long, opts.arc, opts.goal, opts.tall, opts.ball)
 	over.kick.hold_ticks = hold_ticks()
 	over.keeper = {}
 	for key, v in pairs(M.GOAL_KEEPER) do
@@ -250,6 +277,14 @@ function M.new(opts)
 	local m, err
 	if about then
 		over.free_kick = nil -- (the team match's)
+		-- EXACTLY THE 11 v 11 MATCH (the owner, 10 Dec 2026: "I want what I see here to be exactly
+		-- as the game is, that's the whole point in having these test modes"): where the team
+		-- match has its own number for something the kick-about has too, the kick-about here
+		-- takes the team match's. There are three, all a tap's: how hard it is struck (26 m/s;
+		-- football-game's kick-about has 21) and that it does not stray (0 and 0; 0.005 and 0.027).
+		for _, key in ipairs(M.AS_MATCH) do
+			over.kick[key] = fixture_defaults.kick[key]
+		end
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
 		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0 }
 		over.attrs = { default = about_rated(opts.ratings) }
@@ -269,9 +304,9 @@ function M.new(opts)
 	local st = m:state()
 	local S = {
 		m = m, st = st, human = human, about = about,
-		k = data.ball.radius / st.cfg.ball.radius,
-		r = data.ball.radius,
-		size = opts.ball or M.BALL, -- (opts.ball: for pictures of other sizes)
+		k = METRE, -- this world's length for one of the match's metres
+		r = METRE * st.cfg.ball.radius, -- the match's ball's radius, here
+		size = METRE * st.cfg.ball.radius / data.ball.radius, -- the ball's model is drawn this many times its own size, to be the match's
 		cut = 3.0, -- m of the match's in one tick that is a jump, not a move (football-game's timing.teleport_m)
 		men = {}, events = {}, goals = 0,
 		frame = {}, inputs = {},
@@ -329,10 +364,6 @@ function M.rate(S, ratings)
 		end
 	end
 end
-
--- The ball is drawn this many times the match's own, which is hard to see from the
--- match's distance. (The match plays its own.)
-M.BALL = 1.5
 
 --- A place of the match's (x, y, z) as one of this world's
 function M.world(S, gx, gy, gz)
@@ -437,13 +468,6 @@ function M.ball(S, part)
 	return b.px + (b.x - b.px) * u, b.py + (b.y - b.py) * u, b.pz + (b.z - b.pz) * u, u < 0.5 and b.pq or b.q
 end
 
---- The ball then, as it is drawn: where the match has it, M.BALL times the size, and
--- that much higher, to be on the grass when the match's is.
-function M.ball_shown(S, part)
-	local x, y, z, q = M.ball(S, part or 1)
-	return x, y, z + (S.size - 1) * S.r, q
-end
-
 --- How fast the ball is going over the grass (m/s here): for a camera to look ahead by
 function M.ball_pace(S)
 	return S.ball.vx, S.ball.vy
@@ -514,7 +538,7 @@ function M.lines(S)
 	return { P.length / 2 * k, P.width / 2 * k, P.line_width / 2 * k },
 		{ P.penalty_area_depth * k, P.penalty_area_width / 2 * k, P.goal_area_depth * k, P.goal_area_width / 2 * k },
 		{ P.penalty_spot * k, P.penalty_arc_radius * k, P.centre_circle_radius * k, P.oval_along },
-		{ P.goal_width / 2 * k, P.goal_depth * k, P.corner_arc_radius * k }
+		{ P.goal_width / 2 * k, S.st.geom.goal_depth * k, P.corner_arc_radius * k } -- (the net's depth as the match has it: never less than three of its ball's radii)
 end
 
 --- The score and the clock, for the name bar: "2 - 1   37'"

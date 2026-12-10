@@ -142,6 +142,11 @@ and kicks, the ball at a post, in a net or off a keeper's hands, and the
 keeper's saves are the 11 v 11 match's own code, with the same goal size, shot
 heights, held kick and keeper as that match (`match.sized()`,
 `match.GOAL_KEEPER`), and it is drawn the same way (`main/match_mode.lua`).
+It is there to try the match's sizes and feel with one man, so no number the
+two modes both have may differ: where the team match has its own number for
+something `football-game`'s kick-about has too (a tap is struck at 26 m/s and
+does not stray, where that kick-about's is 21 and strays a little), this one
+takes the team match's (`match.AS_MATCH`).
 
 - It begins with him on the ball 3 m outside the far penalty area
   (`match.ABOUT_OUT`), 4 m right of the middle. After a goal he is put back
@@ -324,9 +329,11 @@ played by these footballers.
   drives. The name bar has the score and the clock.
 - The pad has that game's second button, `THRU` (the through ball; `C` on a
   keyboard), in the match only: kicking has no through ball.
-- The ball is drawn one and a half times the match's own size (`BALL` in
-  `play/match.lua`), to be seen from the match's distance. The match
-  itself still plays its own ball.
+- The match's ball is 0.38 m in radius (`BALL` in `play/match.lua`;
+  `football-game`'s is 0.27), and it is drawn exactly that size: what is seen
+  to touch a post, a boot or a keeper's hands is what the match has touching
+  it. Nothing in the match is drawn a different size from the one it is
+  played at; to change how big something looks, change the match's number.
 - Every footballer's shadow is thrown long across the grass by a low sun
   (`CAST` in `doll/puppet.lua`), in the match and out of it. A man laid on
   the grass (a keeper down, a slide, a man floored) throws his much less
@@ -355,17 +362,24 @@ played by these footballers.
   `luajit tools/export_goal.lua` puts the goals' models at its ends.
   `tools/pitch_sizes.sh FOLDER 1.5:1 1.5:1.33` takes pictures of the match on
   pitches of those sizes and lengths, to choose one by eye.
-- Its goals are bigger than `football-game`'s: 12.85 m between the posts and
-  3.9 m under the bar, where `football-game`'s are 11 m and 3.17 m (`GOAL`
-  1.168 and `GOAL_TALL` 1.052 in `play/match.lua`: how many times
+- Its goals are bigger than `football-game`'s: 14.13 m between the posts and
+  4.28 m under the bar, where `football-game`'s are 11 m and 3.17 m (`GOAL`
+  1.168 x 1.1 and `GOAL_TALL` 1.052 in `play/match.lua`: how many times
   `football-game`'s the mouth is, across and up, and how many times taller
-  again under the bar only; the posts are as thick and the net as deep as
-  they were). The size is from the owner's drawing: on the screen the frame
-  is one and a half times as tall as a footballer standing on its line, and
-  four times as wide as it is tall. It is the match's own goal, so its ball
-  hits that frame and its keepers and brains play to that mouth.
+  again under the bar only; the posts are as thick as they were, and the net
+  is 1.14 m deep, three of the ball's radii, which is the least the match
+  allows). The shape is from the owner's drawing (the frame four times as
+  wide as it is tall on the screen), and `GOAL_MORE` 1.1 makes that mouth 10%
+  bigger both ways, which the owner played and chose. It is the match's own
+  goal, so its ball hits that frame and its keepers and brains play to that
+  mouth. `tools/save_map.sh` draws where a keeper saves in it.
+- **These sizes are the ones to keep** (the owner, 10 Dec 2026, after playing
+  them in `CONTROL HIM`): the pitch (`PITCH` 1.5, `LONG` 1.33), the goals, the
+  ball and the footballer as he is drawn. `CONTROL HIM` and the 11 v 11 match
+  have every one of them from the same place (`match.sized()`), and
+  `test/match_spec.lua` fails if a number the two modes both have differs.
   What the match flies at a height set against the bar goes up with it, by
-  0.73 m: a held shot (the top of the ball 0.47 m under the bar, as it
+  1.11 m: a held shot (the top of the ball 0.47 m under the bar, as it
   was), a free kick's dip, and the shot that goes in off the bar. In off the
   bar is `football-game`'s still: one held shot in ten by a man rated 5 or
   better for shooting is marked for it, and goes in off the underside of the
@@ -489,9 +503,9 @@ played by these footballers.
   showing, 1.5 + 6.4 ms. On a phone, `COST` says.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
-(that is tied to its one-player rules); the ball is drawn half as big again as the ball the match
-plays; and he is a little tall for the goal, as he is in kicking, because
-the match's man is 2.4 of its metres to a ball of 0.27.
+(that is tied to its one-player rules); and the footballer is drawn 2.69 of
+the match's metres tall, where the match takes an outfield man for 2.4 m (a
+ball higher than that clears him) and a standing keeper for 2.55 m.
 
 How it works:
 
