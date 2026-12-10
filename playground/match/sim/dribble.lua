@@ -120,6 +120,18 @@
 --   he had it), drag_foot (1 = his right, -1 = his left: the side it was
 --   on), drag_x, drag_y (its own point), drag_vx, drag_vy (the pace it had).
 --   0, or no more than gather_radius: the gather as it was.
+-- HE IS RUN ONTO IT (dribble.drag_steer = 1, with drag_radius; a trial, the
+--   owner, 10 Dec 2026: "I wonder actually if it's better to let the
+--   computer control my player briefly and move them in line with the ball
+--   ... as if it's tweaking my controls enough to get me on the ball, then
+--   handing back immediate control once the player has possession"). The
+--   ball is not dragged in at all (the gather is gather_radius's, as it
+--   was). Instead, while the same ball is within drag_radius of the
+--   person's man and his stick is pushed, not away from it, he is run
+--   straight at where it will be when he gets there (M.steer, which
+--   player.step asks before it moves him by his pad: ANY WAY's own
+--   movement, at his one pace), whatever his stick's exact line. The tick
+--   he has it, or it is no longer there for him, his stick is his again.
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -1490,6 +1502,60 @@ local function in_wall(state, p)
 	return false
 end
 
+--- HE IS RUN ONTO IT (see the header): the way player p, whose pad pushes
+-- him way `dir`, is run this tick instead: the nearest of the 8 ways and the
+-- unit vector (as player.move takes them), or nil for his pad's own.
+function M.steer(state, p, dir, pad)
+	local cfg = state.cfg
+	local dc = cfg.dribble
+	if (dc.drag_steer or 0) < 1 or dc.sticky < 1 or dir == nil or dir < 1 or dir > 8 then
+		return nil
+	end
+	local b = state.ball
+	if b.owner ~= 0 or b.held_by ~= 0 or b.in_goal ~= 0 or p.touch_cooldown > 0 or not (b.z <= dc.gather_height) then
+		return nil
+	end
+	if state.fixture ~= nil and state.fixture.out_wait ~= nil and state.fixture.out_wait > 0 then
+		return nil
+	end
+	local body = length(cfg.player.body_radius) + cfg.ball.radius
+	local reach = length(dc.gather_radius)
+	if reach < body then
+		reach = body
+	end
+	local far = length(dc.drag_radius or 0)
+	local rx, ry = b.x - p.x, b.y - p.y
+	local dd = rx * rx + ry * ry
+	if not (far > reach) or not (dd <= far * far) or not persons(state, p) then
+		return nil
+	end
+	if M.shot_through_him(state, p) or (M.no_deflect(cfg) and M.not_there(state, p)) or M.cut_off(state, p) or cut_zone(state, p, b, reach, body) ~= reach then
+		return nil
+	end
+	-- to where it will be when he gets there
+	local top = player.pace(state, p)
+	local t = (top > 0) and sqrt(dd) / top or 0
+	local tx, ty = rx + b.vx * t, ry + b.vy * t
+	local n = sqrt(tx * tx + ty * ty)
+	if not (n > 1e-6) then
+		return nil
+	end
+	tx, ty = tx / n, ty / n
+	local sx, sy = pad.ux, pad.uy
+	if sx == nil then
+		sx, sy = trig.dir_vec(dir)
+	end
+	if not (tx * sx + ty * sy > 0) then
+		return nil -- (pushed away from it: he leaves it)
+	end
+	local way = trig.dir_index(tx, ty)
+	if way < 1 then
+		return nil
+	end
+	return way, tx, ty
+end
+player.steer = M.steer -- (player.lua cannot ask for this file: it is asked for here)
+
 --- World step 5 for one outfield player, after kick.step found no strike.
 -- `swinging` is true while a kick swing is open: his foot is busy, so he
 -- gathers nothing (a ball he already owns stays his, and his body is still
@@ -1540,7 +1606,7 @@ function M.step(state, p, swinging)
 	end
 	-- (HE DRAGS IT IN: a person's man reaches further)
 	local far = reach
-	if dc.sticky >= 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
+	if dc.sticky >= 1 and (dc.drag_steer or 0) < 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
 		far = length(dc.drag_radius)
 	end
 	local range = far + closing * dt

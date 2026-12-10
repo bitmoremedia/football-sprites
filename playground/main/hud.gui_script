@@ -277,6 +277,9 @@ local function layout(self, force)
 	if matching or about then
 		ids[#ids + 1] = "replay_last"
 		ids[#ids + 1] = "goal_replays"
+		ids[#ids + 1] = "take" -- (a trial: main.script TAKES)
+		ids[#ids + 1] = "reach"
+		ids[#ids + 1] = "zones"
 	end
 	if matching or about or kicking then
 		ids[#ids + 1] = "grass" -- (there is grass under him then)
@@ -373,6 +376,9 @@ function init(self)
 	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
+	button(self, "take", "TAKE: STEER", { menu = true, matching = true, about = true })
+	button(self, "reach", "REACH: 3 M", { menu = true, matching = true, about = true })
+	button(self, "zones", "ZONES: ON", { menu = true, matching = true, about = true })
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })
@@ -497,6 +503,9 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.ends.text, message.down and "GOAL: BOTTOM" or "GOAL: TOP")
 		gui.set_text(self.by_id.keeper.text, message.no_keeper and "KEEPER: OFF" or "KEEPER: ON")
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
+		gui.set_text(self.by_id.take.text, "TAKE: " .. tostring(message.take or ""))
+		gui.set_text(self.by_id.reach.text, "REACH: " .. tostring(message.reach or "") .. " M")
+		gui.set_text(self.by_id.zones.text, message.zones and "ZONES: ON" or "ZONES: OFF")
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then
 			self.page = nil -- (the ratings are the match's, and CONTROL HIM's)

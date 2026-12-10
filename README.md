@@ -516,6 +516,18 @@ played by these footballers.
   (`play/match_pose.lua`): the leg on the ball's side goes out to it, its
   sole on the ball, he leans that way with his other arm out, and the leg
   comes in with the ball; a ball in front of him he just runs onto.
+- A TRIAL of the above (10 Dec 2026; the owner: "I wonder actually if it's
+  better to let the computer control my player briefly and move them in
+  line with the ball ... can we draw a radius round the player for my
+  testing: normal collection zone and this extended one"). Under `MENU`,
+  while a match or CONTROL HIM is on: `TAKE` goes round `STEER` (the ball is
+  left where it is and your man is run straight at it while your stick is
+  pushed, not away from it, until he has it: `match/sim/dribble.lua` HE IS
+  RUN ONTO IT, `dribble.drag_steer`), `DRAG` (he drags it in, above) and
+  `OFF`; `REACH` round how near the ball has to be (2.2, 3, 4, 5 m:
+  `dribble.drag_radius`); `ZONES` shows two rings round your man, white for
+  where a loose ball is his (`gather_radius`) and blue for the reach. It
+  opens on `STEER`, 3 m, rings on. The buttons go once one is chosen.
 - Your man does keepie-uppies when you leave him standing with the ball for
   two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a

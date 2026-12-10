@@ -274,6 +274,7 @@ function M.stop(self)
 	show(self.puppet, true)
 	goals(self, false)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
+	go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
 	kicking_lines()
 	self.match, self.replay = nil, nil
@@ -488,6 +489,17 @@ function M.update(self, dt, tools)
 		go.set(GROUND, "marker", vmath.vector4(x, y, RING_M * S.k, (RING_M + RING_REACH_M) * S.k))
 	else
 		go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
+	end
+	-- (a trial, ZONES under MENU: how near a loose ball is your man's, white, and how near
+	-- he is helped to it, blue: the match's dribble.gather_radius and drag_radius)
+	local who = mine or (S.about and 1)
+	if self.zones and who then
+		local x, y = match.place(S, who, u)
+		local dc = S.st.cfg.dribble
+		local far = (dc.drag_radius or 0) > dc.gather_radius and dc.drag_radius or 0
+		go.set(GROUND, "zones", vmath.vector4(x, y, dc.gather_radius * S.k, far * S.k))
+	else
+		go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
 	end
 	local posed = now()
 

@@ -356,6 +356,10 @@ function M.new(opts)
 			assert(m:set_tuning("dribble.juggle_after", 40)) -- (for pictures of his keepie-uppies: he need not wait three seconds)
 		end
 	end
+	if opts.take then -- (the trial: TAKE and REACH under MENU, as the match begins)
+		assert(m:set_tuning("dribble.drag_radius", opts.take[1] == 3 and 0 or opts.take[2]))
+		assert(m:set_tuning("dribble.drag_steer", opts.take[1] == 1 and 1 or 0))
+	end
 	if about and opts.no_keeper then
 		assert(m:set_tuning("keeper.active", 0))
 	end
@@ -378,6 +382,14 @@ local function tune(S, path, value)
 	replay.finish(S)
 	assert(S.m:set_tuning(path, value))
 	replay.wrote(S, path, value)
+end
+
+--- A TRIAL (10 Dec 2026; TAKE and REACH under MENU): how your man takes a loose ball near
+-- him. mode 1 = he is run onto it, 2 = he drags it in, 3 = neither (match/sim/dribble.lua
+-- HE IS RUN ONTO IT, HE DRAGS IT IN); reach = how near it has to be, the match's metres.
+function M.set_take(S, mode, reach)
+	tune(S, "dribble.drag_radius", mode == 3 and 0 or reach)
+	tune(S, "dribble.drag_steer", mode == 1 and 1 or 0)
 end
 
 --- ANY WAY from now on: your stick (any) and the computer's men (any_cpu), each true for

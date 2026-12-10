@@ -934,7 +934,16 @@ function M.step(state, p)
 		dir = p.move_dir
 		as_was(state, p)
 	else
-		M.move(state, p, dir, pad.ux, pad.uy) -- (ANY WAY: a pad not snapped has its stick's own line)
+		local ux, uy = pad.ux, pad.uy
+		if M.steer ~= nil then
+			-- HE IS RUN ONTO IT (match/sim/dribble.lua, which sets M.steer): a
+			-- person's man near a loose ball is run at it, whatever his stick's line
+			local way, sx, sy = M.steer(state, p, dir, pad)
+			if way ~= nil then
+				dir, ux, uy = way, sx, sy
+			end
+		end
+		M.move(state, p, dir, ux, uy) -- (ANY WAY: a pad not snapped has its stick's own line)
 	end
 	if dir == 0 and state.cfg.fixture ~= nil then
 		-- team match only: a CPU man standing turns to watch the ball
