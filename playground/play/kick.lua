@@ -113,9 +113,11 @@ M.game = {
 	ticks = 60,
 	-- (match/view/config.lua, camera and sizes: how its pitch is put on the screen)
 	view = { portrait_span_m = 26.0, landscape_span_m = 19.5, zoom_min_m = 7.5, zoom_max_m = 90, height_k = 0.75 },
-	-- (its pitch: lengths along it are 0.75 of real football's, so its circles are ovals)
+	-- (its pitch: lengths along it are 0.75 of real football's, so its circles are ovals.
+	-- line_width is not that game's 0.12 but the match's here, play/match.lua LINE: it is
+	-- only drawn in kicking, and the grass has one kind of line)
 	pitch = {
-		length = 90.0, width = 68.0, line_width = 0.12, goal_width = 11.0, goal_depth = 0.9,
+		length = 90.0, width = 68.0, line_width = 0.24, goal_width = 11.0, goal_depth = 0.9,
 		penalty_area_depth = 12.375, penalty_area_width = 40.32, goal_area_depth = 4.125, goal_area_width = 18.32,
 		penalty_spot = 8.25, penalty_arc_radius = 9.15, centre_circle_radius = 9.15, corner_arc_radius = 1.0, oval_along = 0.75,
 	},

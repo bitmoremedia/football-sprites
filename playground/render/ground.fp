@@ -5,6 +5,13 @@
 // lines of football-game's pitch at this world's scale (main/main.script sets them from
 // play/kick.lua's copy of that game's numbers): the middle of the pitch is at 0, 0 and
 // it runs along y.
+//
+// The lines are PAINT ON GRASS: as wide as the match has them (pitch_a.z, which is the
+// match's own line: a ball is out past its outer edge), their edges a little uneven and
+// the grass showing through a little in places. The unevenness is in the grass, not the
+// screen: it stays where it is as the camera moves, and it is left out where a line is too
+// thin on the screen to show it (it would only flicker). The two penalty spots and the
+// centre spot are the same paint. Nothing is drawn where a goal stands but its goal line.
 
 in highp vec2 var_at;
 
@@ -17,15 +24,48 @@ uniform fs_uniforms
     highp vec4 pitch_a;   // half its length, half its width, half a line's width, 1 = draw the lines
     highp vec4 pitch_b;   // penalty area: depth, half width; goal area: depth, half width
     highp vec4 pitch_c;   // penalty spot from the goal line, penalty arc radius, centre circle radius, ovals' share along
-    highp vec4 pitch_d;   // goal: half width, depth; corner arc radius
+    highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
 };
+
+const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
+const vec3 PAINT = vec3(0.97, 0.98, 0.95);
+const float COVER = 0.97;                      // how much of the grass the paint hides at its thickest
+
+float hash(highp vec2 p)
+{
+    highp vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// 0 to 1, smooth over the grass: one bump about every 1 of p
+float noise(highp vec2 p)
+{
+    highp vec2 i = floor(p);
+    highp vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// how much wider than it should be the paint is here (set once for each bit of grass, in lines)
+float wander;
 
 // how much of a line's paint is here, d from its middle
 float paint(float d)
 {
     float w = max(fwidth(d), 1e-5);
-    return 1.0 - smoothstep(pitch_a.z - w, pitch_a.z + w, abs(d));
+    float hw = pitch_a.z + wander;
+    return 1.0 - smoothstep(hw - w, hw + w, abs(d));
+}
+
+// how much of a spot's paint is here, q from its middle: as far across as two lines are wide
+float spot(vec2 q)
+{
+    float d = length(q);
+    float w = max(fwidth(d), 1e-5);
+    float r = 2.0 * pitch_a.z + wander;
+    return 1.0 - smoothstep(r - w, r + w, d);
 }
 
 // the sides of a box: half its width across, from y0 to y1 along
@@ -45,21 +85,22 @@ float oval(vec2 p, vec2 c, float r)
     return paint(length(q) - r);
 }
 
-float lines(vec2 at)
+// (grain: 1 where a line is wide enough on the screen for its paint's unevenness to be seen)
+float lines(vec2 at, float grain)
 {
     float L = pitch_a.x, W = pitch_a.y;
+    wander = (noise(at / (pitch_a.z * 0.6)) - 0.5) * pitch_a.z * EDGE * grain;
     // (both halves are the same: the far one is this one turned round)
     vec2 p = vec2(abs(at.x), -abs(at.y)); // the goal line at y = -L
     float k = box(at, W, -L, L);                                  // touchlines and goal lines
     k = max(k, paint(at.y) * step(abs(at.x), W));                 // halfway
     k = max(k, oval(at, vec2(0.0), pitch_c.z));                   // centre circle
-    k = max(k, 1.0 - smoothstep(0.0, 1.0, (length(at) - 2.0 * pitch_a.z) / max(fwidth(at.x), 1e-5)));  // centre spot
+    k = max(k, spot(at));                                         // centre spot
     k = max(k, box(p, pitch_b.y, -L, -L + pitch_b.x));            // penalty area
     k = max(k, box(p, pitch_b.w, -L, -L + pitch_b.z));            // goal area
-    k = max(k, box(p, pitch_d.x, -L - pitch_d.y, -L));            // the goal
-    vec2 spot = vec2(0.0, -L + pitch_c.x);
-    k = max(k, 1.0 - smoothstep(0.0, 1.0, (length(p - spot) - 2.0 * pitch_a.z) / max(fwidth(at.x), 1e-5)));
-    k = max(k, oval(p, spot, pitch_c.y) * step(-L + pitch_b.x, p.y)); // the arc, outside the area
+    vec2 pen = vec2(0.0, -L + pitch_c.x);
+    k = max(k, spot(p - pen));                                    // penalty spot
+    k = max(k, oval(p, pen, pitch_c.y) * step(-L + pitch_b.x, p.y)); // the arc, outside the area
     float inside = step(p.x, W) * step(-L, p.y);
     k = max(k, oval(p, vec2(W, -L), pitch_d.z) * inside);          // corner arcs
     return k;
@@ -79,8 +120,17 @@ void main()
     float b = bands(var_at.y / mow.w);
     float k = a + b - 2.0 * a * b;
     vec3 green = mix(grass.rgb, mow.rgb, k);
-    float white = pitch_a.w > 0.5 ? lines(var_at) : 0.0;
-    vec3 col = mix(green, vec3(0.93, 0.96, 0.9), white * 0.9);
+    vec3 col = green;
+    if (pitch_a.w > 0.5) {
+        float hw = pitch_a.z;
+        float grain = clamp(hw / (fwidth(var_at.x) * 1.5) - 0.5, 0.0, 1.0);
+        float white = lines(var_at, grain);
+        if (white > 0.0) {
+            // thinner in patches a few lines' widths across, and speckled finer than a line
+            float thin = mix(0.86, 1.0, noise(var_at / (hw * 4.0))) * mix(0.9, 1.0, noise(var_at / (hw * 0.45)));
+            col = mix(green, PAINT, white * COVER * mix(1.0, thin, grain));
+        }
+    }
     if (marker.w > 0.0) {
         // (the man the pad drives, in the match: main/match_mode.lua)
         float d = length(var_at - marker.xy);

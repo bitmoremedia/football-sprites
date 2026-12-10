@@ -356,7 +356,12 @@ played by these footballers.
   width. (`ARC` beside them would make the D on each penalty area bigger; it
   is 1, as it is.) The centre circle and the arcs are circles on the grass
   (`football-game`'s are ovals, its flat map's stand-in for a camera). The
-  men, the ball and the goals are the size they were. It is the match's own
+  men, the ball and the goals are the size they were. A line is 0.24 m wide
+  (`LINE`; `football-game`'s is 0.12), and that is the match's own line: a
+  ball is out, or in the goal, past its outer edge. `render/ground.fp` draws
+  the lines and the three spots as paint on grass, that wide, their edges a
+  little uneven and the grass showing through in places; behind a goal line
+  it draws nothing. It is the match's own
   pitch, so the rules and both sides' brains play on that one, and fewer
   goals are scored on it. After changing `PITCH` or `LONG`,
   `luajit tools/export_goal.lua` puts the goals' models at its ends.

@@ -102,16 +102,21 @@ do
 				want = was * match.GOAL
 			elseif key == "bar_height" then
 				want = was * match.GOAL * match.GOAL_TALL
+			elseif key == "line_width" then
+				want = match.LINE
 			end
 			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
 		end
-		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL) whatever the pitch, and the lines' width and the run-off as they were"):format(try[1], try[2]))
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL) whatever the pitch, a line the match's own width (LINE) whatever the pitch, and the run-off as it was"):format(try[1], try[2]))
 	end
 	local P = S.st.cfg.pitch
 	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
 	local a, b, c = match.lines(S)
 	check(near(a[1], L) and near(a[2], W) and near(b[1], P.penalty_area_depth * S.k) and near(c[3], P1.centre_circle_radius * big * S.k) and c[4] == 1,
 		"the grass's lines are that pitch's")
+	-- a line is drawn as wide as the match plays it: a ball is in the goal past its outer edge
+	check(P.line_width == match.LINE and near(a[3], match.LINE / 2 * S.k) and near(S.st.geom.goals[2].plane, S.st.geom.half_length + match.LINE / 2, 1e-9),
+		"and its lines are as wide on the grass as the match has them (LINE): the goal line's outer edge is where a goal is scored")
 	-- the goals' models (tools/export_goal.lua) stand on that pitch's goal lines
 	local f = assert(io.open("playground/render/goal_frame.glb", "rb"))
 	local glb = f:read("*a")

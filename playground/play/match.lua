@@ -140,8 +140,13 @@ end
 -- one's length for its width, so 1.33 is a real pitch's shape). The centre circle and
 -- the arcs are circles on the grass (football-game's are ovals, 0.75 as long as wide: its
 -- flat map's stand-in for a camera, and here a camera sees them). The men, the ball, the
--- goals, the run-off and how thick a line is are as they were. It is the match's own
--- pitch (its config), so its rules and both brains play on that one.
+-- goals and the run-off are as they were. It is the match's own pitch (its config), so its
+-- rules and both brains play on that one.
+-- M.LINE: how wide a line is, in the match's metres, whatever the pitch (football-game's
+-- is 0.12, a real line's; the owner, 10 Dec 2026, of pictures of several: "twice as thick
+-- and painted looks best"). It is the match's own line, not only its picture: a ball is
+-- out, or in the goal, when all of it is past the line's outer edge, which is 0.06 m
+-- further from the pitch's middle than it was. The spots are as far across as two lines.
 -- M.ARC: the arc on each penalty area (the D) that many times bigger again, a circle about
 -- the spot still (a deeper area shows less of it). 1: as it is.
 -- M.GOAL: the goals' mouths that many times football-game's (11 m between the posts,
@@ -192,6 +197,7 @@ M.GOAL_MORE = 1.1
 M.GOAL = 1.168 * M.GOAL_MORE
 M.GOAL_TALL = 1.052
 M.ARC = 1
+M.LINE = 0.24
 M.GOAL_KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
 
 -- THE MATCH'S BALL: its radius, in the match's metres (football-game's is 0.27). This is
@@ -221,6 +227,7 @@ function M.sized(times, long, arc, goal, tall, ball)
 		pitch[key] = defaults.pitch[key] * times * long
 	end
 	pitch.penalty_arc_radius = pitch.penalty_arc_radius * arc
+	pitch.line_width = M.LINE
 	pitch.goal_width = defaults.pitch.goal_width * goal
 	pitch.bar_height = defaults.pitch.bar_height * goal * tall
 	local rise = pitch.bar_height - defaults.pitch.bar_height
