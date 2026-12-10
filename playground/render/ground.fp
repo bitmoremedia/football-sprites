@@ -167,6 +167,16 @@ float bands(float t)
     return smoothstep(0.5 - w, 0.5 + w, f);
 }
 
+// CIRCLES' rings: where at is among them (as a circle, where the pitch's circles are ovals)
+// and how wide one is: 2/3 of the centre circle's radius, so that an edge is under its line
+// (the middle is a disc a third of it across, then a ring out to the line, and so on out;
+// where no pitch is drawn, as wide as a band)
+vec2 ringed(vec2 at, out float w)
+{
+    w = pitch_c.z > 0.0 ? pitch_c.z / 1.5 : mow.w;
+    return vec2(at.x, at.y / (pitch_c.w > 0.0 ? pitch_c.w : 1.0));
+}
+
 // 0 where the grass is the lighter tone and 1 where the darker, and the way it was mown there
 float mown(vec2 at, out vec2 way)
 {
@@ -197,15 +207,9 @@ float mown(vec2 at, out vec2 way)
         way = vec2(R, R);
         return bands((at.x - at.y) * R / w + 0.5);
     }
-    // rings about the centre spot, mown round and round, an edge under the centre circle's
-    // line (so 2/3 of its radius wide: the middle is a disc a third of it across, then a
-    // ring out to the line, and so on out; where no pitch is drawn, as wide as a band).
-    // Ovals where the circle is one: they are that circle, again and again
-    float share = pitch_c.w > 0.0 ? pitch_c.w : 1.0;
-    vec2 q = vec2(at.x, at.y / share);
-    float r = length(q);
-    way = r > 1e-4 ? vec2(-q.y, q.x) / r : vec2(1.0, 0.0);
-    return bands(r / (pitch_c.z > 0.0 ? pitch_c.z / 1.5 : w));
+    // rings about the centre spot, mown round and round (main lays the grain round them)
+    float wide;
+    return bands(length(ringed(at, wide)) / wide);
 }
 
 void main()
@@ -226,6 +230,15 @@ void main()
     if (fine > 0.0) {
         // (fibres lying along the mowing, and the tufts, which were looked up for the edge)
         vec2 q = vec2(dot(var_at, vec2(way.y, -way.x)) / turf.y, dot(var_at, way) / turf.z);
+        if (turf.x > 4.5) {
+            // (rings: the fibres lie round the ring they are in, each as long as anywhere
+            // else. Measured along the ring's middle, or they would be one unbroken line
+            // right round, like the grooves of a record)
+            float wide;
+            vec2 c = ringed(var_at, wide);
+            float r = length(c);
+            q = vec2(r / turf.y, atan(c.y, c.x) * max(floor(r / wide + 0.5), 0.5) * wide / turf.z);
+        }
         shade += ((noise(q) - 0.5) * 0.6 + (tuft.x + tuft.y) * 0.2) * GRAIN * fine;
     }
     green *= 1.0 + shade;
