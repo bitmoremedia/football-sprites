@@ -87,11 +87,22 @@
 -- it out of the air (p.up_t, set by dribble.lua; plan 83). Later the press
 -- is late: not his header, the button is kick.lua's.
 -- A ball he is KEEPING UP (dribble.lua KEEPIE-UPPIES; the owner, 10 Dec 2026:
--- "if they press shoot then volley [it] the direction they are facing") is
--- his first-time ball whenever he presses, once it is off the grass
--- (head.volley_low): struck at once, the way he faces. A volley while its
--- middle is below head.low; up there, a header if it is in front of him
--- (head.front) and an overhead kick if it is over him.
+-- "if they press shoot then volley [it] the direction they are facing ...
+-- it can then wait a bit longer for the ball to fall in to a natural volley
+-- position (unless it is already at one) before striking it, and if the
+-- player applies curl after that ... it acts like a normal shot and locks
+-- in the player in their position and applies that curl to the way the
+-- player was facing at the time of pressing shoot") is his first-time ball
+-- whenever he presses, once it is off the grass (head.volley_low): always a
+-- VOLLEY, the way he FACES at the press, exactly (not one of the 8 ways,
+-- and whatever the stick does then or later). A ball below his waist is
+-- struck at once. A higher one he lets drop: its lift is gone, it falls at
+-- its own weight and comes across to in front of his foot
+-- (dribble.carry_distance ahead of him) as it does, and he strikes it as
+-- its underside comes down to dribble.juggle_volley. He stands where he is
+-- from the press on. It is never a pass: a shot in the box, else struck as
+-- hard and up head.clear_rise; and the stick from the contact on bends it
+-- as it bends a shot, from the line he faced.
 --
 -- WHAT IT DOES is judged where the ball is met:
 --   * SHOT: the ball is inside the penalty area of the goal he attacks and the
@@ -161,6 +172,7 @@ local player = require("match.sim.player")
 local M = {}
 
 local sqrt = math.sqrt
+local ceil = math.ceil
 local whole = vec.whole
 local clamp = vec.clamp
 
@@ -379,13 +391,12 @@ local function plan(state, p, n, dir, push)
 		-- his own, coming down under control: headed at once, but only within
 		-- the window of taking it out of the air (later, the press is late:
 		-- the ordinary kick's, once it is down)
-		local jug = (p.jug or 0) > 0 -- (KEEPIE-UPPIES, dribble.lua: never late, he has it up)
-		if not jug and not (state.tick - (p.up_t or -1e9) <= window) then
+		if not (state.tick - (p.up_t or -1e9) <= window) then
 			return nil
 		end
 		local kind = M.OVER
-		if PZ[0] < (jug and hc.low or hc.waist) then
-			kind = M.VOLLEY -- (keeping it up: a volley while it is below his head)
+		if PZ[0] < hc.waist then
+			kind = M.VOLLEY
 		elseif PF[0] >= hc.front then
 			kind = M.JUMP
 		end
@@ -809,7 +820,28 @@ function M.begin(state, p, kick)
 	if pad ~= nil and pad.dir >= 1 and pad.dir <= 8 then
 		dir, push = pad.dir, true
 	end
-	local kind, t, met, x, y, z = can(state, p, look(state), dir, push)
+	local kind, t, met, x, y, z
+	local jug = state.ball.owner == p.id and (p.jug or 0) > 0
+	if jug then
+		-- THE BALL HE IS KEEPING UP (see the header): a volley, the way he faces,
+		-- now if it is below his waist, else when it has dropped to his foot
+		local b = state.ball
+		local cfg = state.cfg
+		local dc = cfg.dribble
+		local g, dt = cfg.ball.gravity, state.dt
+		local at = dc.juggle_volley or 0
+		local n = 0
+		b.lift = 0
+		if b.z + cfg.ball.radius >= cfg.head.waist and b.z > at then
+			n = ceil((b.vz + sqrt(b.vz * b.vz + 2 * g * (b.z - at))) / g / dt)
+			local far = dc.carry_distance or 0
+			b.vx, b.vy = (p.x + p.fx * far - b.x) / (n * dt), (p.y + p.fy * far - b.y) / (n * dt)
+		end
+		dir, push = p.dir, false
+		kind, t, met, x, y, z = M.VOLLEY, n, true, b.x, b.y, b.z + cfg.ball.radius
+	else
+		kind, t, met, x, y, z = can(state, p, look(state), dir, push)
+	end
 	if kind == nil then
 		return false
 	end
@@ -863,6 +895,10 @@ function M.begin(state, p, kick)
 		local g = along(hc.over_lean)
 		throw(state, p, h, p.x + ax * g, p.y + ay * g, hc.over_speed)
 		h.z = clamp(z - r, -len * BACK_C, hc.over_high)
+	elseif kind == M.VOLLEY and jug then
+		-- (where he stands, facing as he faces)
+		h.jug, h.jx, h.jy = 1, p.fx, p.fy
+		h.x, h.y, h.mx, h.my = p.fx, p.fy, p.fx, p.fy
 	elseif kind == M.VOLLEY then
 		local g = along(hc.foot)
 		throw(state, p, h, p.x + ax * g, p.y + ay * g, hc.volley_speed)
@@ -938,6 +974,10 @@ local function strike(state, p, h, kick)
 	local foot = key == "volley"
 	local power = M.power(cfg, p, key)
 	local dx, dy = trig.dir_vec(h.dir)
+	local jug = h.jug == 1 -- (THE BALL HE IS KEEPING UP: exactly the way he faced, never a pass, bent as a shot is)
+	if jug then
+		dx, dy = h.jx, h.jy
+	end
 	local volley = b.z > 0
 	local goal = state.geom.goals[state.teams[p.team].attacks]
 	local geom = state.geom
@@ -982,7 +1022,7 @@ local function strike(state, p, h, kick)
 			vz = -hc.down_most
 		end
 	else
-		if cfg.pass ~= nil and h.mu ~= 1 then -- (MY MEN WAIT FOR ME: a clearance, never on to a man)
+		if cfg.pass ~= nil and h.mu ~= 1 and not jug then -- (MY MEN WAIT FOR ME: a clearance, never on to a man)
 			to = seek.pick_funnel(state, p, dx, dy, b.x, b.y)
 		end
 		if to ~= nil then
@@ -1015,8 +1055,13 @@ local function strike(state, p, h, kick)
 	end
 	ball.launch(b, dx * vh, dy * vh, vz, 0, p.id)
 	p.dir = h.dir
-	p.fx, p.fy = trig.dir_vec(h.dir)
-	kick.open_aftertouch(state, p, h.dir, (what == M.SHOT) and kick.POWER or kick.PASS)
+	if jug then
+		p.fx, p.fy = h.jx, h.jy
+		kick.open_aftertouch(state, p, h.dir, kick.POWER, h.jx, h.jy)
+	else
+		p.fx, p.fy = trig.dir_vec(h.dir)
+		kick.open_aftertouch(state, p, h.dir, (what == M.SHOT) and kick.POWER or kick.PASS)
+	end
 	if what == M.PASS then
 		kick.cancel_aftertouch(b)
 	else
@@ -1088,7 +1133,7 @@ function M.step(state, p, kick)
 		-- THE BALL GOES THE WAY PUSHED AT THE CONTACT (plan 85): the stick as
 		-- it is now; let go, the way he went for it
 		local pad = state.pads[p.slot]
-		if pad ~= nil and pad.dir >= 1 and pad.dir <= 8 then
+		if pad ~= nil and pad.dir >= 1 and pad.dir <= 8 and h.jug ~= 1 then -- (not the ball he was keeping up: the way he faced at the press)
 			h.dir = pad.dir
 		end
 		strike(state, p, h, kick)

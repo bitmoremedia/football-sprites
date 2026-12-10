@@ -100,7 +100,7 @@
 --   direction, and while the ball is in play (not a kick off etc) can they
 --   start doing keepie uppies? and they break out of it when a direction is
 --   pushed"; then: "it needs to happen on a delay. it will be very rare in a
---   game - maybe after 3 seconds of not moving. also we should let them knee
+--   game - maybe after 3 seconds of not moving [then: 2 seconds]. also we should let them knee
 --   and header it. and if they press shoot then volley [it] the direction
 --   they are facing"). A person's man who has stopped with a ball that was
 --   in play (he ran with it, or it came to him moving: not one put down for
@@ -121,11 +121,13 @@
 --   The stick ends it: he is off at once, the lift is gone, and the ball
 --   drops and comes back to the carry spot as he goes, dead on the grass
 --   when it gets there (no bounce). His button ends it: the press is the
---   match's first-time ball (head.lua: his own ball in the air, struck at
---   once, the way he faces): a volley while it is below his head, a header
---   when it is up there in front of him, an overhead kick when it is over
---   him; only in the first moment of the flick, the ball barely off the
---   grass, is it the kick he always has, the ball dropping for it. Losing
+--   match's first-time ball (head.lua, A ball he is KEEPING UP): a volley,
+--   exactly the way he faces at the press, at once if the ball is below
+--   his waist, else once it has dropped to juggle_volley in front of his
+--   foot; he stands where he is from the press, and the stick then bends
+--   it as it bends a shot. Only in the first moment of the flick, the ball
+--   barely off the grass, is it the kick he always has, the ball dropping
+--   for it. Losing
 --   the ball ends it: the ball is a free ball, where it is. No randomness,
 --   and nothing else in the match knows of it: to every other man it is a
 --   ball he owns.

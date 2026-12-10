@@ -539,8 +539,8 @@ function M.demo(S)
 	local t = S.st.tick + 1
 	local shot = S.shot
 	if shot and shot.stand then
-		-- (for pictures of his keepie-uppies: he runs a little way with it and stands)
-		return { mx = (t <= shot.stand) and (M.down(S) and -1 or 1) or 0, my = 0, kick = false, through = false }
+		-- (for pictures of his keepie-uppies: he runs a little way with it and stands; and, with shot.fire, presses his button on that tick)
+		return { mx = (t <= shot.stand) and (M.down(S) and -1 or 1) or 0, my = 0, kick = shot.fire ~= nil and t >= shot.fire and t < shot.fire + 3, through = false }
 	end
 	if shot then
 		-- (for pictures of a goal: the kick-about's man runs at the goal he shoots at and

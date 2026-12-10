@@ -501,7 +501,7 @@ played by these footballers.
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
 - Your man does keepie-uppies when you leave him standing with the ball for
-  three seconds (the owner, 10 Dec 2026: "if a player has the ball at their
+  two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a
   kick off etc) can they start doing keepie uppies? and they break out of it
   when a direction is pushed"; then: "it needs to happen on a delay. it will
@@ -520,10 +520,20 @@ played by these footballers.
   kick). The ball falls at under a third of its own weight while he keeps it
   up (`juggle_gravity`: its lift holds it), which is what sets the rhythm,
   about a touch every 0.55 s. The stick ends it: he is off at once and the
-  ball drops to his feet as he goes. `FIRE` strikes it first time, the way
-  he faces, by the match's own first-time ball (`match/sim/head.lua`): a
-  volley while its middle is below his head (`head.low`), a header when it
-  is up there in front of him, an overhead kick when it is over him. Each
+  ball drops to his feet as he goes. `FIRE` volleys it, exactly the way he
+  faces at the press, by the match's own first-time ball
+  (`match/sim/head.lua`, "A ball he is KEEPING UP"; the owner: "it can then
+  wait a bit longer for the ball to fall in to a natural volley position
+  (unless it is already at one) before striking it, and if the player
+  applies curl after that ... it acts like a normal shot and locks in the
+  player in their position and applies that curl to the way the player was
+  facing at the time of pressing shoot"). A ball below his waist is struck
+  at once; a higher one drops at its own weight, across to in front of his
+  foot, and is struck as it comes down to `dribble.juggle_volley` (a tenth to
+  a third of a second). He stands where he is from the press until the
+  stick can no longer bend it, the stick bends it from the line he faced as
+  it bends a shot, and it is never a pass. It was three seconds, and a
+  header or an overhead kick for a ball up at his head, struck at once. Each
   touch spins it back toward him (`ball.turn_juggle`). His body is
   `play/match_pose.lua`'s: the match says when each touch is, where, and
   what it is made with (`jug_tick`, `jug_n`, `jug_kind`, `jug_foot`,

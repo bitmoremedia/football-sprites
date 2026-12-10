@@ -219,6 +219,7 @@ return {
 		["dribble.juggle_after"] = { 1, 3000, 1 }, -- ticks
 		["dribble.juggle_gravity"] = { 1, 40, 0.1 }, -- m/s^2
 		["dribble.juggle_touch"] = { 0, 2, 0.01 }, -- m
+		["dribble.juggle_volley"] = { 0.2, 2, 0.01 }, -- m
 		["dribble.juggle_rise"] = { 0.1, 4, 0.01 }, -- m
 		["dribble.juggle_foot_side"] = { 0, 1, 0.01 }, -- m
 		["dribble.juggle_knee_z"] = { 0, 3, 0.01 }, -- m

@@ -376,7 +376,7 @@ local MAYBE_KEEPER_NUMBERS = { "k_take", "k_got", "k_foul", "k_man", "k_owe", "k
 local MAYBE_BALL_NUMBERS = { "wx", "wy", "wz", "qx", "qy", "qz", "qw", "chip_by", "chip_t", "chip_s", "chip_k", "at_long", "at_full", "fly_dn", "fly_drop", "bend", "bend_i", "bend_n", "bend_late", "bar_wait", "at_ux", "at_uy" } -- (plan 67, match/sim/chip.lua; plan 68; plan 69, match/sim/free_kick.lua)
 
 local HEAD_NUMBERS = { "kind", "t", "n", "m", "dir", "hit", "met", "x", "y", "mx", "my", "v", "z", "s", "c", "vz", "ph", "k", "nd", "nk" } -- (plan 68, match/sim/head.lua: only while he is heading)
-local MAYBE_HEAD_NUMBERS = { "mu" } -- (plan 82 A: absent in a snapshot from before)
+local MAYBE_HEAD_NUMBERS = { "mu", "jug", "jx", "jy" } -- (plan 82 A: absent in a snapshot from before)
 local HEAD_BODY = { "feet_z", "hand_x", "hand_y", "hand_z" }
 local SLIDE_NUMBERS = { "dir", "x", "y", "v", "ph", "k", "t", "hit", "foul", "judged" } -- (plan 77, match/sim/slide.lua: only while he slides, lies or gets up; the same body fields)
 
