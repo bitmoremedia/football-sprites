@@ -530,10 +530,14 @@ played by these footballers.
   facing at the time of pressing shoot"). A ball below his waist is struck
   at once; a higher one drops at its own weight, across to in front of his
   foot, and is struck as it comes down to `dribble.juggle_volley` (a tenth to
-  a third of a second). He stands where he is from the press until the
-  stick can no longer bend it, the stick bends it from the line he faced as
-  it bends a shot, and it is never a pass. It was three seconds, and a
-  header or an overhead kick for a ball up at his head, struck at once. Each
+  a third of a second). The strike is his shot's own (`kick.strike`, the
+  power kick; the owner: "make the curl window match a normal shot also it
+  needs to have the power of a normal shot too"): its power and flight from
+  where he stands, its curl (the stick in the few ticks after the contact,
+  from the line he faced), and he stands from the press on and watches it go
+  as after a shot. Never a pass. It was three seconds, then a header or an
+  overhead kick for a ball up at his head, then the first-time volley's own
+  strike, which flew less far and gave the stick longer. Each
   touch spins it back toward him (`ball.turn_juggle`). His body is
   `play/match_pose.lua`'s: the match says when each touch is, where, and
   what it is made with (`jug_tick`, `jug_n`, `jug_kind`, `jug_foot`,

@@ -100,9 +100,12 @@
 -- its own weight and comes across to in front of his foot
 -- (dribble.carry_distance ahead of him) as it does, and he strikes it as
 -- its underside comes down to dribble.juggle_volley. He stands where he is
--- from the press on. It is never a pass: a shot in the box, else struck as
--- hard and up head.clear_rise; and the stick from the contact on bends it
--- as it bends a shot, from the line he faced.
+-- from the press on. The strike is his shot's own (kick.strike, the power
+-- kick; the owner: "make the curl window match a normal shot also it needs
+-- to have the power of a normal shot too"): its power and its flight from
+-- where he stands, its curl (the stick in aftertouch.window_ticks of the
+-- contact, from the line he faced), and he stands and watches it go as
+-- after a shot. Never a pass.
 --
 -- WHAT IT DOES is judged where the ball is met:
 --   * SHOT: the ball is inside the penalty area of the goal he attacks and the
@@ -972,12 +975,18 @@ local function strike(state, p, h, kick)
 	local g0 = cfg.ball.gravity
 	local key = rating(h)
 	local foot = key == "volley"
+	if h.jug == 1 then
+		-- THE BALL HE WAS KEEPING UP (see the header): struck as his shot is. It is
+		-- kick.lua's own power kick, from where the ball is and exactly the way he
+		-- faced at the press: a shot's power and flight, a shot's curl (its few ticks
+		-- of the stick, from that line), and he stands and watches it as after a shot.
+		p.fx, p.fy = h.jx, h.jy
+		kick.strike(state, p, kick.POWER)
+		h.hit = (h.t > 0) and h.t or 1
+		return
+	end
 	local power = M.power(cfg, p, key)
 	local dx, dy = trig.dir_vec(h.dir)
-	local jug = h.jug == 1 -- (THE BALL HE IS KEEPING UP: exactly the way he faced, never a pass, bent as a shot is)
-	if jug then
-		dx, dy = h.jx, h.jy
-	end
 	local volley = b.z > 0
 	local goal = state.geom.goals[state.teams[p.team].attacks]
 	local geom = state.geom
@@ -1022,7 +1031,7 @@ local function strike(state, p, h, kick)
 			vz = -hc.down_most
 		end
 	else
-		if cfg.pass ~= nil and h.mu ~= 1 and not jug then -- (MY MEN WAIT FOR ME: a clearance, never on to a man)
+		if cfg.pass ~= nil and h.mu ~= 1 then -- (MY MEN WAIT FOR ME: a clearance, never on to a man)
 			to = seek.pick_funnel(state, p, dx, dy, b.x, b.y)
 		end
 		if to ~= nil then
@@ -1055,13 +1064,8 @@ local function strike(state, p, h, kick)
 	end
 	ball.launch(b, dx * vh, dy * vh, vz, 0, p.id)
 	p.dir = h.dir
-	if jug then
-		p.fx, p.fy = h.jx, h.jy
-		kick.open_aftertouch(state, p, h.dir, kick.POWER, h.jx, h.jy)
-	else
-		p.fx, p.fy = trig.dir_vec(h.dir)
-		kick.open_aftertouch(state, p, h.dir, (what == M.SHOT) and kick.POWER or kick.PASS)
-	end
+	p.fx, p.fy = trig.dir_vec(h.dir)
+	kick.open_aftertouch(state, p, h.dir, (what == M.SHOT) and kick.POWER or kick.PASS)
 	if what == M.PASS then
 		kick.cancel_aftertouch(b)
 	else
