@@ -857,6 +857,9 @@ function init(self)
 	if cfg("stand", 0) > 0 then -- (for pictures of his keepie-uppies: with about = 1 and demo = 1, he runs that many ticks and stands)
 		self.shot = { stand = cfg("stand", 30), hold = 0, my = 0, fire = cfg("fire", nil) }
 	end
+	if cfg("loose", 0) ~= 0 then -- (for pictures of him dragging a ball in: with about = 1 and demo = 1, a loose ball that many tenths of a metre to the left of his run)
+		self.shot = { loose = cfg("loose", 0) / 10, hold = 0, my = 0 }
+	end
 	if cfg("net_panel", 0) > 0 then -- (for pictures of a net bent as if the ball were in it)
 		self.net_pretend = { goal = cfg("net_goal", 2), panel = cfg("net_panel", 1), a = cfg("net_a", 0), b = cfg("net_b", 2), depth = cfg("net_depth", 0.5), p2 = cfg("net_p2", 0), a2 = cfg("net_a2", 0), c2 = cfg("net_c2", 2), d2 = cfg("net_d2", 0),
 			since = cfg("net_since", -1) >= 0 and cfg("net_since", 0) or nil, speed = cfg("net_speed", 30) }

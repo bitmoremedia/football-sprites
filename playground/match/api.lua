@@ -234,6 +234,12 @@
 --   be at the next, so a view can bring that part of him to it. jug_wait,
 --   jug_live, jug_down, jug_lead, jug_side: internal. His button then is
 --   the first-time ball's (match/sim/head.lua): struck at once.
+--   HE DRAGS IT IN (match/sim/dribble.lua): drag is the ticks left of a
+--   loose ball a person's man is bringing in from further off than
+--   gather_radius (0 = not), drag_n of how many, drag_tick the tick he had
+--   it, drag_foot the foot it is on the side of (1 right, -1 left), so a
+--   view can reach that leg to the ball. drag_x, drag_y, drag_vx, drag_vy:
+--   internal.
 --   Running, he plays it on with small touches so that it stays between
 --   carry_distance and carry_distance + push_distance ahead of him; standing,
 --   it lies dead on the carry spot. Turning keeps the ball only if it was

@@ -95,6 +95,31 @@
 --   The ball is written where that puts it, as sticky writes it, and never
 --   nearer a wall, the netting or a post than the carry spot may be.
 --   0 = the ball is dead on the carry spot, as football-game ships it.
+-- HE DRAGS IT IN (dribble.drag_radius, sticky only; this repo's. The owner,
+--   10 Dec 2026: "it seems a bit hard to run a player towards the ball at
+--   the moment, can we add an extra radius so that the player takes
+--   possession of the ball if it is loose, and an animation to go with it -
+--   they effectively drag the ball in to their current running path"). A
+--   PERSON's man (as KEEPIE-UPPIES, below) reaches further than
+--   gather_radius: a free ball he could gather (low, his foot free, no
+--   lockout, no netting between; not a fast ball of the other side, A PASS
+--   RUNS ON PAST HIM) that is within drag_radius of his centre, and is not
+--   coming into gather_radius this tick anyway, is his where it is. It is
+--   not put at his feet at once: over drag_ticks it is brought from where
+--   it was to the carry spot, which goes on with him, so it comes into the
+--   way he is running. The ball is written each tick, as sticky writes it,
+--   a share of the way from its own point (where it was, running on with
+--   the pace it had, less and less) to the carry spot: none of the way at
+--   first, slowly, then quickly, and all of the way at the end, slowly
+--   again (u * u * (3 - 2 * u)), so it is still his foot's to reach as he
+--   has it and is going at his pace as it gets to him. It is his own ball
+--   all the while (his button strikes it once it is in the kick zone, as
+--   the free ball it was: kick.can_reach); a goal's netting or woodwork coming between it and the carry
+--   spot is a contact, as ever. Nothing is started across them. Fields:
+--   p.drag (ticks left, 0 = not), drag_n (of how many), drag_tick (the tick
+--   he had it), drag_foot (1 = his right, -1 = his left: the side it was
+--   on), drag_x, drag_y (its own point), drag_vx, drag_vy (the pace it had).
+--   0, or no more than gather_radius: the gather as it was.
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -349,6 +374,7 @@ local function clear(p)
 	p.turn_lead = 0
 	p.jug, p.jug_wait, p.jug_live, p.jug_down = 0, 0, 0, 0 -- (KEEPIE-UPPIES)
 	p.jug_lead, p.jug_side = nil, nil
+	p.drag, p.drag_n = 0, 0 -- (HE DRAGS IT IN)
 end
 
 --- End the ownership of the ball, whoever has it (nothing happens if nobody
@@ -661,6 +687,48 @@ local function pin(state, p, b, dist)
 	b.vx, b.vy = p.vx, p.vy
 	b.spin = 0
 	return true
+end
+
+-- HE DRAGS IT IN (see the header): he has it, where it lies, with what it had.
+local function drag_begin(state, p, b, vx, vy)
+	local n = whole(state.cfg.dribble.drag_ticks or 0, 1)
+	p.drag, p.drag_n = n, n
+	p.drag_tick = state.tick
+	p.drag_x, p.drag_y = b.x, b.y
+	p.drag_vx, p.drag_vy = vx, vy
+	p.drag_foot = ((b.y - p.y) * p.fx - (b.x - p.x) * p.fy > 0) and -1 or 1 -- (on his left: his left foot)
+end
+
+-- ... and one tick of it, after pin has written the ball for the carry spot:
+-- it is written this tick's share of the way there instead. (wasx, wasy) is
+-- where it was before pin.
+local function drag(state, p, b, wasx, wasy)
+	local cfg = state.cfg
+	local dt = state.dt
+	local n, left = p.drag_n, p.drag
+	local u = (n - left + 1) / n
+	local w = u * u * (3 - 2 * u)
+	p.drag = left - 1
+	-- its own point runs on with what it had, less and less
+	p.drag_x, p.drag_y = p.drag_x + p.drag_vx * dt * (1 - u), p.drag_y + p.drag_vy * dt * (1 - u)
+	-- where pin has it by the end of this tick (it wrote it short by his step)
+	local sx, sy = b.x, b.y
+	local sp = sqrt(p.vx * p.vx + p.vy * p.vy)
+	if sp > 0 then
+		local d = ball.roll_distance(cfg.ball, sp, dt)
+		sx, sy = sx + p.vx / sp * d, sy + p.vy / sp * d
+	end
+	local nx, ny = p.drag_x + (sx - p.drag_x) * w, p.drag_y + (sy - p.drag_y) * w
+	-- written so that ball.lua's step of it ends there, going as it goes
+	local vx, vy = (nx - wasx) / dt, (ny - wasy) / dt
+	local v = sqrt(vx * vx + vy * vy)
+	if v > 0 then
+		local d = ball.roll_distance(cfg.ball, v, dt)
+		b.x, b.y = nx - vx / v * d, ny - vy / v * d
+	else
+		b.x, b.y = nx, ny
+	end
+	b.vx, b.vy = vx, vy
 end
 
 -- A carry touch by a player running freely: along the facing, just hard
@@ -1021,9 +1089,13 @@ local function control(state, p, b, ox, oy)
 	if sticky then
 		local d = dist + prod(state, p)
 		local lead, side = juggle_spot(state, p, d)
+		local wasx, wasy = b.x, b.y
 		if pin(state, p, b, lead) then
 			if side ~= 0 then
 				b.x, b.y = b.x - p.fy * side, b.y + p.fx * side -- (to his left)
+			end
+			if (p.drag or 0) > 0 then
+				drag(state, p, b, wasx, wasy) -- HE DRAGS IT IN: not there yet
 			end
 			p.ctl_ticks = 0
 			p.ctl_roll = 0
@@ -1466,7 +1538,12 @@ function M.step(state, p, swinging)
 	if reach < body then
 		reach = body
 	end
-	local range = reach + closing * dt
+	-- (HE DRAGS IT IN: a person's man reaches further)
+	local far = reach
+	if dc.sticky >= 1 and length(dc.drag_radius or 0) > reach and persons(state, p) then
+		far = length(dc.drag_radius)
+	end
+	local range = far + closing * dt
 	if not (rx * rx + ry * ry <= range * range) then
 		return false
 	end
@@ -1490,6 +1567,17 @@ function M.step(state, p, swinging)
 			zone = cut_zone(state, p, b, reach, body) -- A PASS RUNS ON PAST HIM
 		end
 		local t = entry_time(rx, ry, wx, wy, zone, dt)
+		local dragged = false
+		if t < 0 and far > reach and zone == reach and not by_body and rx * rx + ry * ry <= far * far then
+			-- HE DRAGS IT IN: his where it is, if the way to his carry spot is open
+			local tx, ty = carry_spot(state, p, length(dc.carry_distance))
+			local geom = state.geom
+			local g = geom.goals[pitch.goal_index(tx)]
+			local zc = b.z + cfg.ball.radius
+			if not pitch.net_between(geom, g, b.x, b.y, zc, tx, ty, zc) and not pitch.wood_between(geom, g, b.x, b.y, zc, tx, ty, zc) then
+				t, dragged = 0, true
+			end
+		end
 		if t >= 0 then
 			-- His foot meets it where its path comes into the zone, (ox, oy)
 			-- further on.
@@ -1503,7 +1591,12 @@ function M.step(state, p, swinging)
 			local geom = state.geom
 			local zc = b.z + cfg.ball.radius
 			if not pitch.net_between(geom, geom.goals[pitch.goal_index(ex)], p.x, p.y, zc, ex, ey, zc) then
+				local vx0, vy0 = b.vx, b.vy
 				local e = gather(state, p, b, ox, oy)
+				if dragged then
+					drag_begin(state, p, b, vx0, vy0)
+					e.drag = true
+				end
 				if by_body then
 					e.body = true
 					if not low then

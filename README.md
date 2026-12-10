@@ -500,6 +500,22 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+- Your man drags a loose ball in (the owner, 10 Dec 2026: "it seems a bit
+  hard to run a player towards the ball at the moment, can we add an extra
+  radius so that the player takes possession of the ball if it is loose, and
+  an animation to go with it - they effectively drag the ball in to their
+  current running path"). It is the match's own (`match/sim/dribble.lua`,
+  HE DRAGS IT IN), in CONTROL HIM and the 11 v 11 match, for the man a
+  person has and not the computer's: a free ball he could gather that is
+  within `dribble.drag_radius` (2.2 m) of him, further than the 1.35 m of
+  `gather_radius`, is his where it lies, and over `dribble.drag_ticks` (14)
+  it is brought from there to the carry spot in front of him, slowly at
+  first and at his pace as it gets there. A fast ball of the other side
+  still runs on past him, and his button strikes a ball still coming in
+  only once it is in his foot's reach, as the free ball it was. Drawn
+  (`play/match_pose.lua`): the leg on the ball's side goes out to it, its
+  sole on the ball, he leans that way with his other arm out, and the leg
+  comes in with the ball; a ball in front of him he just runs onto.
 - Your man does keepie-uppies when you leave him standing with the ball for
   two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a

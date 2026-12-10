@@ -538,6 +538,18 @@ end
 function M.demo(S)
 	local t = S.st.tick + 1
 	local shot = S.shot
+	if shot and shot.loose then
+		-- (for pictures of him dragging a ball in: it is put loose ahead of him, that far
+		-- to his left, and he runs past it)
+		local st = S.st
+		local p, b = st.players[1], st.ball
+		if t == 3 then
+			require("match.sim.dribble").release(st, nil)
+			p.touch_cooldown = 0
+			b.x, b.y, b.vx, b.vy = p.x + p.fx * 8 - p.fy * shot.loose, p.y + p.fy * 8 + p.fx * shot.loose, 0, 0
+		end
+		return { mx = M.down(S) and -1 or 1, my = 0, kick = false, through = false }
+	end
 	if shot and shot.stand then
 		-- (for pictures of his keepie-uppies: he runs a little way with it and stands; and, with shot.fire, presses his button on that tick)
 		return { mx = (t <= shot.stand) and (M.down(S) and -1 or 1) or 0, my = 0, kick = shot.fire ~= nil and t >= shot.fire and t < shot.fire + 3, through = false }

@@ -83,6 +83,16 @@ M.tune = {
 	jug_bend = 24,
 	jug_eye = 0.85,     -- m here: how high his eyes are, to look at it
 	jug_sink = 0.012,   -- m here his hips are lower, his knees soft
+	-- HE DRAGS IT IN (match/sim/dribble.lua): the leg on the ball's side goes out to it,
+	-- its sole on the ball, and comes in with it
+	drag_in = 0.5,      -- the share of the way out his leg goes each tick, as he has it
+	drag_off = 0.3,     -- and of the way back, once it is in his path
+	drag_from = 0.06,   -- m here: a ball no further to that side than this is run onto, no leg out
+	drag_full = 0.22,   -- and from this far, all of it
+	drag_roll = 13,     -- degrees he leans over to that side
+	drag_sink = 0.03,   -- m here his hips are lower
+	drag_arm = 28,      -- degrees his other arm goes out
+	drag_near = 0.03,   -- m: his boot is this far to his own side of the ball's middle
 	trap_up_k = 1.0,    -- his foot on the ball: this much higher for each metre the drawn ball's radius is over the match's
 	trap_back_k = 0.5,  -- and this much further back
 }
@@ -193,6 +203,7 @@ function M.new(S)
 			-- his keepie-uppies: the touch he has just made (a) and the one he is going to
 			-- (b): how far into each he is (w; pw a tick ago), what it is made with, on
 			-- which side, and where the ball is for it; and how much of the stance he has
+			drag = { w = 0, pw = 0, foot = 1 }, -- (he drags it in: how much of it, and with which foot)
 			jug = { at = 0, pat = 0, a = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, b = { w = 0, pw = 0, kind = 1, side = 1, l = 0, s = 0, z = 0, toe = 0 }, n = 0 },
 			scratch = {}, run = {},
 		}
@@ -358,6 +369,14 @@ function M.tick(S)
 		end
 		own_ball(b, p, has, (p.swing_ticks or 0) > 0 or (tick - c.kick_tick >= 0 and tick - c.kick_tick < T.follow), tick)
 		juggling(b.jug, p, tick, cfg, k)
+		-- HE DRAGS IT IN (match/sim/dribble.lua): out to it at once, and back once it is his path's
+		local D = b.drag
+		local dragging = (p.drag or 0) > 0 and ball.owner == p.id and p.head == nil and not off
+		if dragging then
+			D.foot = p.drag_foot or 1
+		end
+		D.pw = D.w
+		D.w = D.w + ((dragging and 1 or 0) - D.w) * (dragging and T.drag_in or T.drag_off)
 
 		-- his line
 		b.pax, b.pay, b.paz, b.pex, b.pey, b.pez = b.ax, b.ay, b.az, b.ex, b.ey, b.ez
@@ -580,6 +599,31 @@ function M.pose(S, i, u)
 			kick.ground_feet(p, "leg_r", 1)
 		elseif feet or own.leg_r > 0.01 or own.leg_l > 0.01 then -- (standing as he stands, his boots are on the grass already)
 			kick.ground_feet(p)
+		end
+		-- He drags it in: he leans out to the side it is on, that leg out to it and its
+		-- sole on the ball, by as much as the ball is to that side of him (one in front of
+		-- him he just runs onto), and his other arm out.
+		local D = b.drag
+		local dw = D.pw + (D.w - D.pw) * u
+		if dw > 0.002 then
+			local lx, ly = cos(yaw), sin(yaw)
+			local s = D.foot == 1 and -1 or 1 -- (his left is +)
+			local q = dw * clamp((s * (bx * lx + by * ly) - T.drag_from) / (T.drag_full - T.drag_from), 0, 1)
+			if q > 0.002 then
+				local K = kick.tune
+				local part = D.foot == 1 and "leg_r" or "leg_l"
+				local arm = D.foot == 1 and p.arm_l or p.arm_r
+				r.roll = r.roll + T.drag_roll * s * q
+				r.lift = r.lift - T.drag_sink * q
+				p.head.nod = p.head.nod + 10 * q
+				arm.abd = arm.abd + T.drag_arm * q
+				local An = rig.bones(p)[D.foot == 1 and 14 or 13] -- (that ankle, as the pose has it)
+				local big = S.r * (1 - 1 / S.size)
+				local tx, ty = x + bx - lx * s * T.drag_near, y + by - ly * s * T.drag_near
+				local tz = K.trap_up + big * T.trap_up_k
+				rig.reach(p, part, An.x + (tx - An.x) * q, An.y + (ty - An.y) * q, An.z + (tz - An.z) * q, K.trap_toe * 0.6 * q, 0)
+				kick.ground_feet(p, part, q)
+			end
 		end
 		-- His keepie-uppies: his arms out, his knees soft, his eyes on it, and what the
 		-- touch is made with brought to the ball: a boot up under it (forward first and
