@@ -98,6 +98,43 @@ M.tune = {
 	trap_back_k = 0.5,  -- and this much further back
 }
 
+-- ------------------------------------------------------------------------ his arms as he runs
+-- A TRIAL (ARMS under MENU): the run cycle's arms (doll/poses.lua run_1 to run_8: 12
+-- degrees out from his sides, the elbow at 80, swung 42 forward and 42 back) as they
+-- might be for a harder sprint. The owner: "i think the arms need to go out wider, for a
+-- more aggressive sprint. can we try some experiments". Only the drawing: the match has
+-- no arms. A style, all in degrees and all at the run cycle's full swing:
+--   out     further out from his sides, all the way round
+--   flare   and further out again as the arm is back (the elbow goes back and out)
+--   swing   times the swing
+--   back    the swing's middle is this far behind him
+--   open    the elbow opens this much as the arm goes back, and closes as much forward
+--   turn    the forearm turned this much across him (the upper arm's twist)
+--   lean    he leans this much further forward
+M.ARMS = {
+	{ name = "AS IT WAS" },
+	{ name = "WIDE", out = 12 },
+	{ name = "WIDER", out = 22 },
+	{ name = "PUMP", out = 16, flare = 14, swing = 1.4, back = 6, open = 28 },
+	{ name = "POWER", out = 30, flare = 20, swing = 1.45, back = 8, open = 30, lean = 4 },
+	{ name = "HANDS OUT", out = 22, swing = 1.2, turn = 30 },
+}
+M.arms = 1 -- (which of them)
+local SWUNG = 42 -- (the run cycle's own swing)
+
+local function run_arms(run, s)
+	for _, name in ipairs({ "arm_l", "arm_r" }) do
+		local a = run[name]
+		local f = a.flex / SWUNG -- (1 forward, -1 back)
+		local behind = f < 0 and -f or 0
+		a.flex = a.flex * (s.swing or 1) - (s.back or 0)
+		a.abd = a.abd + (s.out or 0) + (s.flare or 0) * behind
+		a.bend = a.bend - (s.open or 0) * f
+		a.twist = a.twist + (s.turn or 0)
+	end
+	run.root.pitch = run.root.pitch + (s.lean or 0)
+end
+
 -- ------------------------------------------------------------------------ the poses
 -- A pose here: the joints of a named pose (doll/poses.lua), its root's lean as it is
 -- stood or lain along his line (pitch about his left, roll about his front, yaw about his
@@ -546,6 +583,10 @@ function M.pose(S, i, u)
 	if g > 0.002 then
 		local phase = (b.pphase + (b.phase - b.pphase) * u) % 1
 		local run = anim.cycle(kick.RUN, phase, b.run)
+		local style = M.ARMS[M.arms] or M.arms_own
+		if style and style ~= M.ARMS[1] then
+			run_arms(run, style) -- (the trial: ARMS under MENU)
+		end
 		for n = 1, #PARTS do
 			local part = PARTS[n]
 			local w = g * (1 - own[part])
