@@ -817,6 +817,7 @@ local attrs = require("match.sim.attrs")
 local trig = require("match.sim.trig")
 local world = require("match.sim.world")
 local control = require("match.sim.control")
+local seek = require("match.sim.seek")
 local fixture = require("match.sim.fixture")
 local pitch = require("match.sim.pitch")
 local segments = require("match.sim.segments")
@@ -2645,6 +2646,33 @@ function Match:attr(player, name)
 		return nil
 	end
 	return attrs.get(st.cfg, player.attrs, name)
+end
+
+--- HIS AIM as it stands (match/sim/funnel.lua; pass.aim), for whoever shows
+-- it: the funnel of `player` (a player table or its index), the man a
+-- person has. Returns where it is measured from (the ball when it is his,
+-- else his middle: x, y), the unit way he faces (x, y), how wide it is
+-- (degrees either side), how far it reaches (m) and the id of the man a tap
+-- would be for now (or nil); or nil when he does not aim by it (the
+-- computer's man, the kick-about, pass.aim 0). Reads only.
+function Match:pass_look(player)
+	local st = self._state
+	if type(player) ~= "table" then
+		player = st.players[player]
+	end
+	if type(player) ~= "table" or st.cfg.pass == nil then
+		return nil
+	end
+	local b = st.ball
+	local x, y = player.x, player.y
+	if b.owner == player.id then
+		x, y = b.x, b.y
+	end
+	local on, half, range, q = seek.look(st, player, player.fx, player.fy, x, y)
+	if not on then
+		return nil
+	end
+	return x, y, player.fx, player.fy, half, range, q and q.id or nil
 end
 
 ----------------------------------------------------------------------------

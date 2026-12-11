@@ -238,7 +238,7 @@ at once, the ball at his front, and a kick leaves the way he faces. The curl
 after a kick goes by the stick's angle off the line of that kick, whatever
 line it is: within 15 degrees of it, ahead or straight back, nothing (a thumb
 still pointing where he ran does not bend it; CONTROL HIM has the match's two
-numbers for this as its own, `sandbox.any_curl_from` and `any_curl_full`:
+numbers for this as its own, `aftertouch.any_curl_from` and `any_curl_full`:
 without them a thumb held dead still bent every kick all it could, one way
 or the other); from there more the further
 round it is; and from 45 degrees off it, all it can. No way is a diagonal, so
@@ -500,6 +500,126 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+- A pass goes where you point (the owner, 11 Dec 2026, of the 11 v 11 match:
+  passing "seems to disagree with my direction at the moment (prioritise the
+  player in that direction, even if no pass is 'on' attempt it anyway - within
+  a tolerance level, if multiple players are within a view funnel then pick
+  the best option)"; "show the view funnel per player"; "maybe this view
+  funnel is the thing that gets wider with a better passing stat?"). It is
+  the match's own (`match/sim/funnel.lua`, HIS AIM; `pass.aim`), for the man
+  a person has and his keeper, not the computer's men:
+  - Measured first: with `ANY WAY`, for 7 stick directions in 10 nobody was
+    within 30 degrees of the stick, and more than half of those taps still
+    went to a man, 53 degrees off the stick as often as not and up to 90 (the
+    funnel's "wide look", from November). A man on the stick's line more
+    than 30 m off was passed over for one of those.
+  - Now your man has a funnel either side of the way he faces, as wide as
+    his passing says: `pass.aim_lo` (18 degrees) for a rating of 1 to
+    `pass.aim_hi` (45) for a 10, so a 5 has 30; `pass.aim_range` (40 m)
+    long. `PASSING` is on the `RATINGS` page for it.
+  - A team-mate in it is who a tap, a low through ball or a header played as
+    a pass is for, whether the pass is on or not. Of several, the best: the
+    one nearest the stick's line, where each metre he is from the ball
+    counts as `pass.aim_far` (0.25) degrees and a man of theirs in the way
+    as `pass.aim_block` (12).
+  - Nobody in it: the ball goes exactly where he points, into space. Close
+    to goal that also means `FIRE` is a shot unless a team-mate is in the
+    funnel (it used to be a pass whenever one was anywhere in front of him).
+  - `FUNNEL` under `MENU` (on as it opens, while this is on trial) draws
+    your man's funnel on the grass, and a blue ring round the man a tap
+    would go to now. `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
+    `40 DEG` (what a 5 has, the computer's men too) or `AS IT WAS` (for
+    everybody).
+  - His through ball is played ahead of the ringed man (the owner, 11 Dec
+    2026, of a replay note: "Why did this not pass to the player in the blue
+    circle? The throughball at the end of the move"). In that replay a man of
+    theirs stood in the lane, so every ball ahead of the team-mate was
+    judged cut out, and the match played a cut-back instead: 4 m behind a
+    man sprinting away up the pitch, as hard as it goes. For your man, the
+    ball for a team-mate with room ahead of him (`through.cut_room`, 10 m)
+    is never a cut-back now: the best ball ahead of him, and when none is
+    on, the least bad of them, attempted anyway (`match/sim/through.lua`,
+    HIS AIM: AHEAD OF HIM). Close to their goal line the cut-back is still
+    his. Re-run on the note's replay, the same press puts the ball 8 m
+    ahead of him and he has it.
+  - The computer's men's funnel is as wide as their passing says too (the
+    owner, 11 Dec 2026, having played it: "the wide/narrow pass funnel works
+    really well when linking to the passing stat. can we apply that to CPU
+    players too. i think it will help with making teams feel easier/harder
+    to play against based on their players stats"; `pass.aim` 2,
+    `match/sim/funnel.lua` EVERY MAN'S FUNNEL). The computer's men already
+    had a rule of their own from November: a ball is played only within
+    22.5 degrees of the way a man faces, and he turns to his man first
+    (`brain_a.face_first`). That angle, and the funnel their tap and low
+    through ball look in, is now each man's own: 18 degrees either side for
+    a passing of 1, 30 for a 5, 45 for a 10 (`PASSING` under `YOUR TEAM`
+    and `OPPOSITION` on the `RATINGS` page). A 10 plays the ball to a man
+    well off the way he faces without turning to him; a 1 must turn nearly
+    square to his man, and has team-mates none of his 8 ways finds. They
+    keep their own way of choosing among several (the nearest), their 30 m
+    and their brains; a throw-in is as it was.
+    Measured, the computer playing both sides, one all 10s and one all 1s:
+    in open play a 10's tap leaves 14 degrees off the way he faces on
+    average and up to 45, a 1's 9 degrees and never more than 18 (as it
+    was: 9 and 10, never past 22.5). Over 54,000 ticks a condition the
+    possession and the share of passes completed did not move with it
+    beyond what a different seed moves them: by itself it changes how a
+    side passes more than how often it keeps the ball. What would make a
+    side plainly better or worse: how long a man must have the ball before
+    he plays it (`PASS TIME`, below, on trial) and how far a pass strays
+    (`kick.error_control`, 0 in the team match, not rated).
+  - `PASS TIME` under `MENU`, on trial (the owner, 11 Dec 2026, of the
+    opposition's passing: "lets definitely play with the 'time to pass'
+    variable as I think that will really help"): how long one of the
+    computer's men must have had the ball at his feet, facing his pass,
+    before he plays it, by his passing (`pass.face_1`, `pass.face_10`:
+    ticks for a 1 and a 10, 105 to the second; `match/sim/brains/a/face.lua`
+    TIME ON THE BALL). `LONG` (as it opens, since the owner the same day:
+    "right now MEDIUM feels too fast for level 1 passing"): a 1 needs 80
+    ticks (0.76 s), a 5 47 (0.45 s), a 10 6. `LONGER`: 120 (1.14 s), 70
+    and 8. `SHORT`: 30, 18 and 3. `MEDIUM`: 50, 30 and 4. `AS IT WAS`: 6
+    ticks of facing it, whoever he is and however long he has had the
+    ball. The match's own default is still as it was: the playground sets
+    the trial's. (Until that day the button's name stayed at `MEDIUM`
+    however often it was pressed: the setting changed, its name was not
+    sent to the buttons.)
+    Measured, the computer playing both sides any way, 10s v 1s, 32,000
+    ticks a condition: as it was the two sides pass about as often (114 and
+    82 passes to a man); at `MEDIUM` the 10s make 100 to 114 and the 1s 26
+    to 32, and the 1s lose it on the ball more (53 to 91 times against 41 to
+    56) and shoot less (0 to 3 against 16 to 30); at `LONG` the 1s make 10
+    to 29.
+  - The man a through ball is for turns to it at once (the owner, 11 Dec
+    2026, of a replay note: "Why did this throughball get to no one even tho
+    there were two players ahead of him?"). The ball is weighted for a man
+    who turns to its point as it is struck, but with the computer's men
+    running any way his stick went through THE COMPUTER'S THUMB
+    (`match/sim/thumb.lua`), which holds a change of mind for 10 ticks and
+    then turns in a curve: in that replay a ball struck as hard as it goes
+    to a point 10 m off his run crossed 2 m in front of him and ran to the
+    goal line. The man a pass is on its way to is not held by the thumb
+    now. Measured over two matches the computer plays any way: 95% of low
+    through balls are taken by their man within 6 m of the point they were
+    aimed at (83% before).
+  - A through ball for a man it cannot catch is played to where it can
+    reach him (the owner, 11 Dec 2026, of a replay note: "Why didn't this
+    throughball make it to my player?"). In that replay the ringed man was
+    38 m up the pitch and sprinting away, with three of theirs making
+    every ball ahead of him a lost one. The last resort was a ball to
+    where he "will be" when it gets there, which for a ball that never
+    catches him was a point 87 m off: it stopped 24 m short while he stood
+    waiting at the point. That last resort is now never aimed further
+    than the hardest ball gets to at a tap pass's pace: it is the furthest
+    point of his run it reaches, he pulls up there and has it
+    (`match/sim/through.lua` HE CANNOT BE CAUGHT). In the replay: aimed 39
+    m off, 1.3 m ahead of him, and his 74 ticks on.
+  - Not changed: a throw-in, which is always for somebody.
+  - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
+    12 degrees off the stick on average (34 as it was) and never outside
+    the funnel; any other leaves exactly where he points; no through ball
+    for a man with room ahead of him is played behind him (as it was: 16 of
+    133); and the computer's men's funnels and sectors by their passing,
+    staged and through a match of 10s v 1s.
 - Your man is run onto a loose ball (the owner, 10 Dec 2026: "it seems a bit
   hard to run a player towards the ball at the moment"; "let the computer
   control my player briefly and move them in line with the ball ... as if
@@ -519,6 +639,13 @@ played by these footballers.
     `dribble.steer_touch_ticks` (6), and the stick is his again at once.
     Drawn (`play/match_pose.lua`): the leg on the ball's side goes out to
     it, its sole on the ball, and comes in with it.
+  - Three things found when the old tests were run again (11 Dec 2026): a
+    ball already at his feet is his where he stands (he was run at it for a
+    tick, and lurched a metre and a half past it as he slowed); it is his
+    too though his first step is across it or away from it (put back on the
+    ball with his stick held sideways he left it lying there); and a stick
+    on the 8 ways keeps him on the 8 ways while he is run at the ball (only
+    `ANY WAY` runs him at it on any line).
   - `ZONES` under `MENU` (off as it opens) shows the two zones as rings
     round your man, for testing: white `gather_radius`, blue
     `steer_radius`.
@@ -532,7 +659,7 @@ played by these footballers.
   - A first go that brought the ball to him instead (he "drags it in" from
     2.2 m) was tried and dropped.
 - Your man does keepie-uppies when you leave him standing with the ball for
-  two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
+  one second (the owner, 10 Dec 2026, who first asked for three, then two, then on 11 Dec one: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a
   kick off etc) can they start doing keepie uppies? and they break out of it
   when a direction is pushed"; then: "it needs to happen on a delay. it will
@@ -764,7 +891,9 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
-luajit test/match/run.lua -q                       # the match's own tests (373 of them, from football-game, and this repo's since): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
+luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
 tools/playground.sh smoke --config=playground.about=1                              # and of CONTROL HIM, the match's kick-about

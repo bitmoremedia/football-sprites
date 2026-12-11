@@ -9,12 +9,14 @@ local ball = require("match.sim.ball")
 local util = require("match.sim.util")
 
 T.test("a scripted session twice: identical hashes all the way", function()
-	-- (seed 9: a session with goals, saves, catches and many resets. Seed 2,
-	-- used until the ball grew to 0.175 m in plan 18, then had only two
-	-- resets; seed 8, until plan 99's roll for in off the bar gave its shots
-	-- a draw of their own, then had exactly 20 touches and no save.)
-	local a = Session.run({ seed = 9, ticks = 3000, every = 50 })
-	local b = Session.run({ seed = 9, ticks = 3000, every = 50 })
+	-- (seed 1: a session with goals, saves, catches and many resets: 21 kicks, 42
+	-- touches, 5 resets, 3 saves, 2 catches. Seed 2, used until the ball grew to
+	-- 0.175 m in plan 18, then had only two resets; seed 8, until plan 99's roll
+	-- for in off the bar gave its shots a draw of their own, then had exactly 20
+	-- touches and no save; seed 9, until a person's man was run onto a loose ball
+	-- (dribble.lua HE IS RUN ONTO IT, 11 Dec 2026), then had 19 touches.)
+	local a = Session.run({ seed = 1, ticks = 3000, every = 50 })
+	local b = Session.run({ seed = 1, ticks = 3000, every = 50 })
 	T.eq(#a.hashes, 60)
 	local distinct, seen = 0, {}
 	for i, h in ipairs(a.hashes) do

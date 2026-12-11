@@ -33,6 +33,9 @@ return {
 		"dribble.juggle",
 		"dribble.steer_touch_ticks",
 		"dribble.juggle_after",
+		"pass.aim",
+		"pass.face_1",
+		"pass.face_10",
 		"dribble.pivot", -- (plan 91)
 		"kick.bar_min_shooting", -- (plan 99: a rating, 1 to 10)
 		"sandbox.player_spawn_dir",
@@ -296,6 +299,15 @@ return {
 		["fixture.shot_through"] = { 0, 1, 1 }, -- team match: 1 = a shot runs through the shooter's own men (match/sim/dribble.lua A SHOT RUNS THROUGH HIS OWN SIDE, plan 79)
 		["fixture.pass_max_ticks"] = { 30, 600, 10 }, -- team match, with no_cut_out: ticks, the longest a pass is on its way
 		["fixture.pass_through"] = { 0, 1, 1 }, -- team match: 1 = outfield bodies pass through each other (match/sim/contact.lua PASSING THROUGH)
+		["pass.aim"] = { 0, 2, 1 }, -- team match: 1 = a person's man aims by his own funnel (match/sim/funnel.lua HIS AIM); 2 = and the computer's men's funnel is as wide as their passing says
+		["pass.face_1"] = { 0, 300, 1 }, -- ticks on the ball, facing his pass, before the computer's man of passing 1 plays it (0 with face_10 0 = brain_a.face_ticks for everybody)
+		["pass.face_10"] = { 0, 300, 1 }, -- and a 10
+		["pass.aim_lo"] = { 1, 89, 1 }, -- degrees either side: the funnel of a passing of 1
+		["pass.aim_hi"] = { 1, 89, 1 }, -- and of a 10
+		["pass.aim_range"] = { 5, 80, 1 }, -- m: how far it reaches
+		["pass.aim_far"] = { 0, 2, 0.05 }, -- degrees a metre
+		["pass.aim_block"] = { 0, 45, 1 }, -- degrees a man of theirs in the way counts as
+		["pass.aim_lane"] = { 0, 5, 0.1 }, -- m
 		["pass.arc"] = { 0, 1, 0.01 }, -- team match: share, the tap's funnel (1 = the front half); the rig's "Pass funnel width"
 		["pass.arc_wide"] = { 0, 2, 0.05 }, -- team match: share, the tap's wide look when its funnel is empty (match/sim/seek.lua THE WIDE LOOK); 1 = the front half, 2 = all round
 		["pass.keeper"] = { 0, 1, 1 }, -- team match: 1 = a tap finds his own keeper too, who plays a ball kicked to him with his feet (plan 82 B, match/sim/back_pass.lua)
@@ -449,8 +461,8 @@ return {
 		["head.curl_full_ticks"] = { 1, 30, 1 },
 		["sandbox.crosses"] = { 0, 1, 1 },
 		["sandbox.any_way"] = { 0, 1, 1 }, -- the kick-about only (this repo's): 1 = the stick is not snapped to the 8 ways
-		["sandbox.any_curl_from"] = { 0, 44, 1 }, -- the kick-about only: degrees off the kick's line within which a stick not snapped bends nothing
-		["sandbox.any_curl_full"] = { 1, 90, 1 }, -- the kick-about only: degrees off it from which it bends all it can
+		["aftertouch.any_curl_from"] = { 0, 44, 1 }, -- the kick-about (the team match has fixture.any_curl_from): degrees off the kick's line within which a stick not snapped bends nothing
+		["aftertouch.any_curl_full"] = { 1, 90, 1 }, -- the kick-about (the team match has fixture.any_curl_full): degrees off it from which it bends all it can
 		["sandbox.cross_wait_ticks"] = { 1, 300, 5 },
 		["sandbox.cross_show_ticks"] = { 0, 200, 5 },
 		["sandbox.cross_whip"] = { 0, 1, 0.1 },
@@ -533,11 +545,13 @@ return {
 		["attrs.you.heading"] = { 0, 10 },
 		["attrs.you.volley"] = { 0, 10 },
 		["attrs.you.freekicks"] = { 0, 10 },
+		["attrs.you.passing"] = { 0, 10 },
 		["attrs.team_1.pace"] = { 0, 10 },
 		["attrs.team_1.shooting"] = { 0, 10 },
 		["attrs.team_1.heading"] = { 0, 10 },
 		["attrs.team_1.volley"] = { 0, 10 },
 		["attrs.team_1.freekicks"] = { 0, 10 },
+		["attrs.team_1.passing"] = { 0, 10 },
 		["attrs.team_1.agility"] = { 0, 10 },
 		["attrs.team_1.speed"] = { 0, 10 },
 		["attrs.team_1.handling"] = { 0, 10 },
@@ -546,6 +560,7 @@ return {
 		["attrs.team_2.heading"] = { 0, 10 },
 		["attrs.team_2.volley"] = { 0, 10 },
 		["attrs.team_2.freekicks"] = { 0, 10 },
+		["attrs.team_2.passing"] = { 0, 10 },
 		["attrs.team_2.agility"] = { 0, 10 },
 		["attrs.team_2.speed"] = { 0, 10 },
 		["attrs.team_2.handling"] = { 0, 10 },

@@ -176,6 +176,16 @@ return {
 		arc = 0.15, -- share: a team-mate is in the funnel when the unit way from the ball to him, dotted with his facing, is at least 1 - arc (0.15: about 32 degrees either side, so the 8 funnels overlap). Of several, the nearest (a man off to the side counts as further). UP: finds men further off his facing. 0 = no funnel: every tap goes along his facing at kick.pass_speed, into space
 		arc_wide = 1.0, -- (plan 47; the owner, 25 Nov 2026: "can make it that no passes are miss placed. maybe widen the passing funnel") share, as arc: when nobody is in the funnel, a second, wider look: of the team-mates within range whose way from the ball dotted with his facing is at least 1 - arc_wide (1.0: anywhere in the half in front of him, 90 degrees either side), the one nearest his facing by angle (ties the nearer). Only when both are empty does the tap go into space. 0 (or no wider than arc) = no wide look, as before. DOWN: more taps into space
 		range = 30.0, -- m from the ball: the furthest team-mate it looks for. UP: longer passes to feet. DOWN: more taps go into space
+		-- HIS AIM (this repo's; match/sim/funnel.lua; the owner, 11 Dec 2026: passing "seems to disagree with my direction at the moment (prioritise the player in that direction, even if no pass is 'on' attempt it anyway - within a tolerance level, if multiple players are within a view funnel then pick the best option)"; "maybe this view funnel is the thing that gets wider with a better passing stat?"). Only the man a person has: the computer's men aim as before
+		aim = 2, -- 2 = and the computer's men's funnel, and the sector their brains may play a ball in (brains/a/face.lua), is as wide as their passing says too (the owner, 11 Dec 2026: "can we apply that to CPU players too. i think it will help with making teams feel easier/harder to play against based on their players stats"); 1 = a person's man aims by his own funnel: a team-mate in it is who the tap (and the low through ball) is for, the best of several; nobody in it, the ball goes where he points (no wide look). 0 = as it was
+		face_1 = 0, -- TIME ON THE BALL (with aim 2; brains/a/face.lua; the owner, 11 Dec 2026: "lets definitely play with the 'time to pass' variable"): ticks a computer's man whose passing is 1 must have had the ball at his feet, facing the way of his pass, before he plays it (105 ticks are a second as the match is played). UP: poor passers are slower, easier to close down
+		face_10 = 0, -- ticks: and a 10; in a straight line between. Both 0 = brain_a.face_ticks of facing it for everybody, however long he has had the ball, as it was (on trial from the playground: PASS TIME under MENU)
+		aim_lo = 18, -- degrees either side of the way he faces: the funnel of a man whose passing is rated 1
+		aim_hi = 45, -- degrees: and of a 10. In a straight line between: a 5 has 30. UP: a tap finds a man further off the stick; DOWN: the stick must point nearer him
+		aim_range = 40.0, -- m from the ball: how far his funnel reaches (pass.range is the computer's). A pass that needs more than pass.speed_max gets to him softer
+		aim_far = 0.25, -- degrees: of several in his funnel, every metre a man is from the ball counts as this much off the stick's line. UP: the nearer man more often; 0 = only the line
+		aim_block = 12, -- degrees: and a man of theirs in the way of the ball to him counts as this much. 0 = never looked at
+		aim_lane = 1.2, -- m: in the way = within this of the line from the ball to him, between the two
 		keeper = 1, -- (plan 82 B; the owner, 1 Dec 2026: "we should be able to pass back to our keeper") 1 = a tap, or a header or volley played as a pass, finds the passer's own keeper when no outfield team-mate is in the funnel of the way he faces (match/sim/funnel.lua THE KEEPER). A ball KICKED to him he may not handle: he comes to meet it and plays it with his feet as an outfield man, yours to drive when he is your keeper; a header back he takes in his hands (match/sim/back_pass.lua). 0 = as before: the funnel never finds a keeper
 		-- (25 Nov 2026 the owner's "needs to be a bit snappier still in the pass" was read as a firmer pass: arrive_speed 27, speed_max 42. It meant the lag after the press. Put back on 26 Nov: "I want to revert to what the short passes were before that, because they are too quick ... the time it takes to travel from one man to the other")
 		-- (plan 86; the owner, 1 Dec 2026: "Short passes all seem to be slightly under hit at the moment. They need to be played as if they are going beyond the player so that he can then control it as it comes to him at pace") Until then: arrive_speed 22 m/s (the pace it got to him at, which is the same as running on about 22.6 m past him) and speed_min 24 (the softest strike; never reached once run_on is 27 or more, so gone)
@@ -278,9 +288,9 @@ return {
 		},
 		-- the test ratings (plan 70; match/sim/ratings.lua): 1..10 as a person sees them, 0 = attrs.default. Debug values, not tuning
 		sides = 0, -- 1 = the three sets below are given to the players
-		you = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0 }, -- the man a person drives
-		team_1 = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0, agility = 0, speed = 0, handling = 0 }, -- side 1's outfield men, and its keeper
-		team_2 = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0, agility = 0, speed = 0, handling = 0 }, -- side 2's
+		you = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0, passing = 0 }, -- the man a person drives
+		team_1 = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0, passing = 0, agility = 0, speed = 0, handling = 0 }, -- side 1's outfield men, and its keeper
+		team_2 = { pace = 0, shooting = 0, heading = 0, volley = 0, freekicks = 0, passing = 0, agility = 0, speed = 0, handling = 0 }, -- side 2's
 	},
 
 	-- free kicks in the attacking final third (plan 69; match/sim/free_kick.lua has the rules)

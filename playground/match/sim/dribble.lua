@@ -110,15 +110,21 @@
 --   * THE BALL NEVER COMES TO HIM. He does not gather from gather_radius: a
 --     free ball is his only at his feet (within carry_distance of his
 --     centre, or his body), where running at it puts it on his carry spot.
+--     One that lay at his feet as a tick began is his though his step that
+--     tick was across it or away from it (put back on the ball, it lies on
+--     his carry spot, the very edge of his feet).
 --   * HE IS RUN AT IT. While a free ball he could gather (low, no lockout;
 --     not a fast ball of the other side, A PASS RUNS ON PAST HIM) is within
 --     steer_radius of his centre and his stick is pushed, not away from it
 --     (more than 90 degrees off it he leaves it), he is run straight at
 --     where it will be when he gets there, whatever his stick's exact line
 --     (M.steer, which player.step asks before it moves him by his pad: ANY
---     WAY's own movement, at his one pace). Within gather_radius he goes to
---     it by himself, his stick let go too. The tick he has it, or it is no
---     longer there for him, his stick is his again.
+--     WAY's own movement, at his one pace; a stick on the 8 ways is run at
+--     it on the nearest of the 8, so that he is never off them). Within
+--     gather_radius he goes to it by himself, his stick let go too. A ball
+--     already at his feet he is not run at: it is his where he stands. The
+--     tick he has it, or it is no longer there for him, his stick is his
+--     again.
 --   * HIS FOOT BRINGS IT ROUND. Once it is his it is not put on the carry
 --     spot at once: over steer_touch_ticks it is brought from where he met
 --     it to the carry spot of the way his stick now points, which goes on
@@ -140,7 +146,7 @@
 --   direction, and while the ball is in play (not a kick off etc) can they
 --   start doing keepie uppies? and they break out of it when a direction is
 --   pushed"; then: "it needs to happen on a delay. it will be very rare in a
---   game - maybe after 3 seconds of not moving [then: 2 seconds]. also we should let them knee
+--   game - maybe after 3 seconds of not moving [then: 2 seconds; then: 1]. also we should let them knee
 --   and header it. and if they press shoot then volley [it] the direction
 --   they are facing"). A person's man who has stopped with a ball that was
 --   in play (he ran with it, or it came to him moving: not one put down for
@@ -1505,6 +1511,16 @@ local function in_wall(state, p)
 	return false
 end
 
+-- HE IS RUN ONTO IT: how near a loose ball is at a person's man's feet, his to take where
+-- he stands: his carry spot (and a hair, for a ball put exactly on it), or his body.
+local function feet_reach(dc, body)
+	local reach = length(dc.carry_distance) + 1e-9
+	if reach < body then
+		reach = body
+	end
+	return reach
+end
+
 --- HE IS RUN ONTO IT (see the header): the way player p, whose pad pushes
 -- him way `dir`, is run this tick instead: the nearest of the 8 ways and the
 -- unit vector (as player.move takes them), or nil for his pad's own.
@@ -1531,6 +1547,13 @@ function M.steer(state, p, dir, pad)
 	local rx, ry = b.x - p.x, b.y - p.y
 	local dd = rx * rx + ry * ry
 	if not (far > reach) or not (dd <= far * far) or not persons(state, p) then
+		return nil
+	end
+	-- (a ball already at his feet he has where he stands, M.step's own reach for him: he is
+	-- not run at it. He was, for a tick, and then took a dozen more to stop: a man standing
+	-- with a loose ball on his carry spot went 1.4 m with it before he could shoot)
+	local feet = feet_reach(dc, body)
+	if dd <= feet * feet then
 		return nil
 	end
 	if not pushed and not (dd <= reach * reach) then
@@ -1560,6 +1583,9 @@ function M.steer(state, p, dir, pad)
 	local way = trig.dir_index(tx, ty)
 	if way < 1 then
 		return nil
+	end
+	if not pad.any then
+		return way -- (a stick on the 8 ways: he is run at it on the nearest of them, tick by tick)
 	end
 	return way, tx, ty
 end
@@ -1616,10 +1642,7 @@ function M.step(state, p, swinging)
 	-- (HE IS RUN ONTO IT, THE BALL NEVER COMES TO HIM: a person's man has it only at his feet)
 	local run_on = dc.sticky >= 1 and length(dc.steer_radius or 0) > reach and persons(state, p)
 	if run_on then
-		reach = length(dc.carry_distance)
-		if reach < body then
-			reach = body
-		end
+		reach = feet_reach(dc, body)
 	end
 	local range = reach + closing * dt
 	if not (rx * rx + ry * ry <= range * range) then
@@ -1645,6 +1668,16 @@ function M.step(state, p, swinging)
 			zone = cut_zone(state, p, b, reach, body) -- A PASS RUNS ON PAST HIM
 		end
 		local t = entry_time(rx, ry, wx, wy, zone, dt)
+		if t < 0 and run_on and zone == reach then
+			-- (HE IS RUN ONTO IT: a ball that lay at his feet as the tick began is his,
+			-- though his first step was away from it. He is put back on the ball with
+			-- it loose on his carry spot, the very edge of his feet: pushed across or
+			-- back on that tick he left it lying there)
+			local sx, sy = rx + p.vx * dt, ry + p.vy * dt
+			if sx * sx + sy * sy <= zone * zone then
+				t = 0
+			end
+		end
 		if t >= 0 then
 			-- His foot meets it where its path comes into the zone, (ox, oy)
 			-- further on.

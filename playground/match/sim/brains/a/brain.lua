@@ -224,7 +224,7 @@ local cross = require("match.sim.brains.a.cross") -- (THE CROSS, plan 81: ready_
 
 local M = {}
 
-M.VERSION = 32 -- (29: mind.air, plan 81; 30: mind.hw, plan 85; 31: our cross to him, plan 89; 32: our pass is never our shot, plan 88)
+M.VERSION = 33 -- (33: mind.ft, the tick he took this ball, face.lua TIME ON THE BALL, 11 Dec 2026; 29: mind.air, plan 81; 30: mind.hw, plan 85; 31: our cross to him, plan 89; 32: our pass is never our shot, plan 88)
 
 local NONE = -1e9
 local floor = math.floor
@@ -341,6 +341,7 @@ function M.setup(state, team)
 		fs = fill(n, 0),
 		fh = fill(8 * n, face.NEVER),
 		ff = fill(n, 0),
+		ft = fill(n, 0), -- (TIME ON THE BALL: brains/a/face.lua)
 		f0 = fill(n, 0),
 		kw = fill(n, 0),
 		kh = fill(n, 0),

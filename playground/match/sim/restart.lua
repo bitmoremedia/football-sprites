@@ -482,7 +482,7 @@ function M.throw_plan(state, p, fx, fy, kind, bx, by, z0, fixed)
 		return plan
 	end
 	if kind == M.THROUGH and state.cfg.through ~= nil then
-		local q = through.low_target(state, p, fx, fy)
+		local q = through.low_target(state, p, fx, fy, true)
 		if q ~= nil then
 			local n = through.pace_table(state, thr_s, thr_v)
 			race.bodies(state, thr_body)

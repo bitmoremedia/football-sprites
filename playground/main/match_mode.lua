@@ -545,6 +545,7 @@ function M.stop(self)
 	stadium_off(self)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
+	go.set(GROUND, "funnel", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
 	kicking_lines()
 	self.match, self.replay = nil, nil
@@ -775,6 +776,27 @@ function M.update(self, dt, tools)
 		go.set(GROUND, "zones", vmath.vector4(x, y, dc.gather_radius * S.k, far * S.k))
 	else
 		go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
+	end
+	-- (for testing, FUNNEL under MENU: the funnel your man's tap looks for a man in, as wide
+	-- as his passing says, and a ring round the man it would go to now. The match's own:
+	-- match/sim/funnel.lua HIS AIM, asked through match.funnel. From the ball when it is his.)
+	local owned, ux, uy, half, reach, to
+	if self.funnel and mine then
+		owned, ux, uy, half, reach, to = match.funnel(S)
+	end
+	if ux then
+		local x, y = match.place(S, mine, u)
+		if owned then
+			x, y = bx, by
+		end
+		local tx, ty = 1e6, 1e6
+		if to then
+			tx, ty = match.place(S, to, u)
+		end
+		go.set(GROUND, "funnel", vmath.vector4(x, y, reach, math.cos(math.rad(half))))
+		go.set(GROUND, "funnel_to", vmath.vector4(ux, uy, tx, ty))
+	else
+		go.set(GROUND, "funnel", vmath.vector4(0, 0, 0, 0))
 	end
 	local posed = now()
 

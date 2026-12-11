@@ -49,7 +49,7 @@ local INK, INK_ON = vmath.vector4(1, 1, 1, 1), vmath.vector4(0.12, 0.22, 0.1, 1)
 local POLL_FRAMES = 30
 -- the ratings page's rows (play/match.lua OUTFIELD and KEEPER), and whose they may be
 local RATINGS = {
-	{ "pace", "PACE" }, { "shooting", "SHOOTING" }, { "heading", "HEADING" }, { "volley", "VOLLEY" },
+	{ "pace", "PACE" }, { "shooting", "SHOOTING" }, { "heading", "HEADING" }, { "volley", "VOLLEY" }, { "passing", "PASSING" },
 	{ "agility", "GK AGILITY", true }, { "speed", "GK SPEED", true }, { "handling", "GK HANDLING", true },
 }
 local WHO = { "you", "team_1", "team_2" }
@@ -260,6 +260,9 @@ local function layout(self, force)
 		ids[#ids + 1] = "any_you"
 		ids[#ids + 1] = "any_cpu"
 		ids[#ids + 1] = "ratings"
+		ids[#ids + 1] = "funnel" -- (for testing: your man's passing funnel, and who a tap would go to)
+		ids[#ids + 1] = "aim" -- (a trial: how wide it is)
+		ids[#ids + 1] = "pass_time" -- (a trial: the computer's men's time on the ball before a pass)
 	end
 	ids[#ids + 1] = "kick"
 	if about then
@@ -379,6 +382,9 @@ function init(self)
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
 	button(self, "ground", "GROUND: 4 STANDS", { menu = true })
 	button(self, "zones", "ZONES: OFF", { menu = true, matching = true, about = true })
+	button(self, "funnel", "FUNNEL: ON", { menu = true, matching = true })
+	button(self, "aim", "AIM: 30 DEG", { menu = true, matching = true })
+	button(self, "pass_time", "PASS TIME: LONG", { menu = true, matching = true })
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })
@@ -505,6 +511,9 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
 		gui.set_text(self.by_id.ground.text, "GROUND: " .. tostring(message.ground or ""))
 		gui.set_text(self.by_id.zones.text, message.zones and "ZONES: ON" or "ZONES: OFF")
+		gui.set_text(self.by_id.funnel.text, message.funnel and "FUNNEL: ON" or "FUNNEL: OFF")
+		gui.set_text(self.by_id.aim.text, "AIM: " .. tostring(message.aim or ""))
+		gui.set_text(self.by_id.pass_time.text, "PASS TIME: " .. tostring(message.pass_time or ""))
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then
 			self.page = nil -- (the ratings are the match's, and CONTROL HIM's)

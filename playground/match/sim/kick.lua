@@ -265,7 +265,7 @@
 --   bends the ball by its angle off the line the kicker faced as he kicked,
 --   whatever line that is (ball.at_ux, at_uy: only there where his facing
 --   was not one of the 8 ways; else at_dir's own): nothing within
---   fixture.any_curl_from (the kick-about: sandbox.any_curl_from, and so
+--   fixture.any_curl_from (the kick-about: aftertouch.any_curl_from, and so
 --   for any_curl_full) degrees of that line, ahead or straight back, so
 --   that a thumb still pointing where he ran does not bend it; more the
 --   further round it is; all it can from fixture.any_curl_full on. And a
@@ -1349,7 +1349,7 @@ local function press_strike(state, p, ctl, stay)
 		ctl.ps = M.PS_NONE
 		p.kick_spent = 1 -- the rest of the press does nothing
 	elseif M.style(state, p, M.POWER) == M.SHOT or M.style(state, p, M.PASS) == M.FINISH then
-		if press_aims(state, p) and seek.pick(state, p, p.fx, p.fy, b.x, b.y, 0) ~= nil then
+		if press_aims(state, p) and seek.pick_open(state, p, p.fx, p.fy, b.x, b.y) ~= nil then
 			-- THE OPEN BALL GOES TO ITS MAN AT ONCE (kick.press_aim): there is
 			-- a team-mate the tap finds, so this press is the tap pass, struck
 			-- now exactly as a tap is, and it STAYS the pass: a hold does not
@@ -2051,9 +2051,9 @@ local function any_side(state, b, pad)
 	if s < 0 then
 		s = -s
 	end
-	local fc = state.cfg.fixture or state.cfg.sandbox -- (the team match's, or the kick-about's own two)
-	local from = trig.sin_deg(vec.clamp(fc and fc.any_curl_from or 0, 0, 89))
-	local full = trig.sin_deg(vec.clamp(fc and fc.any_curl_full or 0, 0, 90))
+	local fc, ac = state.cfg.fixture, state.cfg.aftertouch -- (the team match's two, or without it aftertouch's own: the kick-about's)
+	local from = trig.sin_deg(vec.clamp(fc and fc.any_curl_from or ac.any_curl_from or 0, 0, 89))
+	local full = trig.sin_deg(vec.clamp(fc and fc.any_curl_full or ac.any_curl_full or 0, 0, 90))
 	local side
 	if full > from then
 		side = vec.clamp((s - from) / (full - from), 0, 1)

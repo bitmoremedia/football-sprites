@@ -63,7 +63,7 @@ M.SPEED = 1.75
 -- player football-game was tuned with; a 10 runs 14.6 m/s and strikes at 39.6, a 1 runs
 -- 10.8 and strikes at 26.4. (MENU, RATINGS. A free kick's dial is not drawn here, so its
 -- rating is not offered.)
-M.OUTFIELD = { "pace", "shooting", "heading", "volley" }
+M.OUTFIELD = { "pace", "shooting", "heading", "volley", "passing" } -- (passing: how wide your man's passing funnel is, the match's HIS AIM)
 
 -- ANY WAY (a spike; the match's fixture.any_way and any_way_cpu, match/sim/player.lua).
 -- football-game's stick is snapped to 8 ways, and so every man runs one of 8 ways. With
@@ -319,8 +319,10 @@ function M.new(opts)
 		end
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
 		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0,
-			any_curl_from = fixture_defaults.fixture.any_curl_from, any_curl_full = fixture_defaults.fixture.any_curl_full, -- (EXACTLY THE 11 v 11 MATCH: how far off his line a stick not snapped bends the ball)
 			goal_reset_ticks = 150 } -- (two and a half seconds from a goal to him back on the ball, for the ball to come to rest in the net: the match's 90 cut that short)
+		-- (EXACTLY THE 11 v 11 MATCH: how far off his line a stick not snapped bends the ball)
+		over.aftertouch = over.aftertouch or {}
+		over.aftertouch.any_curl_from, over.aftertouch.any_curl_full = fixture_defaults.fixture.any_curl_from, fixture_defaults.fixture.any_curl_full
 		over.attrs = { default = about_rated(opts.ratings) }
 		m, err = api.new(over, { seed = opts.seed or 1, mode = "sandbox" })
 		if m and opts.down then
@@ -407,6 +409,52 @@ function M.set_down(S, down)
 	if S.about then
 		S.swap = (M.down(S) ~= (down == true)) or nil
 	end
+end
+
+--- HIS AIM (the match's pass.aim, match/sim/funnel.lua), on trial: your man's funnel is
+-- `lo` degrees either side of the stick for a passing of 1 and `hi` for a 10 (a 5 has the
+-- middle of them); no numbers, the pass as it was (the old funnel and its wide look).
+function M.set_aim(S, lo, hi)
+	if S.about then
+		return
+	end
+	tune(S, "pass.aim", lo and 2 or 0) -- (2: and the computer's men's funnels by their passing)
+	if lo then
+		tune(S, "pass.aim_lo", lo)
+		tune(S, "pass.aim_hi", hi)
+	end
+end
+
+--- TIME ON THE BALL (the match's pass.face_1 and face_10, match/sim/brains/a/face.lua), on
+-- trial: the ticks one of the computer's men must have had the ball, facing his pass, before
+-- he plays it: `t1` for a passing of 1, `t10` for a 10. No numbers: as it was (a few ticks of
+-- facing it, whoever he is).
+function M.set_pass_time(S, t1, t10)
+	if S.about then
+		return
+	end
+	tune(S, "pass.face_1", t1 or 0)
+	tune(S, "pass.face_10", t10 or 0)
+end
+
+--- Your man's funnel as the match has it now (FUNNEL under MENU), or nil when he has none:
+-- whether it is measured from the ball (his, at his feet) or from him, the way he faces in
+-- this world (x, y: a unit), how wide it is (degrees either side), how far it reaches
+-- (this world's units) and the man a tap would be for now (or nil).
+function M.funnel(S)
+	local id = M.driven(S)
+	if not id then
+		return nil
+	end
+	local gx, gy, fx, fy, half, range, to = S.m:pass_look(id)
+	if not gx then
+		return nil
+	end
+	local x, y = M.world(S, gx, gy, 0)
+	local x2, y2 = M.world(S, gx + fx, gy + fy, 0)
+	local dx, dy = x2 - x, y2 - y
+	local d = sqrt(dx * dx + dy * dy)
+	return S.st.ball.owner == id, dx / d, dy / d, half, range * S.k, to
 end
 
 --- NO KEEPER (opts.no_keeper, M.set_keeper; the match's keeper.active, its own "shooting

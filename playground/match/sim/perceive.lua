@@ -1627,7 +1627,7 @@ local function new_throws(state, P, cp)
 		end
 		bq[d] = 0
 		if cfg.through ~= nil then
-			q = through.low_target(state, cp, fx, fy)
+			q = through.low_target(state, cp, fx, fy, true)
 			same = 0
 			if q ~= nil then
 				for e = 1, d - 1 do

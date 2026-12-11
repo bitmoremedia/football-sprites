@@ -15,6 +15,15 @@
 --     ball he meets first time) that kick.style, with his real facing,
 --     strikes as a pass. The finish (a tap facing the goal line close in)
 --     is struck exactly as before and is never sought.
+--   * EVERY MAN'S FUNNEL IS AS WIDE AS HIS PASSING SAYS (pass.aim 2;
+--     match/sim/funnel.lua M.arc_of): in open play the arc of THE FUNNEL
+--     below is not pass.arc but the man's own, from his passing. Not a
+--     throw-in's (M.pick).
+--   * A PERSON'S MAN aims by HIS AIM instead of the next two (pass.aim 1;
+--     match/sim/funnel.lua; the owner, 11 Dec 2026: "prioritise the player
+--     in that direction ... within a tolerance level, if multiple players
+--     are within a view funnel then pick the best option"): his own funnel,
+--     as wide as his passing says, the best man in it, and no wide look.
 --   * THE FUNNEL (M.aim). His outfield team-mates whose unit way from the
 --     ball, dotted with the way he faces, is at least 1 - pass.arc (0.15:
 --     about 32 degrees either side, so the funnels of the 8 ways overlap and
@@ -214,10 +223,19 @@ end
 -- pass's keys (match/sim/funnel.lua, shared with the low through ball).
 -- His own keeper may be found (funnel.lua THE KEEPER, plan 82 B) with
 -- pass.keeper 1, unless `no_keeper` (M.pick: the throw-in's aim).
-function pick(state, p, fx, fy, bx, by, adt, narrow, no_keeper)
+function pick(state, p, fx, fy, bx, by, adt, narrow, no_keeper, as_was)
 	local pc = state.cfg.pass
 	local keeper = not no_keeper and back_pass.enabled(state.cfg)
-	return funnel.pick(state, p, fx, fy, bx, by, adt, pc.arc, pc.arc_wide, pc.range, narrow, keeper)
+	if not as_was and funnel.aimed(state, p) then
+		-- HIS AIM (funnel.lua): a person's man. His own funnel, the best man in
+		-- it, and no wide look. (`as_was`: not the throw-in's aim, M.pick.)
+		return (funnel.aim_pick(state, p, fx, fy, bx, by, adt, keeper))
+	end
+	local arc = pc.arc
+	if not as_was then
+		arc = funnel.arc_of(state, p, arc) -- (pass.aim 2: as wide as his passing says)
+	end
+	return funnel.pick(state, p, fx, fy, bx, by, adt, arc, pc.arc_wide, pc.range, narrow, keeper)
 end
 
 --- The team-mate in the funnel itself (never the wide look) of a tap by p
@@ -231,8 +249,38 @@ end
 -- struck from (bx, by) along the unit way (fx, fy) is for, every team-mate
 -- seen adt seconds ahead (0 = where he is), or nil. (The team match's new
 -- throw-in aims its throws at him: match/sim/restart.lua.)
+-- (Never HIS AIM: a throw is always for somebody, as it was.)
 function M.pick(state, p, fx, fy, bx, by, adt)
-	return pick(state, p, fx, fy, bx, by, adt or 0, false, true)
+	return pick(state, p, fx, fy, bx, by, adt or 0, false, true, true)
+end
+
+--- The outfield team-mate a tap by p in open play, struck from (bx, by)
+-- along the unit way (fx, fy), is for, or nil (never his keeper): the
+-- funnel and the wide look, or for a person's man HIS AIM (kick.lua THE
+-- OPEN BALL GOES TO ITS MAN AT ONCE).
+function M.pick_open(state, p, fx, fy, bx, by)
+	return pick(state, p, fx, fy, bx, by, 0, false, true)
+end
+
+--- HIS AIM as it stands, for whoever shows it (match/api.lua pass_look):
+-- is p's ball aimed by it, how wide his funnel is (degrees either side),
+-- how far it reaches (m), and the man a tap along (fx, fy) from (bx, by)
+-- would be for now (or nil).
+-- One of the computer's men with pass.aim 2 (funnel.lua EVERY MAN'S
+-- FUNNEL): his funnel is as wide, reaches pass.range, and the man is the
+-- one in the funnel itself (never the wide look's).
+function M.look(state, p, fx, fy, bx, by)
+	local pc = state.cfg.pass
+	if pc == nil then
+		return false
+	end
+	if funnel.aimed(state, p) then
+		return true, funnel.aim_half(state.cfg, p), pc.aim_range or pc.range, pick(state, p, fx, fy, bx, by, 0)
+	end
+	if (pc.aim or 0) >= 2 and pc.arc > 0 then
+		return true, funnel.aim_half(state.cfg, p), pc.range, pick(state, p, fx, fy, bx, by, 0, true)
+	end
+	return false
 end
 
 -- M.aim to team-mate q from the ball at (bx, by): see M.aim.

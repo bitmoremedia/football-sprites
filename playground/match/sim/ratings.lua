@@ -4,7 +4,7 @@
 -- Team, that sets the default setting for all players"). A team match's config
 -- has, in attrs, three more sets beside `default`:
 --   attrs.team_1, attrs.team_2   that side's players: pace, shooting, heading,
---                                volley and freekicks of its outfield men, and
+--                                volley, freekicks and passing of its outfield men, and
 --                                agility, speed and handling of its keeper
 --   attrs.you                    the outfield man a person drives at the moment
 --                                (over his side's), and nobody else
@@ -21,7 +21,7 @@
 
 local M = {}
 
-M.OUTFIELD = { "pace", "shooting", "heading", "volley", "freekicks" }
+M.OUTFIELD = { "pace", "shooting", "heading", "volley", "freekicks", "passing" } -- (passing: this repo's, 11 Dec 2026: how wide the funnel of a person's man is, match/sim/funnel.lua HIS AIM)
 M.KEEPER = { "agility", "speed", "handling" }
 
 local OUTFIELD, KEEPER = M.OUTFIELD, M.KEEPER

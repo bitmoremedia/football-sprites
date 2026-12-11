@@ -146,6 +146,33 @@
 --         none at all: the surest ball.
 --     The ball leaves his foot toward the point: this is the one kick that
 --     does not leave exactly along one of his 8 facings.
+--   * HE CANNOT BE CAUGHT (the owner, 11 Dec 2026, of a replay note: "Why
+--     didn't this throughball make it to my player?"). In that replay the
+--     man was 37 m up the pitch and sprinting away: a rolling ball, however
+--     hard, closes on him only while it is faster than he is, and never got
+--     within 13 m. No point ahead of him was in time, so the ball was THE
+--     SUREST BALL: to where he "will be" when it gets there, which for a
+--     ball that never gets there was a point 87 m off, past anything it
+--     rolls to; it stopped 24 m short and he stood waiting at the point.
+--     When the surest ball's point is further than the hardest ball gets to
+--     (arriving as a tap pass does), it is the furthest point of his run up
+--     the pitch that ball still gets to instead: he is run there (the
+--     event's px, py), pulls up, and it comes to him.
+--   * HIS AIM: AHEAD OF HIM (funnel.lua's HIS AIM, a person's man only; the
+--     owner, 11 Dec 2026, of a replay note: "Why did this not pass to the
+--     player in the blue circle? The throughball at the end of the move";
+--     and of passing that day: "prioritise the player in that direction,
+--     even if no pass is 'on' attempt it anyway"). In that replay their man
+--     stood in the lane, every ball ahead of the ringed man was judged cut
+--     out, and the ball was a back-diagonal cut-back struck as hard as it
+--     goes, 4 m behind a man sprinting away up the pitch: it went nowhere
+--     near him. For the man a person has, the ball for a man with
+--     through.cut_room or more ahead of him is never a cut-back: it is the
+--     best ball ahead of him that passes, as ever, and when none passes THE
+--     LAST RESORTS over the ways ahead of him alone (the surest ball up the
+--     pitch, else the least bad of them: attempted anyway). With less room
+--     than that ahead of him the cut-backs are his as anybody's (the owner,
+--     30 Nov 2026, above). pass.aim 0, a computer's man: as it was.
 --   * THE RUN ONTO IT. He runs for the point it is aimed at and has it where
 --     it first comes within his reach (race.run_meet): going past him in
 --     his stride as he gets there, or after it from there. The event
@@ -304,10 +331,21 @@ end
 -- (match/sim/funnel.lua: the funnel, then the wide look), from the ball, with
 -- the through ball's own keys: through.arc, through.arc_wide (nil: no wide
 -- look) and through.range.
-function M.low_target(state, p, fx, fy)
+-- `throw`: a throw-in's (restart.lua), whose funnel is as it was whoever
+-- throws it (funnel.lua EVERY MAN'S FUNNEL: open play only).
+function M.low_target(state, p, fx, fy, throw)
 	local tc = state.cfg.through
 	local b = state.ball
-	return funnel.pick(state, p, fx, fy, b.x, b.y, 0, tc.arc, tc.arc_wide, tc.range)
+	if funnel.aimed(state, p) then
+		-- HIS AIM (funnel.lua): a person's man, exactly the man his tap would
+		-- find (never the keeper)
+		return (funnel.aim_pick(state, p, fx, fy, b.x, b.y, 0, false))
+	end
+	local arc = tc.arc
+	if not throw then
+		arc = funnel.arc_of(state, p, arc) -- (pass.aim 2: as wide as his passing says)
+	end
+	return funnel.pick(state, p, fx, fy, b.x, b.y, 0, arc, tc.arc_wide, tc.range)
 end
 
 --- The team-mate the HIGH through ball's look finds for player p facing
@@ -1293,6 +1331,33 @@ local function last_resort()
 			px, py = q.x + side * run, q.y
 			ux, uy, dist = line_to(px, py)
 		end
+		-- HE CANNOT BE CAUGHT (see the header): a man running away up the pitch
+		-- faster than a rolling ball can close on him is never where the ball
+		-- is, and the point above is past anything it rolls to. The furthest
+		-- point of his run the hardest ball still gets to (arriving as above)
+		-- instead: he is run there and it comes to him.
+		if ux ~= nil and A_qv > 0 then
+			local reach = fsa >= 0 and fsa or s[n]
+			if dist > reach then
+				local dx, dy = q.x - A_bx, q.y - A_by
+				local h2 = reach * reach - dy * dy
+				local run = 0
+				if h2 > 0 then
+					run = sqrt(h2) - side * dx
+				end
+				if run > froom then
+					run = froom
+				end
+				if run < 0 then
+					run = 0
+				end
+				local x2, y2 = q.x + side * run, q.y
+				local ux2, uy2, dist2 = line_to(x2, y2)
+				if ux2 ~= nil then
+					px, py, ux, uy, dist = x2, y2, ux2, uy2, dist2
+				end
+			end
+		end
 		if ux ~= nil then
 			base = arriving(s, n, most, dist, fsa)
 			f = A_nc + 1
@@ -1380,6 +1445,11 @@ function M.aim_for(state, kick, p, q, bx, by, lead, slack, s, v, n, B)
 	-- cut-backs are looked at with them from the start)
 	local cut_on = K.cut_on
 	local little = M.room(state, q.x, q.y, side, 0, A_tc.edge) < K.cut_room
+	-- HIS AIM: AHEAD OF HIM (see the header): a person's man's ball for a
+	-- man with room ahead of him is never a cut-back
+	if cut_on and not little and funnel.aimed(state, p) then
+		cut_on = false
+	end
 	-- the ways: straight up, the two forward diagonals, to the middle of
 	-- their goal
 	way_x[1], way_y[1] = side, 0

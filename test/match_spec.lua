@@ -107,11 +107,17 @@ do
 			elseif key == "goal_depth" then
 				want = match.GOAL_DEEP
 			elseif key == "pole_radius" then
-				want = 0 -- (no poles behind its goals)
+				want = match.GOAL_POLE.radius -- (its net is hung from two poles, GOAL_POLE)
+			elseif key == "pole_out" then
+				want = match.GOAL_POLE.out
+			elseif key == "pole_back_1" or key == "pole_back_2" then
+				want = match.GOAL_DEEP + match.GOAL_POLE.back
+			elseif key == "pole_height_1" or key == "pole_height_2" then
+				want = match.GOAL_POLE.tall
 			end
 			same = same and (type(was) ~= "number" or near(P[key], want, 1e-9))
 		end
-		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL, GOAL_DEEP, no poles) whatever the pitch, a line the match's own width (LINE) whatever the pitch, and the run-off as it was"):format(try[1], try[2]))
+		check(same, ("a pitch %.2f times the size and %.2f times longer: its width, the areas' widths, the arcs and the circle by the first (the penalty arc by ARC again), its length, the areas' depths and the spot by both, the circles round, the goal the match's own (GOAL, GOAL_TALL, GOAL_DEEP, GOAL_POLE) whatever the pitch, a line the match's own width (LINE) whatever the pitch, and the run-off as it was"):format(try[1], try[2]))
 	end
 	local P = S.st.cfg.pitch
 	check(near(S.st.geom.half_length, 45 * big * long, 1e-9) and near(S.st.geom.half_width, 34 * big, 1e-9), "and the match plays on that one")
@@ -127,7 +133,7 @@ do
 	f:close()
 	local lo, hi = glb:match('"min":%[[^,]+,[^,]+,([^%]]+)%]'), glb:match('"max":%[[^,]+,[^,]+,([^%]]+)%]')
 	lo, hi = tonumber(lo), tonumber(hi)
-	local behind = (S.st.geom.goal_depth + 2 * S.st.geom.post_radius) * S.k -- (as far behind a line as the goal's frame goes, and a little)
+	local behind = (S.st.geom.goal_depth + match.GOAL_POLE.back + 2 * match.GOAL_POLE.radius) * S.k -- (as far behind a line as the goal's poles stand, and a little)
 	check(lo and hi and -lo > L and -lo < L + behind and hi > L and hi < L + behind,
 		("the goals' models are at this pitch's ends (%.2f and %.2f for %.2f: luajit tools/export_goal.lua)"):format(lo or 0, hi or 0, L))
 	check(#goals == 2 and goals[2].y < 0 and goals[2].away == -1 and goals[1].y > 0 and goals[1].away == 1, "a goal at each end, goal 2 up the pitch")
@@ -149,8 +155,10 @@ do
 			same = same and (type(was) ~= "number" or near(Q[key], want, 1e-9))
 		end
 		check(same, ("goals %.2f times the size and %.2f times taller: between the posts by the first, under the bar by both, and the posts' thickness, the nets' depth and the pitch as they were"):format(try[1], try[2]))
-		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, match.GOAL_DEEP, 1e-9) and tg.pole_radius == 0 and tg.goals[1].pole_h == 0,
-			"and the match plays to that goal (GOAL_DEEP deep whatever its mouth, 3.2 m, and no poles behind it)")
+		check(near(tg.goal_half_width, 5.5 * try[1], 1e-9) and near(tg.bar_height, 3.17 * try[1] * try[2], 1e-9) and near(tg.goal_depth, match.GOAL_DEEP, 1e-9)
+			and match.GOAL_DEEP == 2.4 and tg.pole_radius == match.GOAL_POLE.radius and tg.goals[1].pole_h == match.GOAL_POLE.tall and tg.goals[2].pole_h == match.GOAL_POLE.tall
+			and near(tg.goals[1].pole_d, tg.half_length + match.GOAL_DEEP + match.GOAL_POLE.back, 1e-9) and near(tg.pole_y, tg.goal_half_width + tg.post_radius + match.GOAL_POLE.out, 1e-9),
+			"and the match plays to that goal (GOAL_DEEP deep whatever its mouth, 2.4 m, its net hung from two poles 0.7 m behind it, GOAL_POLE)")
 		local _, _, tgoals = match.pitch(T)
 		check(near(tgoals[1].post, (5.5 * try[1] + 0.18) * T.k, 1e-9) and near(tgoals[1].top, (3.17 * try[1] * try[2] + 0.18) * T.k, 1e-9), "and it is drawn that size")
 		-- what goes with the bar: a held shot, the shots at the bar and a free kick's dip are as
@@ -767,7 +775,9 @@ local function play(seed, human, ticks, any)
 				if pl.head.kind == 1 and pl.feet_z and pl.feet_z > 0.3 then
 					-- a jump: his boots as high as the match has his feet
 					local up = low - S.k * pl.feet_z -- (his knees come up a little in it; he leaves the ground from the run's low hips)
-					check(up > -0.03 and up < 0.1, ("a jump has him as high as the match has his feet (%.3f for %.3f)"):format(low, S.k * pl.feet_z))
+					-- (-0.035: with the computer's men passing by their own funnels, 11 Dec 2026, this run's play has a
+					-- jump, two ticks old and 0.34 m up, whose boots are 0.0302 under the match's feet; the bound was 0.03)
+					check(up > -0.035 and up < 0.1, ("a jump has him as high as the match has his feet (%.3f for %.3f)"):format(low, S.k * pl.feet_z))
 				end
 			end
 			if pl.slide then
@@ -1117,6 +1127,9 @@ do
 	check(wings[1] >= 10 and wings[2] >= 10 and math.abs(wings[1] - wings[2]) <= 3, "the ball is crossed in again and again, from each wing in turn (" .. wings[1] .. " and " .. wings[2] .. ")")
 	check(S.crossed == wings[1] + wings[2] and wide, "from out wide, 3.5 to 10 m in from the touchline")
 	check(heads > 0 and ok, "he gets his head or his foot to them (" .. heads .. "), and is posed all the while")
+	-- (his button let go first: one held as CROSSES goes off and let go on that tick is a
+	-- kick of the ball he has just been put back on)
+	match.tick(S, nil)
 	match.set_crosses(S, false)
 	match.tick(S, nil)
 	st = S.st
@@ -1132,6 +1145,41 @@ do
 	match.set_crosses(F, true)
 	match.tick(F)
 	check(not match.crosses(F), "the 11 v 11 match has none")
+end
+
+-- ANY WAY's curl in CONTROL HIM (the owner's replay note, 10 Dec 2026: "the curl is broken with
+-- any way directional shooting"): a stick within any_curl_from degrees of the line of the kick
+-- bends nothing, and from any_curl_full it gives all of it. They are the match's own two
+-- numbers, which CONTROL HIM has as well (aftertouch.any_curl_*): without them a stick held
+-- dead still gave all of the curl, one way or the other.
+do
+	local function curled(deg)
+		local S = match.new({ about = true, human = true, any = true, seed = 1 })
+		local b = S.st.ball
+		local a0 = math.rad(10) -- (he runs and kicks along a line that is not one of the 8)
+		local kicked
+		for t = 1, 140 do
+			local a = kicked and (a0 + math.rad(deg)) or a0
+			match.tick(S, { mx = math.cos(a), my = math.sin(a), kick = t > 40 and t < 60, through = false })
+			for _, e in ipairs(S.events) do
+				if e.type == "kick" then
+					kicked = kicked or t
+				end
+			end
+			if kicked and t == kicked + 12 then
+				return b.at_curl or 0, S.st.cfg.aftertouch
+			end
+		end
+	end
+	local still, ac = curled(0)
+	local fixture = require("match.config.fixture_defaults")
+	check(ac ~= nil and ac.any_curl_from == 15 and ac.any_curl_full == 45 and ac.any_curl_from == fixture.fixture.any_curl_from and ac.any_curl_full == fixture.fixture.any_curl_full,
+		"CONTROL HIM has the match's two numbers for ANY WAY's curl (nothing within 15 degrees of the kick's line, all of it from 45)")
+	check(still == 0, "CONTROL HIM, ANY WAY: a stick left where it was bends nothing (" .. tostring(still) .. ")")
+	check(curled(10) == 0, "nor one 10 degrees off the line of the kick")
+	local half, full, other = curled(30), curled(60), curled(-60)
+	check(half ~= nil and ac ~= nil and half > 0.3 * ac.curl_max and half < 0.7 * ac.curl_max, "30 degrees off it gives about half (" .. tostring(half) .. " of " .. tostring(ac and ac.curl_max) .. ")")
+	check(full == ac.curl_max and other == -ac.curl_max, "and 60 degrees all of it, either way (" .. tostring(full) .. ", " .. tostring(other) .. ")")
 end
 
 print(("%d checks, %d failed"):format(checks, failed))

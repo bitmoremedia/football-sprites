@@ -1682,8 +1682,14 @@ T.test("sticky = 1, prod = 1: he prods the ball on once a stride and catches it 
 	local over = util.deep_merge(OPEN, { dribble = { sticky = 1, prod = 1 } })
 	local reach, stride = DC.prod_distance, DC.prod_stride
 	local sc = Scenario.new({ overrides = over, player = { x = 0, y = 0, dir = 1 }, ball = { x = -0.6, y = 0.5 } })
-	sc:run(0, 5)
+	-- (HIS FOOT BRINGS IT ROUND, dribble.lua HE IS RUN ONTO IT: a person's man has a ball at
+	-- his feet where it lies, and it is on his carry spot dribble.steer_touch_ticks later)
+	sc:run(0, 1)
 	T.eq(sc.ball.owner, 1)
+	T.eq(sc.player.drag, DC.steer_touch_ticks - 1)
+	sc:run(0, DC.steer_touch_ticks)
+	T.eq(sc.ball.owner, 1)
+	T.eq(sc.player.drag, 0)
 	T.near(lead(sc), CARRY, 1e-9, "standing, it is on the carry spot")
 
 	-- running: between the carry spot and a prod beyond it, on his line, a touch a stride
@@ -1769,13 +1775,23 @@ T.test("sticky = 1, prod = 0: the ball is pinned to the carry spot through every
 	local over = util.deep_merge(OPEN, { dribble = { sticky = 1, prod = 0 } })
 	local sc = Scenario.new({ overrides = over, player = { x = 0, y = 0, dir = 1 }, ball = { x = -0.6, y = 0.5 } })
 	local script = { { 0, 5 }, { 1, 40 }, { 5, 30 }, { 1, 2 }, { 3, 2 }, { 5, 2 }, { 7, 2 }, { 4, 30 }, { 0, 30 }, { 8, 30 }, { 4, 30 }, { 0, 3 }, { 2, 40 } }
+	-- (HIS FOOT BRINGS IT ROUND: the first dribble.steer_touch_ticks ticks he has it, it is on
+	-- its way to the spot from where it lay, and never further from him than it lay)
+	local was = math.sqrt(0.6 * 0.6 + 0.5 * 0.5)
+	local round = 0
 	for _, seg in ipairs(script) do
 		for _ = 1, seg[2] do
 			sc:run(seg[1], 1)
 			T.eq(sc.ball.owner, 1)
 			local a, l = lead(sc)
-			T.near(a, CARRY, 1e-9, "pinned")
-			T.near(l, 0, 1e-9)
+			if round < DC.steer_touch_ticks then
+				round = round + 1
+				T.le(math.sqrt(a * a + l * l), was + 1e-9, "brought round")
+			else
+				T.eq(sc.player.drag, 0)
+				T.near(a, CARRY, 1e-9, "pinned")
+				T.near(l, 0, 1e-9)
+			end
 		end
 	end
 	T.eq(#touches(sc, "lose"), 0)
