@@ -449,8 +449,8 @@ return {
 		["head.curl_full_ticks"] = { 1, 30, 1 },
 		["sandbox.crosses"] = { 0, 1, 1 },
 		["sandbox.any_way"] = { 0, 1, 1 }, -- the kick-about only (this repo's): 1 = the stick is not snapped to the 8 ways
-		["sandbox.any_curl_from"] = { 0, 44, 1 }, -- the kick-about only: degrees off the kick's line within which a stick not snapped bends nothing
-		["sandbox.any_curl_full"] = { 1, 90, 1 }, -- the kick-about only: degrees off it from which it bends all it can
+		["aftertouch.any_curl_from"] = { 0, 44, 1 }, -- the kick-about (the team match has fixture.any_curl_from): degrees off the kick's line within which a stick not snapped bends nothing
+		["aftertouch.any_curl_full"] = { 1, 90, 1 }, -- the kick-about (the team match has fixture.any_curl_full): degrees off it from which it bends all it can
 		["sandbox.cross_wait_ticks"] = { 1, 300, 5 },
 		["sandbox.cross_show_ticks"] = { 0, 200, 5 },
 		["sandbox.cross_whip"] = { 0, 1, 0.1 },

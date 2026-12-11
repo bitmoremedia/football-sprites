@@ -87,6 +87,9 @@ end)
 T.test("the 8-direction lock holds through the api: any stick angle, same tick", function()
 	local m = api.new()
 	local p = m:state().players[1]
+	-- (the ball out of his way: within dribble.steer_radius of a loose one he is run at it,
+	-- whatever his stick, dribble.lua HE IS RUN ONTO IT)
+	m:state().ball.y = m:state().ball.y - 12
 	m:step({ { mx = 0.3, my = 0.95 } }) -- roughly 72 degrees: snaps to +y
 	T.eq(p.dir, 3)
 	T.eq(p.fx, 0)

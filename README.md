@@ -238,7 +238,7 @@ at once, the ball at his front, and a kick leaves the way he faces. The curl
 after a kick goes by the stick's angle off the line of that kick, whatever
 line it is: within 15 degrees of it, ahead or straight back, nothing (a thumb
 still pointing where he ran does not bend it; CONTROL HIM has the match's two
-numbers for this as its own, `sandbox.any_curl_from` and `any_curl_full`:
+numbers for this as its own, `aftertouch.any_curl_from` and `any_curl_full`:
 without them a thumb held dead still bent every kick all it could, one way
 or the other); from there more the further
 round it is; and from 45 degrees off it, all it can. No way is a diagonal, so
@@ -519,6 +519,13 @@ played by these footballers.
     `dribble.steer_touch_ticks` (6), and the stick is his again at once.
     Drawn (`play/match_pose.lua`): the leg on the ball's side goes out to
     it, its sole on the ball, and comes in with it.
+  - Three things found when the old tests were run again (11 Dec 2026): a
+    ball already at his feet is his where he stands (he was run at it for a
+    tick, and lurched a metre and a half past it as he slowed); it is his
+    too though his first step is across it or away from it (put back on the
+    ball with his stick held sideways he left it lying there); and a stick
+    on the 8 ways keeps him on the 8 ways while he is run at the ball (only
+    `ANY WAY` runs him at it on any line).
   - `ZONES` under `MENU` (off as it opens) shows the two zones as rings
     round your man, for testing: white `gather_radius`, blue
     `steer_radius`.
@@ -758,7 +765,8 @@ luajit test/rig_spec.lua                           # the Lua rig against rig.py,
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
-luajit test/match/run.lua -q                       # the match's own tests (373 of them, from football-game, and this repo's since): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
 tools/playground.sh smoke --config=playground.about=1                              # and of CONTROL HIM, the match's kick-about
