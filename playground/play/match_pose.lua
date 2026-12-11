@@ -98,49 +98,6 @@ M.tune = {
 	trap_back_k = 0.5,  -- and this much further back
 }
 
--- ------------------------------------------------------------------------ his arms as he runs
--- A TRIAL (ARMS under MENU). The run cycle's arms (doll/poses.lua run_1 to run_8) are 24
--- degrees out from his sides, the elbow at 80, swung 42 forward and 42 back. The owner,
--- of those: "running vertically from behind looks really daft now ... looks fine from
--- other angles". From behind and above, the fist of the arm that is forward comes up
--- beside his head, a side at a time. So, to try: that hand kept in front of his chest
--- (the arm in to his side and the forearm across him as it comes forward, and not as far
--- forward), and the elbow driven back and out; and with it his trunk turned a little by
--- his stride, his hips' way or his shoulders'. Only the drawing: the match has no arms.
--- A style, all in degrees and all at the run cycle's full swing:
---   out     further out from his sides, all the way round
---   flare   and further out again as the arm is back (the elbow goes back and out)
---   tuck    and this much less far out as it is forward
---   cross   the forearm turned this much across him as it is forward
---   swing   times the swing; fwd: times the swing forward (else as swing)
---   back    the swing's middle is this far behind him
---   open    the elbow opens this much as the arm goes back, and closes as much forward
---   yaw     his trunk turned this much with the arm that is forward (his head is not)
-M.ARMS = {
-	{ name = "TUCKED", tuck = 16, cross = 30, fwd = 0.75, flare = 8, swing = 1.15, open = 15 },
-	{ name = "TUCKED + HIPS", tuck = 16, cross = 30, fwd = 0.75, flare = 8, swing = 1.15, open = 15, yaw = 8 },
-	{ name = "TUCKED + SHOULDERS", tuck = 16, cross = 30, fwd = 0.75, flare = 8, swing = 1.15, open = 15, yaw = -8 },
-	{ name = "WIDE", same = true }, -- (as the poses have it)
-	{ name = "NARROW", out = -12 }, -- (as it was until 2026-12-10)
-}
-M.arms = 1 -- (which of them)
-local SWUNG = 42 -- (the run cycle's own swing)
-
-local function run_arms(run, s)
-	local turn = run.arm_l.flex / SWUNG -- (the left arm: 1 forward, -1 back)
-	for _, name in ipairs({ "arm_l", "arm_r" }) do
-		local a = run[name]
-		local f = a.flex / SWUNG -- (1 forward, -1 back)
-		local behind, ahead = f < 0 and -f or 0, f > 0 and f or 0
-		a.flex = a.flex * (f > 0 and (s.fwd or s.swing or 1) or (s.swing or 1)) - (s.back or 0)
-		a.abd = a.abd + (s.out or 0) + (s.flare or 0) * behind - (s.tuck or 0) * ahead
-		a.bend = a.bend - (s.open or 0) * f
-		a.twist = a.twist - (s.cross or 0) * ahead
-	end
-	run.root.yaw = run.root.yaw + (s.yaw or 0) * turn
-	run.head.turn = run.head.turn - (s.yaw or 0) * turn
-end
-
 -- ------------------------------------------------------------------------ the poses
 -- A pose here: the joints of a named pose (doll/poses.lua), its root's lean as it is
 -- stood or lain along his line (pitch about his left, roll about his front, yaw about his
@@ -589,10 +546,6 @@ function M.pose(S, i, u)
 	if g > 0.002 then
 		local phase = (b.pphase + (b.phase - b.pphase) * u) % 1
 		local run = anim.cycle(kick.RUN, phase, b.run)
-		local style = M.ARMS[M.arms] or M.arms_own
-		if style and not style.same then
-			run_arms(run, style) -- (the trial: ARMS under MENU)
-		end
 		for n = 1, #PARTS do
 			local part = PARTS[n]
 			local w = g * (1 - own[part])
