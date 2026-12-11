@@ -103,11 +103,21 @@ end
 -- the match's walls; its fans in the two sides' colours (KITS: home and away). Off when
 -- no match is on. The grass beyond the boards is the ground round a stadium's pitch
 -- (render/ground.fp's stadium).
-local STADIUM = { frame = "/stadium#frame", crowd = "/stadium#crowd", shadow = "/stadium#shadow" }
--- The rest of the fans (play/stadium.lua's "unseen" part: what the match's camera never sees
--- of them) is only for a replay's free camera. It is made after the kick-off, a few fans
--- each frame, and shown only while the free camera is on.
-local MORE = "/stadium#more"
+-- Its fans are in blocks (play/stadium.lua CHUNKS), and in play only the blocks in the
+-- picture are drawn: as the match opens, at its middle, none. At the kick-off only the
+-- stands themselves are made; the fans are made after it, BUDGET seconds of them a frame,
+-- the blocks nearest the picture first, and a block the picture reaches before it is made
+-- is finished there and then. Then the rest of each fan (the "unseen" part: what the
+-- match's camera never sees of him), only for a replay's free camera, which draws every
+-- block whole; sent to the screen when the free camera first wants it.
+local STADIUM = { frame = "/stadium#frame", shadow = "/stadium#shadow" }
+local CROWD, MORE = {}, {}
+for i = 1, stadium.CHUNKS do
+	CROWD[i] = "/stadium#crowd" .. i
+	MORE[i] = "/stadium#more" .. i
+end
+local BUDGET = 0.002
+local HEIGHT_K = 0.75 -- (in the game's views a height is drawn up the screen at this much of it: play/gameview.lua)
 local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
 
 local function fill(url, m)
@@ -122,6 +132,43 @@ local function fill(url, m)
 		C[i] = mc[i]
 	end
 	resource.set_buffer(go.get(url, "vertices"), buf)
+end
+
+-- (while the fans are made between frames: they stop for the frame once they have had
+-- BUDGET, unless they are wanted now)
+local slice_from, rush = 0, false
+local function pause()
+	if not rush and now() - slice_from > BUDGET then
+		coroutine.yield()
+	end
+end
+
+-- One block of fans, part "seen" or "unseen": counted, then made straight into a buffer of
+-- that size
+local function block(g, k, i, part)
+	local blocks = { [i] = true }
+	local n = stadium.build(g, k, { part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
+	local buf = buffer.create(math.max(n, 3), STREAMS)
+	stadium.build(g, k, { part = part, blocks = blocks, pause = pause,
+		sinks = { [i] = { P = buffer.get_stream(buf, hash("position")), C = buffer.get_stream(buf, hash("slot")) } } })
+	return buf, n
+end
+
+-- Is a block in the game camera's picture? view: { cx, cy, hw (half as wide as the
+-- picture), A (how much of a step up the pitch is drawn up the screen), H (half as high
+-- as the picture, in those) }; nil for the free camera, which sees them all.
+local SPARE = 0.5
+local function in_view(view, c)
+	if not view then
+		return true
+	end
+	if c.x1 < view.cx - view.hw - SPARE or c.x0 > view.cx + view.hw + SPARE then
+		return false
+	end
+	-- (up the screen: the far end, -y, is up, and a height is drawn up it)
+	local low = (view.cy - c.y1) * view.A
+	local high = (view.cy - c.y0) * view.A + c.top * HEIGHT_K
+	return high > -view.H - SPARE and low < view.H + SPARE
 end
 
 -- the stadium's colours and light on one of its meshes
@@ -139,35 +186,76 @@ local function paint(url)
 	end
 end
 
+local function shown(self, url, on)
+	local s = self.stadium_shown
+	if s[url] ~= on then
+		s[url] = on
+		msg.post(url, on and "enable" or "disable")
+	end
+end
+
+-- The fans, made between frames: every block as the match's camera sees them, the one
+-- it most wants first each time; then the rest of each
+local function make_fans(self, g, k)
+	local st, ready = self.stadium_at, self.stadium_ready
+	local c = self.stadium_cost
+	for _ = 1, stadium.CHUNKS do
+		local view, best, far = self.stadium_view, nil, math.huge
+		local vx, vy = view and view.cx or 0, view and view.cy or 0
+		for i, b in ipairs(st.chunks) do
+			if not ready[i] then
+				local d = ((b.x0 + b.x1) / 2 - vx) ^ 2 + ((b.y0 + b.y1) / 2 - vy) ^ 2
+				if in_view(view, b) then
+					d = d - 1e9 -- (one in the picture before any other)
+				end
+				if d < far then
+					best, far = i, d
+				end
+			end
+		end
+		local buf, n = block(g, k, best, "seen")
+		resource.set_buffer(go.get(CROWD[best], "vertices"), buf)
+		ready[best] = true
+		c.seen = c.seen + n
+		if rush then
+			coroutine.yield()
+		end
+	end
+	c.seen_frames = c.frames
+	for i = 1, stadium.CHUNKS do
+		local buf, n = block(g, k, i, "unseen")
+		self.stadium_more_bufs[i] = buf
+		c.unseen = c.unseen + n
+		if rush then
+			coroutine.yield()
+		end
+	end
+	print(("STADIUM fans: %d corners in play over %d frames, and %d more for replays by %d frames; at most %.1f ms in a frame"):format(
+		c.seen, c.seen_frames, c.unseen, c.frames, c.most * 1000))
+end
+
 local function stadium_on(self, S)
 	local g = S.st.geom
 	local key = ("%.4f %.4f %.4f"):format(g.wall_x, g.wall_y, S.k)
 	if self.stadium_key ~= key then
 		local began = now()
-		local st = stadium.build(g, S.k)
+		local st = stadium.build(g, S.k, { frame = true, blocks = {} })
 		fill(STADIUM.frame, st.frame)
-		fill(STADIUM.crowd, st.crowd)
-		print(("STADIUM %d + %d corners, made in %.0f ms"):format(st.frame.n, st.crowd.n, (now() - began) * 1000))
-		-- (only where it stands is kept: its great tables of corners are in the meshes now, and
-		-- kept they would be gone through by the garbage collector all through the match)
-		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands }
-		self.stadium_more_buf = nil
-		-- (and the rest of the fans, between frames from now on)
-		self.stadium_more_cost = { frames = 0, most = 0 }
-		self.stadium_more = coroutine.create(function()
-			-- (counted first, then made straight into the mesh's own streams)
-			local n = stadium.build(g, S.k, "unseen", coroutine.yield, false).crowd.n
-			local buf = buffer.create(math.max(n, 3), STREAMS)
-			stadium.build(g, S.k, "unseen", coroutine.yield, buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot")))
-			-- (handed to the mesh, which sends it to the screen, when the free camera first wants it)
-			self.stadium_more_buf = buf
-			local c = self.stadium_more_cost
-			print(("STADIUM the rest of the fans: %d corners, over %d frames, at most %.1f ms in one"):format(n, c.frames, c.most * 1000))
+		print(("STADIUM %d corners, made in %.0f ms"):format(st.frame.n, (now() - began) * 1000))
+		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, chunks = st.chunks }
+		self.stadium_ready, self.stadium_more_bufs, self.stadium_more_sent = {}, {}, {}
+		self.stadium_cost = { frames = 0, most = 0, seen = 0, unseen = 0 }
+		self.stadium_view = nil
+		local k = S.k
+		self.stadium_job = coroutine.create(function()
+			make_fans(self, g, k)
 		end)
 	end
 	local st = self.stadium_at
-	for _, url in ipairs({ STADIUM.frame, STADIUM.crowd, MORE }) do
-		paint(url)
+	paint(STADIUM.frame)
+	for i = 1, stadium.CHUNKS do
+		paint(CROWD[i])
+		paint(MORE[i])
 	end
 	go.set(STADIUM.shadow, "thrown", vmath.vector4(puppet.CAST[1], puppet.CAST[2], 0, 0))
 	for _, url in pairs(STADIUM) do
@@ -176,36 +264,69 @@ local function stadium_on(self, S)
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 end
 
-local function more_fans(self, on)
-	if self.stadium_more_on ~= on then
-		self.stadium_more_on = on
-		msg.post(MORE, on and "enable" or "disable")
+-- (the fans' making taken on: for BUDGET, or with `until_` given, until that is true)
+local function make_more(self, until_)
+	local co = self.stadium_job
+	if not co or coroutine.status(co) == "dead" then
+		return
 	end
+	local c = self.stadium_cost
+	rush = until_ ~= nil
+	slice_from = now()
+	-- (rushed, it stops after each block, to see if it is done)
+	while coroutine.status(co) ~= "dead" and not (until_ and until_()) do
+		local ok, err = coroutine.resume(co)
+		if not ok then
+			print("STADIUM: " .. tostring(err))
+			self.stadium_job = nil
+			break
+		end
+		if not until_ then
+			break
+		end
+	end
+	rush = false
+	c.most = math.max(c.most, now() - slice_from)
 end
 
--- Each frame of a match: the rest of the fans made a little further, and shown while the
--- free camera (a replay's) is on. Wanted before they are made, they are finished at once.
+-- Each frame of a match, before it is played: the fans made a little further
 local function stadium_frame(self)
-	local co = self.stadium_more
-	local free = not self.game
-	if co and coroutine.status(co) ~= "dead" then
-		local c, from = self.stadium_more_cost, now()
-		c.frames = c.frames + 1
-		repeat
-			local ok, err = coroutine.resume(co)
-			c.most = math.max(c.most, now() - from)
-			if not ok then
-				print("STADIUM: " .. tostring(err))
-				break
+	if self.stadium_cost then
+		self.stadium_cost.frames = self.stadium_cost.frames + 1
+	end
+	make_more(self)
+end
+
+-- ... and once the camera is set, which blocks are drawn (view: as in_view's)
+local function stadium_blocks(self, view)
+	local st = self.stadium_at
+	if not st then
+		return
+	end
+	self.stadium_view = view
+	local ready = self.stadium_ready
+	-- (a block in the picture that is not made yet is made now; for the free camera, all of
+	-- them and the rest of every fan)
+	make_more(self, function()
+		if not view then
+			return false
+		end
+		for i, c in ipairs(st.chunks) do
+			if not ready[i] and in_view(view, c) then
+				return false
 			end
-		until not free or coroutine.status(co) == "dead"
+		end
+		return true
+	end)
+	local whole = not view and self.stadium_job and coroutine.status(self.stadium_job) == "dead"
+	for i, c in ipairs(st.chunks) do
+		if whole and not self.stadium_more_sent[i] then
+			resource.set_buffer(go.get(MORE[i], "vertices"), self.stadium_more_bufs[i])
+			self.stadium_more_bufs[i], self.stadium_more_sent[i] = nil, true
+		end
+		shown(self, CROWD[i], ready[i] == true and in_view(view, c))
+		shown(self, MORE[i], whole == true)
 	end
-	local on = free and co ~= nil and coroutine.status(co) == "dead"
-	if on and self.stadium_more_buf then
-		resource.set_buffer(go.get(MORE, "vertices"), self.stadium_more_buf)
-		self.stadium_more_buf = nil
-	end
-	more_fans(self, on)
 end
 
 local function stadium_off(self)
@@ -213,7 +334,11 @@ local function stadium_off(self)
 		msg.post(url, "disable")
 	end
 	if self then
-		more_fans(self, false)
+		self.stadium_shown = {}
+		for i = 1, stadium.CHUNKS do
+			shown(self, CROWD[i], false)
+			shown(self, MORE[i], false)
+		end
 	end
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
 end
@@ -570,6 +695,7 @@ function M.update(self, dt, tools)
 	else
 		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
 	end
+	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
 
 	-- Every man where the match has him; in the game's view, as its camera sees him
 	-- (play/gameview.lua). A man out of the picture is not posed and not drawn: in the

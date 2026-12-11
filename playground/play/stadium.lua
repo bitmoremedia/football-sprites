@@ -35,12 +35,14 @@ M.BOARD_D = 0.3         -- how thick,
 M.PANEL = 7.0           -- and how long one advert is
 M.FRONT = 2.0           -- a stand's front wall, up to its first row
 M.ROWS = 11             -- rows of a stand
-M.RUN = 1.25            -- how deep a row is
-M.RISE = 0.72           -- and how much higher than the one in front
+M.RUN = 1.5             -- how deep a row is
+M.RISE = 0.9            -- and how much higher than the one in front
 M.NOSE = 0.16           -- the painted edge of a row's step
 M.BACK = 2.4            -- the wall above the back row
-M.SEAT = 0.86           -- one place in a row to the next
+M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.FULL = 0.86           -- how many of the places have a fan in
+M.SPLIT = 4             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
+M.CHUNKS = 4 * M.SPLIT
 M.PYLON = 80            -- a floodlight pylon: how tall,
 M.MAST = 1.6            -- how thick its mast,
 M.LAMPS = { 13, 1.5, 7 } -- and its bank of lamps: wide, deep, tall
@@ -48,10 +50,15 @@ M.PYLON_OUT = 3         -- how far out past the stands' corner it stands
 
 -- The colour slots (render/stadium.fp's colours[]; main/match_mode.lua fills the first four
 -- from the two sides' kits, so the fans wear the colours of whoever is playing)
+-- Some slots are RAMPS, one colour to the next in order (skin, hair, trousers): a fan's is
+-- a random place between two neighbours, so no two need be the same. Such a slot's
+-- number has that place as its fraction (render/stadium.fp mixes the two).
 M.SLOTS = {
 	"home", "home2", "away", "away2",          -- the home side's shirt and shorts, the away side's
-	"skin1", "skin2", "skin3", "hair1", "hair2", -- the fans' heads
-	"coat", "legs1", "legs2",                  -- a fan in a coat, not a shirt; their trousers
+	"skin1", "skin2", "skin3", "skin4", "skin5", -- skin, lightest to darkest
+	"hair1", "hair2", "hair3", "hair4", "hair5", "hair6", "hair7", -- black, browns, blonde, ginger; grey, white
+	"legs1", "legs2", "legs3", "legs4", "legs5", -- trousers: neutral, black to stone
+	"coat",                                    -- a fan in a coat, not a shirt
 	"tread", "nose", "riser", "seat", "wall", "clad", -- the terraces, and the cladding on their backs
 	"steel", "lamp",                           -- the pylons, and the boards' tops and backs
 	"ad1", "ad2", "ad3",                       -- the boards' adverts besides the sides' colours
@@ -65,9 +72,11 @@ M.SLOT = S
 -- The colours of the slots the kits do not set
 M.COLOURS = {
 	home = { 0.85, 0.15, 0.14 }, home2 = { 0.95, 0.95, 0.95 }, away = { 0.16, 0.36, 0.86 }, away2 = { 0.1, 0.14, 0.3 },
-	skin1 = { 0.92, 0.70, 0.52 }, skin2 = { 0.80, 0.56, 0.38 }, skin3 = { 0.45, 0.30, 0.20 },
-	hair1 = { 0.20, 0.16, 0.16 }, hair2 = { 0.55, 0.40, 0.22 },
-	coat = { 0.22, 0.24, 0.28 }, legs1 = { 0.26, 0.32, 0.46 }, legs2 = { 0.17, 0.17, 0.19 },
+	skin1 = { 0.97, 0.80, 0.66 }, skin2 = { 0.92, 0.66, 0.46 }, skin3 = { 0.74, 0.50, 0.32 }, skin4 = { 0.50, 0.32, 0.20 }, skin5 = { 0.30, 0.19, 0.12 },
+	hair1 = { 0.10, 0.08, 0.08 }, hair2 = { 0.24, 0.15, 0.10 }, hair3 = { 0.46, 0.30, 0.16 }, hair4 = { 0.86, 0.70, 0.40 }, hair5 = { 0.72, 0.34, 0.14 },
+	hair6 = { 0.62, 0.62, 0.62 }, hair7 = { 0.92, 0.92, 0.90 },
+	legs1 = { 0.11, 0.11, 0.12 }, legs2 = { 0.24, 0.25, 0.27 }, legs3 = { 0.42, 0.43, 0.44 }, legs4 = { 0.60, 0.57, 0.50 }, legs5 = { 0.68, 0.62, 0.48 },
+	coat = { 0.22, 0.24, 0.28 },
 	tread = { 0.50, 0.52, 0.52 }, nose = { 0.62, 0.64, 0.63 }, riser = { 0.42, 0.44, 0.45 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
 	steel = { 0.30, 0.32, 0.34 }, lamp = { 1.0, 0.96, 0.78 },
 	ad1 = { 0.98, 0.80, 0.18 }, ad2 = { 0.12, 0.14, 0.16 }, ad3 = { 0.15, 0.62, 0.42 },
@@ -78,13 +87,21 @@ local ADS = {
 	{ "home", "home2" }, { "ad2", "ad1" }, { "home2", "away" }, { "ad3", "home2" }, { "away", "home2" }, { "home2", "home" }, { "ad1", "ad2" },
 }
 
--- (the same fans every time: a stand's crowd is not shuffled from one match to the next)
-local function random(seed)
-	local s = seed
-	return function()
-		s = (s * 16807) % 2147483647
-		return s / 2147483647
+-- (The same fans every time, each from his own seat's numbers: stand n, row, place j. So
+-- any block of them can be made by itself, in any order, and comes out the same.)
+local seed = 1
+-- (a hash of the three, not a sum: a sum would leave each column of seats, or each row,
+-- too alike, empty all the way up)
+local function seat_seed(n, row, j)
+	local h = math.sin(n * 12.9898 + row * 78.233 + j * 37.719) * 43758.5453
+	seed = math.floor((h - math.floor(h)) * 2147483645) + 1
+	for _ = 1, 2 do
+		seed = (seed * 16807) % 2147483647
 	end
+end
+local function rnd()
+	seed = (seed * 16807) % 2147483647
+	return seed / 2147483647
 end
 
 -- (keep: "seen" or "unseen", for the fans' two parts; "none" to make nothing. P and C are
@@ -97,15 +114,47 @@ local function mesh(keep, P, C)
 	return { P = P, C = C, n = 0, keep = keep }
 end
 
+-- Whether the match's camera ever sees a face turned that way (ny, nz of its outward
+-- normal): it looks along -y, from 41 degrees down (ONE CAMERA) to 53 (MAP)
+local function seen_way(ny, nz)
+	return ny * 0.75 + nz * 0.66 > 1e-3 or ny * 0.6 + nz * 0.8 > 1e-3
+end
+
+-- A triangle a b c of a solid that (px, py, pz) is inside: turned to face out
+local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
+	local ux, uy, uz = bx - ax, by - ay, bz - az
+	local vx, vy, vz = cx - ax, cy - ay, cz - az
+	local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+	local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+	if len < 1e-12 then
+		return
+	end
+	if nx * (ax - px) + ny * (ay - py) + nz * (az - pz) < 0 then
+		ny, nz = -ny, -nz
+		bx, by, bz, cx, cy, cz = cx, cy, cz, bx, by, bz
+	end
+	if m.keep and (m.keep == "none" or (m.keep == "seen") ~= seen_way(ny / len, nz / len)) then
+		return
+	end
+	local n = m.n
+	m.n = n + 3
+	local P, C = m.P, m.C
+	if not P then
+		return
+	end
+	local i = n * 3
+	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
+	P[i + 4], P[i + 5], P[i + 6] = bx, by, bz
+	P[i + 7], P[i + 8], P[i + 9] = cx, cy, cz
+	C[n + 1], C[n + 2], C[n + 3] = slot, slot, slot
+end
+
 -- A flat four-cornered face, a b c d round its edge, whose outside is the way (nx, ny, nz).
 -- (Corners are passed as plain numbers, not tables: tens of thousands of fans are made
 -- while the match is played, and that makes no garbage.)
 local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz)
-	if m.keep then
-		local seen = nz > 0.5 or ny > 0.5 -- (by the match's camera, looking along -y from above)
-		if m.keep == "none" or (m.keep == "seen") ~= seen then
-			return
-		end
+	if m.keep and (m.keep == "none" or (m.keep == "seen") ~= seen_way(ny, nz)) then
+		return
 	end
 	local n = m.n
 	m.n = n + 6
@@ -169,6 +218,91 @@ local function box(m, f, a0, a1, d0, d1, z0, z1, faces)
 	end
 end
 
+-- A ROUNDED PIECE of a fan, as the footballer's are round: an upright prism of n sides on a
+-- side, ra across (along the side) and rd deep about (ca, cd), from z0 up to z1, then
+-- sloping in to `shrink` as wide over `bevel` more, and flat on top. One of its sides
+-- faces the pitch. Its sides are `side`'s slot, or front's where they face the pitch or
+-- either way along the row (a face, and hair behind it); the slope and the top are top's.
+-- (Its corners are kept in these, used again for every fan: no garbage.)
+local RX, RY, TX, TY = {}, {}, {}, {}
+local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, front)
+	local ux, uy, ox, oy, fr = f.ux, f.uy, f.ox, f.oy, f.front
+	local zt = z1 + bevel
+	local px, py, pz = ca * ux + (fr + cd) * ox, ca * uy + (fr + cd) * oy, (z0 + zt) * 0.5
+	local step = 2 * math.pi / n
+	for i = 1, n do
+		local ang = -math.pi / 2 + step / 2 + (i - 1) * step
+		local c, s_ = math.cos(ang), math.sin(ang)
+		local a, d = ca + ra * c, fr + cd + rd * s_
+		RX[i], RY[i] = a * ux + d * ox, a * uy + d * oy
+		a, d = ca + ra * shrink * c, fr + cd + rd * shrink * s_
+		TX[i], TY[i] = a * ux + d * ox, a * uy + d * oy
+	end
+	for i = 1, n do
+		local j = i % n + 1
+		local slot = side
+		if front and math.sin(-math.pi / 2 + i * step) < 0.3 then
+			slot = front
+		end
+		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz)
+		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz)
+		tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz)
+		tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz)
+	end
+	for i = 2, n - 1 do
+		tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz)
+	end
+end
+
+-- A place between two neighbouring colours of a ramp (see SLOTS): from slot `first`, one
+-- of the next `steps` steps, at random
+local function ramp(rnd, first, steps)
+	return first + math.min(steps - 1, math.floor(rnd() * steps)) + rnd() * 0.999
+end
+
+-- ONE FAN, built as the footballer is (doll/doll.glb at the match's size: 2.69 m tall) but
+-- sat: a round head as big as his, on a body with sloping shoulders, his arms by his
+-- sides, his thighs out on the seat and his shins down to the step. In the row a0 along,
+-- whose front is d0 out and whose step is z up; in his side's colours (`team`).
+-- (Sizes in the match's metres. All fans sit; to stand, for a goal, comes later.)
+local function fan(crowd, f, a, d0, z, k, rnd, team)
+	local r = rnd()
+	local shirt = r < 0.68 and S[team] or r < 0.88 and S[team .. "2"] or S.coat
+	local skin = ramp(rnd, S.skin1, 4)
+	r = rnd()
+	local hair
+	if r < 0.08 then
+		hair = skin -- (bald)
+	elseif r < 0.18 then
+		hair = ramp(rnd, S.hair6, 1) -- (grey to white)
+	elseif r < 0.25 then
+		hair = ramp(rnd, S.hair4, 1) -- (blonde to ginger)
+	else
+		hair = S.hair1 + math.floor(rnd() ^ 1.6 * 3) + rnd() * 0.999 -- (black to blonde, mostly dark)
+	end
+	local legs = ramp(rnd, S.legs1, 4)
+	a = a + (rnd() - 0.5) * 0.12 * k
+	local seat = z + 0.70 * k                     -- (as high as his shins and boots are long)
+	local tra, trd = 0.47 * k, 0.27 * k            -- his body: half as wide, half as deep
+	local cd = d0 + (M.RUN - 0.12) * k - trd + (rnd() - 0.5) * 0.08 * k
+	local front = cd - trd
+	-- his body, from the seat up to his sloping shoulders
+	prism(crowd, f, a, cd, tra, trd, seat - 0.05 * k, seat + 0.62 * k, 6, 0.18 * k, 0.62, shirt, shirt)
+	-- his head: his face to the pitch, his hair over the top and behind
+	local hb = seat + 0.72 * k
+	prism(crowd, f, a, cd - 0.03 * k, 0.33 * k, 0.34 * k, hb, hb + 0.48 * k, 8, 0.24 * k, 0.55, hair, hair, skin)
+	-- his arms, down his sides from his shoulders, his hands on the seat
+	for side = -1, 1, 2 do
+		local ax = a + side * (tra + 0.06 * k)
+		box(crowd, f, ax - 0.1 * k, ax + 0.1 * k, cd - 0.13 * k, cd + 0.13 * k, seat + 0.14 * k, seat + 0.62 * k, shirt)
+		box(crowd, f, ax - 0.09 * k, ax + 0.09 * k, cd - 0.12 * k, cd + 0.12 * k, seat - 0.02 * k, seat + 0.14 * k, skin)
+	end
+	-- his thighs, out on the seat to his knees, and his shins down to the step
+	local knee = front - 0.52 * k
+	box(crowd, f, a - 0.4 * k, a + 0.4 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.26 * k, legs)
+	box(crowd, f, a - 0.36 * k, a + 0.36 * k, knee, knee + 0.26 * k, z, seat - 0.04 * k, legs)
+end
+
 -- The boards along one wall, a0 to a1 along it
 local function boards(m, f, a0, a1, k, first)
 	local n = math.max(1, math.floor((a1 - a0) / (M.PANEL * k) + 0.5))
@@ -198,71 +332,55 @@ local function whose(who, t)
 end
 
 -- One stand: a0 to a1 along its side, its rows rising away from the pitch, full of fans
--- (`who`: whose), the crowd in `crowd` and the rest in `frame`
-local function stand(frame, crowd, f, a0, a1, k, who, rnd, standing, pause)
+-- (`who`: whose), the fans in `crowd` (its M.SPLIT blocks, first to last along it) and the
+-- rest in `frame`
+local function stand(frame, crowd, f, a0, a1, k, who, n, pause)
 	local run, rise, front = M.RUN * k, M.RISE * k, M.FRONT * k
 	local rows = M.ROWS
 	local top = front + (rows - 1) * rise
 	-- the front wall, up to the first row
-	box(frame, f, a0, a1, 0, run * 0.2, 0, front, { inside = S.wall, a0 = S.wall, a1 = S.wall })
+	if frame then
+		box(frame, f, a0, a1, 0, run * 0.2, 0, front, { inside = S.wall, a0 = S.wall, a1 = S.wall })
+	end
+	local seats = math.floor((a1 - a0) / (M.SEAT * k))
+	local pitch = (a1 - a0) / seats
 	for i = 0, rows - 1 do
 		local d0, d1, z = i * run, (i + 1) * run, front + i * rise
 		local z0 = i == 0 and 0 or z - rise
-		-- a row's step: its riser, its painted edge and its tread, and its two ends
-		box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
-		box(frame, f, a0, a1, d0, d0 + M.NOSE * k, z, z, { top = S.nose })
-		box(frame, f, a0, a1, d0 + M.NOSE * k, d1, z, z, { top = S.tread })
-		-- (and the stand under it, down to the ground at its ends)
-		box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
-		-- the places along it, each with a fan in or an empty seat
-		local n = math.floor((a1 - a0) / (M.SEAT * k))
-		local pitch = (a1 - a0) / n
-		for j = 0, n - 1 do
+		if frame then
+			-- a row's step: its riser, its painted edge and its tread, and its two ends
+			box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
+			box(frame, f, a0, a1, d0, d0 + M.NOSE * k, z, z, { top = S.nose })
+			box(frame, f, a0, a1, d0 + M.NOSE * k, d1, z, z, { top = S.tread })
+			-- (and the stand under it, down to the ground at its ends)
+			box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
+		end
+		-- the places along it, each with a fan in (in his block) or an empty seat (in the frame)
+		for j = 0, seats - 1 do
 			local a = a0 + (j + 0.5) * pitch
 			local t = (a - a0) / (a1 - a0)
-			if pause and j % 24 == 23 then
-				pause()
-			end
-			local team = whose(who, t)
-			local r = rnd()
-			if r < M.FULL then
-				-- a fan: his shirt, his head, sat (or stood, on a terrace without seats)
-				local shirt = rnd()
-				shirt = shirt < 0.68 and S[team] or shirt < 0.88 and S[team .. "2"] or S.coat
-				local skin = rnd()
-				skin = skin < 0.55 and S.skin1 or skin < 0.85 and S.skin2 or S.skin3
-				local hair = rnd()
-				hair = hair < 0.6 and S.hair1 or hair < 0.85 and S.hair2 or skin
-				local up = standing and 1.05 or 0.62
-				local tall = (standing and 0.95 or 0.82) + rnd() * 0.12
-				local wide = 0.6 + rnd() * 0.1
-				local da = (rnd() - 0.5) * 0.12 * k
-				local dd = d0 + run * (standing and 0.55 or 0.68) + (rnd() - 0.5) * 0.1 * k
-				local w, dep = wide / 2 * k, 0.25 * k
-				local zt = z + (up + tall) * k
-				box(crowd, f, a + da - w, a + da + w, dd - dep, dd + dep, z, zt, shirt)
-				-- (sat, his legs: his thighs out in front of him on the seat, and his shins down to the
-				-- step, which the match's camera never sees for the thighs and the row in front)
-				if not standing then
-					local legs = rnd()
-					legs = legs < 0.45 and S.legs2 or legs < 0.75 and S.legs1 or S[team .. "2"]
-					local knee = dd - dep - 0.48 * k
-					local lw = w * 0.8
-					box(crowd, f, a + da - lw, a + da + lw, knee, dd - dep, z + 0.5 * k, z + 0.66 * k, legs)
-					if crowd.keep == "unseen" then
-						box(crowd, f, a + da - lw, a + da + lw, knee, knee + 0.18 * k, z, z + 0.5 * k, { inside = legs, out = legs, a0 = legs, a1 = legs })
+			local block = crowd[math.min(M.SPLIT, math.floor(t * M.SPLIT) + 1)]
+			if frame or block then
+				seat_seed(n, i, j)
+				if rnd() < M.FULL then
+					if block then
+						fan(block, f, a, d0, z, k, rnd, whose(who, t))
+						if pause then
+							pause()
+						end
 					end
+				elseif frame then
+					-- an empty seat, and its back
+					local w = 0.42 * k
+					local back = d0 + (M.RUN - 0.12) * k
+					box(frame, f, a - w, a + w, back - 0.62 * k, back, z, z + 0.70 * k, S.seat)
+					box(frame, f, a - w, a + w, back - 0.14 * k, back, z + 0.70 * k, z + 1.3 * k, S.seat)
 				end
-				local hw, hh = 0.17 * k, 0.34 * k
-				local hd = dd - 0.03 * k
-				box(crowd, f, a + da - hw, a + da + hw, hd - hw, hd + hw, zt, zt + hh, { top = hair, inside = skin, out = hair, a0 = skin, a1 = skin })
-			elseif not standing then
-				-- an empty seat
-				local w = 0.27 * k
-				local dd = d0 + run * 0.62
-				box(frame, f, a - w, a + w, dd - 0.2 * k, dd + 0.2 * k, z, z + 0.55 * k, { top = S.seat, inside = S.seat, out = S.seat, a0 = S.seat, a1 = S.seat })
 			end
 		end
+	end
+	if not frame then
+		return
 	end
 	-- the back wall, above the back row and down behind the stand
 	local d = rows * run
@@ -290,48 +408,96 @@ local function pylon(m, x, y, k)
 		inside = sy < 0 and S.lamp or S.steel, out = sy > 0 and S.lamp or S.steel })
 end
 
---- The stadium for a match's pitch: geom is the match's (S.st.geom), k makes its metres
--- this world's. Returns { frame = {P, C}, crowd = {P, C}, grass = {x, y}, outer = {x, y} }:
--- grass is how far out the boards' inside is (to either side, x, and to either end, y),
--- outer how far the stands reach; each mesh's n is how many corners it has. part: "seen"
--- (the default: the frame, and the fans as the match's camera sees them) or "unseen" (the
--- rest of the same fans, and no frame). pause, if given, is called after every few fans
--- (main/match_mode.lua makes the unseen part a little at a time, between frames of play).
--- P and C, if given, are where the fans' corners go (P = false: only counted), not new
--- tables: so a mesh's own streams are written straight into, with no great tables for
--- the garbage collector to go through while the match is played.
-function M.build(geom, k, part, pause, P, C)
-	part = part or "seen"
-	local frame, crowd = mesh(part == "unseen" and "none" or nil, part == "unseen" and false or nil), mesh(part, P, C)
-	local rnd = random(20261210)
+--- The stadium for a match's pitch, or any part of it: geom is the match's (S.st.geom), k
+-- makes its metres this world's. Returns { frame, crowd, chunks, grass = {x, y},
+-- stands = {x, y}, outer = {x, y} }:
+--   frame   the boards, the stands, the empty seats, the pylons (a mesh: {P, C, n}, n
+--           how many corners it has), if opts.frame
+--   crowd   the fans, in BLOCKS (each stand in M.SPLIT along its length, so that only
+--           those in the picture need be drawn): crowd[i] is block i's mesh, for each
+--           block asked for
+--   chunks  where each block is: chunks[i] = { x0, x1, y0, y1, top }
+--   grass   how far out the boards' inside is, to either side (x) and either end (y);
+--           stands, where the stands' fronts are; outer, how far the stands reach
+-- opts (all may be left out):
+--   part    "seen" (the default: the fans as the match's camera sees them) or "unseen"
+--           (the rest of the same fans)
+--   frame   true: make the frame too
+--   blocks  which blocks' fans to make: blocks[i] = true (nil: all of them)
+--   pause   called after every fan (main/match_mode.lua makes them a little at a time,
+--           between frames of play)
+--   sinks   where each block's corners go: sinks[i] = { P, C } (a mesh's own streams,
+--           written straight into, with no great tables for the garbage collector to go
+--           through while the match is played); or false: only counted
+function M.build(geom, k, opts)
+	opts = opts or {}
+	local part, sinks = opts.part or "seen", opts.sinks
+	local frame = opts.frame and mesh() or nil
+	local crowd = {}
+	for i = 1, M.CHUNKS do
+		if not opts.blocks or opts.blocks[i] then
+			if sinks == false then
+				crowd[i] = mesh(part, false)
+			else
+				local sink = sinks and sinks[i]
+				crowd[i] = mesh(part, sink and sink.P, sink and sink.C)
+			end
+		end
+	end
+	local pause = opts.pause
 	-- (the match's x is along its length: this world's y)
 	local X, Y = geom.wall_y * k, geom.wall_x * k
 	local gap, deep = M.GAP * k, (M.ROWS * M.RUN + 0.3) * k
 	-- the boards, on the walls
-	boards(frame, side(X, 0, 1, 1, 0), -Y, Y, k, 0)
-	boards(frame, side(X, 0, -1, -1, 0), -Y, Y, k, 3)
-	boards(frame, side(Y, 1, 0, 0, 1), -X, X, k, 5)
-	boards(frame, side(Y, -1, 0, 0, -1), -X, X, k, 1)
+	if frame then
+		boards(frame, side(X, 0, 1, 1, 0), -Y, Y, k, 0)
+		boards(frame, side(X, 0, -1, -1, 0), -Y, Y, k, 3)
+		boards(frame, side(Y, 1, 0, 0, 1), -X, X, k, 5)
+		boards(frame, side(Y, -1, 0, 0, -1), -X, X, k, 1)
+	end
 	-- The stands: the two along the sides run the stadium's whole length, into its corners;
-	-- the two at the ends fit between them. The home side's fans fill one end, standing on
-	-- its terrace, and both sides but for a corner of each by the other end, where the away
-	-- side's are, and that end.
+	-- the two at the ends fit between them. The home side's fans fill one end and both
+	-- sides but for a corner of each by the other end, where the away side's are, and
+	-- that end.
 	local sx, sy = X + gap, Y + gap -- (where their fronts are)
 	local away_end = function(t) -- (along a side stand: its last fifth, at the away end, is theirs)
 		return t > 0.8 and "away" or "home"
 	end
-	stand(frame, crowd, side(sx, 0, 1, 1, 0), -(sy + deep), sy + deep, k, away_end, rnd, nil, pause)
-	stand(frame, crowd, side(sx, 0, -1, -1, 0), -(sy + deep), sy + deep, k, function(t)
+	local chunks = {}
+	local high = (M.FRONT + (M.ROWS - 1) * M.RISE + 2.3) * k -- (as high as a fan's head in the back row)
+	local function one(n, f, a0, a1, who)
+		local blocks = {}
+		for g = 1, M.SPLIT do
+			local i = (n - 1) * M.SPLIT + g
+			blocks[g] = crowd[i]
+			-- (where the block is: its corners on the ground, from the stand's front to its back)
+			local b0, b1 = a0 + (a1 - a0) * (g - 1) / M.SPLIT, a0 + (a1 - a0) * g / M.SPLIT
+			local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = high }
+			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, deep }, { b1, deep } }) do
+				local x = ad[1] * f.ux + (f.front + ad[2]) * f.ox
+				local y = ad[1] * f.uy + (f.front + ad[2]) * f.oy
+				c.x0, c.x1, c.y0, c.y1 = math.min(c.x0, x), math.max(c.x1, x), math.min(c.y0, y), math.max(c.y1, y)
+			end
+			chunks[i] = c
+		end
+		if frame or next(blocks) then
+			stand(frame, blocks, f, a0, a1, k, who, n, pause)
+		end
+	end
+	one(1, side(sx, 0, 1, 1, 0), -(sy + deep), sy + deep, away_end)
+	one(2, side(sx, 0, -1, -1, 0), -(sy + deep), sy + deep, function(t)
 		return t < 0.2 and "away" or "home"
-	end, rnd, nil, pause)
-	stand(frame, crowd, side(sy, 1, 0, 0, 1), -sx, sx, k, "away", rnd, nil, pause)
-	stand(frame, crowd, side(sy, -1, 0, 0, -1), -sx, sx, k, "home", rnd, true, pause)
+	end)
+	one(3, side(sy, 1, 0, 0, 1), -sx, sx, "away")
+	one(4, side(sy, -1, 0, 0, -1), -sx, sx, "home")
 	-- a pylon behind each corner
 	local px, py = sx + deep + M.PYLON_OUT * k, sy + deep + M.PYLON_OUT * k
 	for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
-		pylon(frame, c[1] * px, c[2] * py, k)
+		if frame then
+			pylon(frame, c[1] * px, c[2] * py, k)
+		end
 	end
-	return { frame = frame, crowd = crowd, grass = { X, Y }, stands = { sx, sy }, outer = { sx + deep, sy + deep } }
+	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + deep, sy + deep } }
 end
 
 return M

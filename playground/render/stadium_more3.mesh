@@ -1,0 +1,4 @@
+material: "/render/stadium.material"
+vertices: "/render/stadium_more3.buffer"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

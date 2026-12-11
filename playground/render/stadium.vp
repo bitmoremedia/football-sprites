@@ -5,7 +5,7 @@
 // once and never moved; each says which of stadium.fp's colours it is.
 
 in highp vec4 position;
-in mediump float slot;
+in highp float slot;
 
 uniform vs_uniforms
 {
@@ -14,7 +14,7 @@ uniform vs_uniforms
 };
 
 out highp vec3 var_eye;      // where it is, in camera space (stadium.fp works out its face's turn from it)
-out mediump float var_slot;
+out highp float var_slot;
 
 void main()
 {
