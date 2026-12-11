@@ -4,6 +4,9 @@
 -- funnel then pick the best option)"; "maybe this view funnel is the thing that gets wider with
 -- a better passing stat?"). In the 11 v 11 match, for the man a person has: a team-mate in his
 -- funnel is who a tap is for, the best of several; nobody in it, the ball goes where he points.
+-- And his through ball (match/sim/through.lua, HIS AIM: AHEAD OF HIM; the owner, 11 Dec 2026, of
+-- a replay note: "Why did this not pass to the player in the blue circle? The throughball at the
+-- end of the move"): for a man with room ahead of him it is played ahead of him, never cut back.
 --   luajit test/aim_spec.lua
 package.path = "playground/?.lua;" .. package.path
 local match = require("play.match")
@@ -116,7 +119,7 @@ end
 -- Real taps, through a match: at moments your man has the ball, the stick pushed each of 12
 -- ways and the button tapped. A ball played to a man leaves inside the funnel; any other
 -- leaves exactly where he points; and the same again gives the same.
-local function taps(aim)
+local function taps(aim, through)
 	local S = match.new({ about = false, human = true, any = true, seed = 5 })
 	if not aim then
 		match.set_aim(S)
@@ -127,7 +130,8 @@ local function taps(aim)
 		local a = t / 60
 		return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false }
 	end
-	local out = { to = 0, space = 0, wide = 0, astray = 0, worst = 0, sum = 0 }
+	local out = { to = 0, space = 0, wide = 0, astray = 0, worst = 0, sum = 0, ahead = 0, behind = 0, back = 0 }
+	local tc = st.cfg.through
 	local moments, last = 0, 0
 	for t = 1, 9000 do
 		match.tick(S, pad())
@@ -143,7 +147,7 @@ local function taps(aim)
 				local a = math.rad(k * 30)
 				local mx, my = math.cos(a), math.sin(a)
 				for i = 1, 8 do
-					match.tick(S, { mx = mx, my = my, kick = i <= 2, through = false }) -- (a tap: pressed, and let go)
+					match.tick(S, { mx = mx, my = my, kick = not through and i <= 2, through = through and i <= 2 }) -- (a tap: pressed, and let go)
 					local q, b = st.players[id], st.ball
 					local e
 					for _, ev in ipairs(S.m:events()) do
@@ -151,7 +155,23 @@ local function taps(aim)
 							e = ev
 						end
 					end
-					if e then
+					if e and through then
+						-- the low through ball: for a man with room ahead of him, where is its point?
+						local m = e.to and e.to > 0 and st.players[e.to]
+						if m and e.px then
+							local side = st.geom.goals[st.teams[m.team].attacks].side
+							if st.geom.half_length - tc.edge - side * m.x >= tc.cut_room then
+								local by = side * (e.px - m.x)
+								if by > 0 then
+									out.ahead = out.ahead + 1
+								else
+									out.behind = out.behind + 1
+									out.back = math.max(out.back, -by)
+								end
+							end
+						end
+						break
+					elseif e then
 						local v = math.sqrt(b.vx * b.vx + b.vy * b.vy)
 						local off = math.deg(math.acos(math.max(-1, math.min(1, (b.vx * q.fx + b.vy * q.fy) / v))))
 						if e.sought and e.to then
@@ -192,6 +212,72 @@ do
 	check(old.wide > 0.2 * old.to, ("as it was, many left well off the stick: %d of %d over 30 degrees, the worst %.0f (so the trial's AS IT WAS is still that)"):format(old.wide, old.to, old.worst))
 	print(("   a tap to a man leaves %.0f degrees off the stick on average (as it was: %.0f); %d of %d taps find a man (as it was: %d of %d)"):format(
 		new.sum / math.max(1, new.to), old.sum / math.max(1, old.to), new.to, new.to + new.space, old.to, old.to + old.space))
+end
+
+-- HIS THROUGH BALL IS PLAYED AHEAD OF ITS MAN. The replay note's moment, staged in open play:
+-- your man on the ball, a team-mate 21 m off inside his funnel with 30 m of grass ahead of him,
+-- and a man of theirs stood in the lane, so that no ball ahead of the team-mate is "on".
+local function lane(aim)
+	local S = match.new({ about = false, human = true, any = true, seed = 1 })
+	if not aim then
+		match.set_aim(S)
+	end
+	local st = S.st
+	for t = 1, 4000 do
+		local a = t / 60
+		match.tick(S, { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false })
+		local q = st.players[st.control[1].player]
+		if t > 400 and (t % 150) > 20 and q and q.role == "outfield" and st.ball.owner == q.id and st.ball.z == 0 and (q.jug or 0) == 0 and st.fixture.restart == nil and q.swing_ticks == 0 then
+			break
+		end
+	end
+	local id = match.driven(S)
+	local me = st.players[id]
+	local side = st.geom.goals[st.teams[me.team].attacks].side
+	local mates, them = {}, {}
+	for _, p in ipairs(st.players) do
+		if p.id ~= id and p.role == "outfield" then
+			p.vx, p.vy, p.speed = 0, 0, 0
+			if p.team == me.team then
+				mates[#mates + 1] = p
+				p.x, p.y = side * (-60 - #mates), 30
+			else
+				them[#them + 1] = p
+				p.x, p.y = side * (-60 - #them), -30
+			end
+		end
+	end
+	me.x, me.y, me.vx, me.vy, me.fx, me.fy = side * 41.3, 21.4, 0, 0, side * 0.97, -0.25
+	st.ball.x, st.ball.y = me.x + me.fx * 0.9, me.y + me.fy * 0.9
+	local mate = mates[1]
+	mate.x, mate.y = side * 59.6, 9.8
+	them[1].x, them[1].y = side * 56.2, 19.8
+	them[2].x, them[2].y = side * 64.4, -2.8
+	local ring = select(7, S.m:pass_look(id))
+	for i = 1, 8 do
+		match.tick(S, { mx = me.fx, my = me.fy, kick = false, through = i <= 2 })
+		for _, e in ipairs(S.m:events()) do
+			if e.type == "kick" and e.player == id then
+				return { ring = ring, mate = mate.id, to = e.to, through = e.through, by = e.px and side * (e.px - mate.x) or 0 }
+			end
+		end
+	end
+	return { ring = ring, mate = mate.id, by = 0 }
+end
+do
+	local new, old = lane(true), lane(false)
+	check(new.ring == new.mate, "their man in the lane: the team-mate in his funnel is still who is ringed")
+	check(new.through == true and new.to == new.mate, "... and who his through ball is for")
+	check(new.by > 2, ("... played ahead of him, attempted anyway (%.1f m ahead)"):format(new.by))
+	check(old.to == old.mate and old.by < -2, ("as it was, the same ball was cut back behind him (%.1f m behind: the trial's AS IT WAS is still that)"):format(-old.by))
+end
+-- ... and through a match: through balls for a man with room ahead of him are never behind him
+do
+	local new, old = taps(true, true), taps(false, true)
+	collectgarbage()
+	check(new.ahead >= 30, ("real through balls: %d for a man with room ahead of him"):format(new.ahead + new.behind))
+	check(new.behind == 0, ("none of them is played behind him (%d were, by up to %.1f m)"):format(new.behind, new.back))
+	print(("   as it was: %d of %d such through balls were cut back behind their man, by up to %.1f m"):format(old.behind, old.ahead + old.behind, old.back))
 end
 
 print(("aim_spec: %d checks, %d failed"):format(checks, failed))

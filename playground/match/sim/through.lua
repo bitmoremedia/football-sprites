@@ -146,6 +146,21 @@
 --         none at all: the surest ball.
 --     The ball leaves his foot toward the point: this is the one kick that
 --     does not leave exactly along one of his 8 facings.
+--   * HIS AIM: AHEAD OF HIM (funnel.lua's HIS AIM, a person's man only; the
+--     owner, 11 Dec 2026, of a replay note: "Why did this not pass to the
+--     player in the blue circle? The throughball at the end of the move";
+--     and of passing that day: "prioritise the player in that direction,
+--     even if no pass is 'on' attempt it anyway"). In that replay their man
+--     stood in the lane, every ball ahead of the ringed man was judged cut
+--     out, and the ball was a back-diagonal cut-back struck as hard as it
+--     goes, 4 m behind a man sprinting away up the pitch: it went nowhere
+--     near him. For the man a person has, the ball for a man with
+--     through.cut_room or more ahead of him is never a cut-back: it is the
+--     best ball ahead of him that passes, as ever, and when none passes THE
+--     LAST RESORTS over the ways ahead of him alone (the surest ball up the
+--     pitch, else the least bad of them: attempted anyway). With less room
+--     than that ahead of him the cut-backs are his as anybody's (the owner,
+--     30 Nov 2026, above). pass.aim 0, a computer's man: as it was.
 --   * THE RUN ONTO IT. He runs for the point it is aimed at and has it where
 --     it first comes within his reach (race.run_meet): going past him in
 --     his stride as he gets there, or after it from there. The event
@@ -1385,6 +1400,11 @@ function M.aim_for(state, kick, p, q, bx, by, lead, slack, s, v, n, B)
 	-- cut-backs are looked at with them from the start)
 	local cut_on = K.cut_on
 	local little = M.room(state, q.x, q.y, side, 0, A_tc.edge) < K.cut_room
+	-- HIS AIM: AHEAD OF HIM (see the header): a person's man's ball for a
+	-- man with room ahead of him is never a cut-back
+	if cut_on and not little and funnel.aimed(state, p) then
+		cut_on = false
+	end
 	-- the ways: straight up, the two forward diagonals, to the middle of
 	-- their goal
 	way_x[1], way_y[1] = side, 0

@@ -529,11 +529,25 @@ played by these footballers.
     your man's funnel on the grass, and a blue ring round the man a tap
     would go to now. `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
     `40 DEG` (what a 5 has) or `AS IT WAS`.
+  - His through ball is played ahead of the ringed man (the owner, 11 Dec
+    2026, of a replay note: "Why did this not pass to the player in the blue
+    circle? The throughball at the end of the move"). In that replay a man of
+    theirs stood in the lane, so every ball ahead of the team-mate was
+    judged cut out, and the match played a cut-back instead: 4 m behind a
+    man sprinting away up the pitch, as hard as it goes. For your man, the
+    ball for a team-mate with room ahead of him (`through.cut_room`, 10 m)
+    is never a cut-back now: the best ball ahead of him, and when none is
+    on, the least bad of them, attempted anyway (`match/sim/through.lua`,
+    HIS AIM: AHEAD OF HIM). Close to their goal line the cut-back is still
+    his. Re-run on the note's replay, the same press puts the ball 8 m
+    ahead of him and he has it.
   - Not changed: the computer's men, and a throw-in, which is always for
     somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside
-    the funnel; any other leaves exactly where he points.
+    the funnel; any other leaves exactly where he points; and no through
+    ball for a man with room ahead of him is played behind him (as it was:
+    16 of 133).
 - Your man is run onto a loose ball (the owner, 10 Dec 2026: "it seems a bit
   hard to run a player towards the ball at the moment"; "let the computer
   control my player briefly and move them in line with the ball ... as if
@@ -800,7 +814,7 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
-luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps through a match
+luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match
