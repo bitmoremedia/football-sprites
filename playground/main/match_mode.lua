@@ -104,20 +104,39 @@ end
 -- no match is on. The grass beyond the boards is the ground round a stadium's pitch
 -- (render/ground.fp's stadium).
 local STADIUM = { frame = "/stadium#frame", crowd = "/stadium#crowd", shadow = "/stadium#shadow" }
+-- The rest of the fans (play/stadium.lua's "unseen" part: what the match's camera never sees
+-- of them) is only for a replay's free camera. It is made after the kick-off, a few fans
+-- each frame, and shown only while the free camera is on.
+local MORE = "/stadium#more"
 local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
 
 local function fill(url, m)
-	local n = #m.C
+	local n = m.n
 	local buf = buffer.create(math.max(n, 3), STREAMS)
 	local P, C = buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot"))
 	local mp, mc = m.P, m.C
-	for i = 1, #mp do
+	for i = 1, n * 3 do
 		P[i] = mp[i]
 	end
 	for i = 1, n do
 		C[i] = mc[i]
 	end
 	resource.set_buffer(go.get(url, "vertices"), buf)
+end
+
+-- the stadium's colours and light on one of its meshes
+local function paint(url)
+	local L = data.look.light
+	local len = math.sqrt(L[1] * L[1] + L[2] * L[2] + L[3] * L[3])
+	-- (the light as the footballer's, doll/puppet.lua; its shade begins higher: render/stadium.fp)
+	go.set(url, "light", vmath.vector4(L[1] / len, L[2] / len, L[3] / len, 0.4))
+	local sh = data.look.shade
+	go.set(url, "shade", vmath.vector4(sh[1], sh[2], sh[3], 1))
+	local kit = { home = KITS[1].shirt, home2 = KITS[1].shorts, away = KITS[2].shirt, away2 = KITS[2].shorts }
+	for i, name in ipairs(stadium.SLOTS) do
+		local c = kit[name] or stadium.COLOURS[name]
+		go.set(url, "colours", vmath.vector4(c[1], c[2], c[3], 1), { index = i })
+	end
 end
 
 local function stadium_on(self, S)
@@ -128,22 +147,27 @@ local function stadium_on(self, S)
 		local st = stadium.build(g, S.k)
 		fill(STADIUM.frame, st.frame)
 		fill(STADIUM.crowd, st.crowd)
-		self.stadium_key, self.stadium_at = key, st
-		print(("STADIUM %d + %d corners, made in %.0f ms"):format(#st.frame.C, #st.crowd.C, (now() - began) * 1000))
+		print(("STADIUM %d + %d corners, made in %.0f ms"):format(st.frame.n, st.crowd.n, (now() - began) * 1000))
+		-- (only where it stands is kept: its great tables of corners are in the meshes now, and
+		-- kept they would be gone through by the garbage collector all through the match)
+		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands }
+		self.stadium_more_buf = nil
+		-- (and the rest of the fans, between frames from now on)
+		self.stadium_more_cost = { frames = 0, most = 0 }
+		self.stadium_more = coroutine.create(function()
+			-- (counted first, then made straight into the mesh's own streams)
+			local n = stadium.build(g, S.k, "unseen", coroutine.yield, false).crowd.n
+			local buf = buffer.create(math.max(n, 3), STREAMS)
+			stadium.build(g, S.k, "unseen", coroutine.yield, buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot")))
+			-- (handed to the mesh, which sends it to the screen, when the free camera first wants it)
+			self.stadium_more_buf = buf
+			local c = self.stadium_more_cost
+			print(("STADIUM the rest of the fans: %d corners, over %d frames, at most %.1f ms in one"):format(n, c.frames, c.most * 1000))
+		end)
 	end
 	local st = self.stadium_at
-	-- (the light as the footballer's, doll/puppet.lua; its shade begins higher: render/stadium.fp)
-	local L = data.look.light
-	local len = math.sqrt(L[1] * L[1] + L[2] * L[2] + L[3] * L[3])
-	for _, url in ipairs({ STADIUM.frame, STADIUM.crowd }) do
-		go.set(url, "light", vmath.vector4(L[1] / len, L[2] / len, L[3] / len, 0.4))
-		local sh = data.look.shade
-		go.set(url, "shade", vmath.vector4(sh[1], sh[2], sh[3], 1))
-		local kit = { home = KITS[1].shirt, home2 = KITS[1].shorts, away = KITS[2].shirt, away2 = KITS[2].shorts }
-		for i, name in ipairs(stadium.SLOTS) do
-			local c = kit[name] or stadium.COLOURS[name]
-			go.set(url, "colours", vmath.vector4(c[1], c[2], c[3], 1), { index = i })
-		end
+	for _, url in ipairs({ STADIUM.frame, STADIUM.crowd, MORE }) do
+		paint(url)
 	end
 	go.set(STADIUM.shadow, "thrown", vmath.vector4(puppet.CAST[1], puppet.CAST[2], 0, 0))
 	for _, url in pairs(STADIUM) do
@@ -152,9 +176,44 @@ local function stadium_on(self, S)
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 end
 
-local function stadium_off()
+local function more_fans(self, on)
+	if self.stadium_more_on ~= on then
+		self.stadium_more_on = on
+		msg.post(MORE, on and "enable" or "disable")
+	end
+end
+
+-- Each frame of a match: the rest of the fans made a little further, and shown while the
+-- free camera (a replay's) is on. Wanted before they are made, they are finished at once.
+local function stadium_frame(self)
+	local co = self.stadium_more
+	local free = not self.game
+	if co and coroutine.status(co) ~= "dead" then
+		local c, from = self.stadium_more_cost, now()
+		c.frames = c.frames + 1
+		repeat
+			local ok, err = coroutine.resume(co)
+			c.most = math.max(c.most, now() - from)
+			if not ok then
+				print("STADIUM: " .. tostring(err))
+				break
+			end
+		until not free or coroutine.status(co) == "dead"
+	end
+	local on = free and co ~= nil and coroutine.status(co) == "dead"
+	if on and self.stadium_more_buf then
+		resource.set_buffer(go.get(MORE, "vertices"), self.stadium_more_buf)
+		self.stadium_more_buf = nil
+	end
+	more_fans(self, on)
+end
+
+local function stadium_off(self)
 	for _, url in pairs(STADIUM) do
 		msg.post(url, "disable")
+	end
+	if self then
+		more_fans(self, false)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
 end
@@ -179,8 +238,7 @@ end
 --- Before anything is seen: no goals yet, and kicking's pitch on the grass
 function M.init(self)
 	goals(self, false)
-	stadium_off()
-	stadium_off()
+	stadium_off(self)
 	kicking_lines()
 end
 
@@ -337,7 +395,7 @@ function M.stop(self)
 	end
 	show(self.puppet, true)
 	goals(self, false)
-	stadium_off()
+	stadium_off(self)
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
 	puppet.ball_size(self.ball, 1)
@@ -368,6 +426,7 @@ end
 --- One frame. tools: main.script's own { view_matrix, pad }
 function M.update(self, dt, tools)
 	local S = self.match
+	stadium_frame(self)
 	local began = now()
 	local took = 0 -- (the match's own seconds this frame shows: the ball's panels are smeared over the turn it makes in them)
 	if M.replaying(self) then

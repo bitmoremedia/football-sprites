@@ -10,3 +10,7 @@ components {
   id: "shadow"
   component: "/render/stadium_shadow.mesh"
 }
+components {
+  id: "more"
+  component: "/render/stadium_more.mesh"
+}

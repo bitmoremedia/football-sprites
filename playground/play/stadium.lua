@@ -13,7 +13,15 @@
 --
 -- What it makes: two lists of triangles, `frame` (the boards, the stands, the pylons: its
 -- shadow is thrown on the grass) and `crowd` (the fans, who throw none: theirs would
--- fall on the stand). Each is P (x, y, z for every corner of every triangle, three
+-- fall on the stand).
+--
+-- THE FANS IN TWO PARTS. In play the match's camera always looks along -y from above,
+-- so of a fan it only ever sees his top and the side of him turned to +y. Those are the
+-- "seen" part, made as the match starts and drawn all through it. The rest of him (his
+-- other sides, his shins) is the "unseen" part: the same fans, made by the same build
+-- (its random numbers come out the same every time), drawn only while a replay's free
+-- camera, which goes round them, is on. So play costs only what it can see, and a
+-- replay sees whole people. Each is P (x, y, z for every corner of every triangle, three
 -- corners a triangle, no corner shared) and C (the colour slot of each corner, an index
 -- into M.SLOTS). A triangle's corners go round anticlockwise seen from outside, so the
 -- render script's culling hides its back. No normals: render/stadium.fp works a flat
@@ -79,60 +87,85 @@ local function random(seed)
 	end
 end
 
-local function mesh(one_way)
-	return { P = {}, C = {}, one_way = one_way }
+-- (keep: "seen" or "unseen", for the fans' two parts; "none" to make nothing. P and C are
+-- where its corners go: new tables, or what is given (a mesh's own streams); with
+-- P = false, nothing is written and only n, how many corners, is counted)
+local function mesh(keep, P, C)
+	if P == nil then
+		P, C = {}, {}
+	end
+	return { P = P, C = C, n = 0, keep = keep }
 end
 
--- a flat four-cornered face, a b c d round its edge, whose outside is the way (nx, ny, nz)
-local function quad(m, slot, a, b, c, d, nx, ny, nz)
-	if m.one_way and ny < -0.5 then
-		return -- (the crowd: a face turned away from the match's camera, which looks along -y, is never seen)
+-- A flat four-cornered face, a b c d round its edge, whose outside is the way (nx, ny, nz).
+-- (Corners are passed as plain numbers, not tables: tens of thousands of fans are made
+-- while the match is played, and that makes no garbage.)
+local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz)
+	if m.keep then
+		local seen = nz > 0.5 or ny > 0.5 -- (by the match's camera, looking along -y from above)
+		if m.keep == "none" or (m.keep == "seen") ~= seen then
+			return
+		end
 	end
-	local ux, uy, uz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
-	local vx, vy, vz = c[1] - a[1], c[2] - a[2], c[3] - a[3]
-	local fx, fy, fz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-	if fx * nx + fy * ny + fz * nz < 0 then
-		b, d = d, b
-	end
+	local n = m.n
+	m.n = n + 6
 	local P, C = m.P, m.C
-	local n = #P
-	for _, q in ipairs({ a, b, c, a, c, d }) do
-		P[n + 1], P[n + 2], P[n + 3] = q[1], q[2], q[3]
-		n = n + 3
-		C[#C + 1] = slot
+	if not P then
+		return
+	end
+	local ux, uy, uz = bx - ax, by - ay, bz - az
+	local vx, vy, vz = cx - ax, cy - ay, cz - az
+	if (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz < 0 then
+		bx, by, bz, dx, dy, dz = dx, dy, dz, bx, by, bz
+	end
+	local i = n * 3
+	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
+	P[i + 4], P[i + 5], P[i + 6] = bx, by, bz
+	P[i + 7], P[i + 8], P[i + 9] = cx, cy, cz
+	P[i + 10], P[i + 11], P[i + 12] = ax, ay, az
+	P[i + 13], P[i + 14], P[i + 15] = cx, cy, cz
+	P[i + 16], P[i + 17], P[i + 18] = dx, dy, dz
+	for j = n + 1, n + 6 do
+		C[j] = slot
 	end
 end
 
 -- A frame of reference for one side of the stadium: u along it, o out of the pitch. A
 -- point (a, d, z) of it is a along that side, d further out than its `front`, z up.
 local function side(front, ux, uy, ox, oy)
-	local f = {}
-	function f.at(a, d, z)
-		return { a * ux + (front + d) * ox, a * uy + (front + d) * oy, z }
-	end
-	f.ux, f.uy, f.ox, f.oy = ux, uy, ox, oy
-	return f
+	return { front = front, ux = ux, uy = uy, ox = ox, oy = oy }
 end
 
 -- A box on a side: a0..a1 along it, d0..d1 out, z0..z1 up; `faces` says which to make and
--- in what slot (top; in, out: towards the pitch and away; a0, a1: its two ends)
+-- in what slot (top; in, out: towards the pitch and away; a0, a1: its two ends), or is one
+-- slot for all five
+local ALL = {}
 local function box(m, f, a0, a1, d0, d1, z0, z1, faces)
-	local at = f.at
+	if type(faces) == "number" then
+		ALL.top, ALL.inside, ALL.out, ALL.a0, ALL.a1 = faces, faces, faces, faces, faces
+		faces = ALL
+	end
 	local ux, uy, ox, oy = f.ux, f.uy, f.ox, f.oy
+	local o0, o1 = f.front + d0, f.front + d1
+	-- (its four corners on the ground: at a0 or a1 along, d0 or d1 out)
+	local x00, y00 = a0 * ux + o0 * ox, a0 * uy + o0 * oy
+	local x10, y10 = a1 * ux + o0 * ox, a1 * uy + o0 * oy
+	local x11, y11 = a1 * ux + o1 * ox, a1 * uy + o1 * oy
+	local x01, y01 = a0 * ux + o1 * ox, a0 * uy + o1 * oy
 	if faces.top then
-		quad(m, faces.top, at(a0, d0, z1), at(a1, d0, z1), at(a1, d1, z1), at(a0, d1, z1), 0, 0, 1)
+		quad(m, faces.top, x00, y00, z1, x10, y10, z1, x11, y11, z1, x01, y01, z1, 0, 0, 1)
 	end
 	if faces.inside then
-		quad(m, faces.inside, at(a0, d0, z0), at(a1, d0, z0), at(a1, d0, z1), at(a0, d0, z1), -ox, -oy, 0)
+		quad(m, faces.inside, x00, y00, z0, x10, y10, z0, x10, y10, z1, x00, y00, z1, -ox, -oy, 0)
 	end
 	if faces.out then
-		quad(m, faces.out, at(a0, d1, z0), at(a1, d1, z0), at(a1, d1, z1), at(a0, d1, z1), ox, oy, 0)
+		quad(m, faces.out, x01, y01, z0, x11, y11, z0, x11, y11, z1, x01, y01, z1, ox, oy, 0)
 	end
 	if faces.a0 then
-		quad(m, faces.a0, at(a0, d0, z0), at(a0, d1, z0), at(a0, d1, z1), at(a0, d0, z1), -ux, -uy, 0)
+		quad(m, faces.a0, x00, y00, z0, x01, y01, z0, x01, y01, z1, x00, y00, z1, -ux, -uy, 0)
 	end
 	if faces.a1 then
-		quad(m, faces.a1, at(a1, d0, z0), at(a1, d1, z0), at(a1, d1, z1), at(a1, d0, z1), ux, uy, 0)
+		quad(m, faces.a1, x10, y10, z0, x11, y11, z0, x11, y11, z1, x10, y10, z1, ux, uy, 0)
 	end
 end
 
@@ -166,7 +199,7 @@ end
 
 -- One stand: a0 to a1 along its side, its rows rising away from the pitch, full of fans
 -- (`who`: whose), the crowd in `crowd` and the rest in `frame`
-local function stand(frame, crowd, f, a0, a1, k, who, rnd, standing)
+local function stand(frame, crowd, f, a0, a1, k, who, rnd, standing, pause)
 	local run, rise, front = M.RUN * k, M.RISE * k, M.FRONT * k
 	local rows = M.ROWS
 	local top = front + (rows - 1) * rise
@@ -187,6 +220,9 @@ local function stand(frame, crowd, f, a0, a1, k, who, rnd, standing)
 		for j = 0, n - 1 do
 			local a = a0 + (j + 0.5) * pitch
 			local t = (a - a0) / (a1 - a0)
+			if pause and j % 24 == 23 then
+				pause()
+			end
 			local team = whose(who, t)
 			local r = rnd()
 			if r < M.FULL then
@@ -204,30 +240,27 @@ local function stand(frame, crowd, f, a0, a1, k, who, rnd, standing)
 				local dd = d0 + run * (standing and 0.55 or 0.68) + (rnd() - 0.5) * 0.1 * k
 				local w, dep = wide / 2 * k, 0.25 * k
 				local zt = z + (up + tall) * k
-				-- (his sides and fronts: only those not seen edge on from the match's camera, which
-				-- looks along y; the other two are left out, they would cost as much and show nothing)
-				local along = math.abs(f.uy) > 0.5
-				local faces = along and { top = shirt, a0 = shirt, a1 = shirt } or { top = shirt, inside = shirt, out = shirt }
-				box(crowd, f, a + da - w, a + da + w, dd - dep, dd + dep, z, zt, faces)
-				-- (sat, his legs: his thighs out in front of him on the seat; his shins are hidden)
+				box(crowd, f, a + da - w, a + da + w, dd - dep, dd + dep, z, zt, shirt)
+				-- (sat, his legs: his thighs out in front of him on the seat, and his shins down to the
+				-- step, which the match's camera never sees for the thighs and the row in front)
 				if not standing then
 					local legs = rnd()
 					legs = legs < 0.45 and S.legs2 or legs < 0.75 and S.legs1 or S[team .. "2"]
-					local lf = along and { top = legs, a0 = legs, a1 = legs } or { top = legs, inside = legs, out = legs }
 					local knee = dd - dep - 0.48 * k
-					box(crowd, f, a + da - w * 0.8, a + da + w * 0.8, knee, dd - dep, z + 0.5 * k, z + 0.66 * k, lf)
+					local lw = w * 0.8
+					box(crowd, f, a + da - lw, a + da + lw, knee, dd - dep, z + 0.5 * k, z + 0.66 * k, legs)
+					if crowd.keep == "unseen" then
+						box(crowd, f, a + da - lw, a + da + lw, knee, knee + 0.18 * k, z, z + 0.5 * k, { inside = legs, out = legs, a0 = legs, a1 = legs })
+					end
 				end
 				local hw, hh = 0.17 * k, 0.34 * k
 				local hd = dd - 0.03 * k
-				local head = along and { top = hair, a0 = skin, a1 = skin } or { top = hair, inside = skin, out = hair }
-				box(crowd, f, a + da - hw, a + da + hw, hd - hw, hd + hw, zt, zt + hh, head)
+				box(crowd, f, a + da - hw, a + da + hw, hd - hw, hd + hw, zt, zt + hh, { top = hair, inside = skin, out = hair, a0 = skin, a1 = skin })
 			elseif not standing then
 				-- an empty seat
-				local along = math.abs(f.uy) > 0.5
 				local w = 0.27 * k
 				local dd = d0 + run * 0.62
-				local faces = along and { top = S.seat, a0 = S.seat, a1 = S.seat } or { top = S.seat, inside = S.seat, out = S.seat }
-				box(frame, f, a - w, a + w, dd - 0.2 * k, dd + 0.2 * k, z, z + 0.55 * k, faces)
+				box(frame, f, a - w, a + w, dd - 0.2 * k, dd + 0.2 * k, z, z + 0.55 * k, { top = S.seat, inside = S.seat, out = S.seat, a0 = S.seat, a1 = S.seat })
 			end
 		end
 	end
@@ -260,9 +293,16 @@ end
 --- The stadium for a match's pitch: geom is the match's (S.st.geom), k makes its metres
 -- this world's. Returns { frame = {P, C}, crowd = {P, C}, grass = {x, y}, outer = {x, y} }:
 -- grass is how far out the boards' inside is (to either side, x, and to either end, y),
--- outer how far the stands reach.
-function M.build(geom, k)
-	local frame, crowd = mesh(), mesh(true)
+-- outer how far the stands reach; each mesh's n is how many corners it has. part: "seen"
+-- (the default: the frame, and the fans as the match's camera sees them) or "unseen" (the
+-- rest of the same fans, and no frame). pause, if given, is called after every few fans
+-- (main/match_mode.lua makes the unseen part a little at a time, between frames of play).
+-- P and C, if given, are where the fans' corners go (P = false: only counted), not new
+-- tables: so a mesh's own streams are written straight into, with no great tables for
+-- the garbage collector to go through while the match is played.
+function M.build(geom, k, part, pause, P, C)
+	part = part or "seen"
+	local frame, crowd = mesh(part == "unseen" and "none" or nil, part == "unseen" and false or nil), mesh(part, P, C)
 	local rnd = random(20261210)
 	-- (the match's x is along its length: this world's y)
 	local X, Y = geom.wall_y * k, geom.wall_x * k
@@ -280,12 +320,12 @@ function M.build(geom, k)
 	local away_end = function(t) -- (along a side stand: its last fifth, at the away end, is theirs)
 		return t > 0.8 and "away" or "home"
 	end
-	stand(frame, crowd, side(sx, 0, 1, 1, 0), -(sy + deep), sy + deep, k, away_end, rnd)
+	stand(frame, crowd, side(sx, 0, 1, 1, 0), -(sy + deep), sy + deep, k, away_end, rnd, nil, pause)
 	stand(frame, crowd, side(sx, 0, -1, -1, 0), -(sy + deep), sy + deep, k, function(t)
 		return t < 0.2 and "away" or "home"
-	end, rnd)
-	stand(frame, crowd, side(sy, 1, 0, 0, 1), -sx, sx, k, "away", rnd)
-	stand(frame, crowd, side(sy, -1, 0, 0, -1), -sx, sx, k, "home", rnd, true)
+	end, rnd, nil, pause)
+	stand(frame, crowd, side(sy, 1, 0, 0, 1), -sx, sx, k, "away", rnd, nil, pause)
+	stand(frame, crowd, side(sy, -1, 0, 0, -1), -sx, sx, k, "home", rnd, true, pause)
 	-- a pylon behind each corner
 	local px, py = sx + deep + M.PYLON_OUT * k, sy + deep + M.PYLON_OUT * k
 	for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
