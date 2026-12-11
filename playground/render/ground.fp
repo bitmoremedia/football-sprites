@@ -58,6 +58,8 @@ uniform fs_uniforms
     highp vec4 pitch_d;   // goal: half width, depth (neither is drawn); corner arc radius
     highp vec4 marker;    // a ring on the grass: its middle x, y, its inside and outside radius (0: none)
     highp vec4 zones;     // (for testing) two thin rings: their middle x, y, the radius of each (0: none)
+    highp vec4 funnel;    // (for testing) your man's passing funnel: its point x, y, how far it reaches (0: none), the cosine of its half angle
+    highp vec4 funnel_to; // ... the way it points (x, y: a unit), and the middle x, y of the man a tap would go to (far away: nobody)
 };
 
 const float EDGE = 0.24;                       // how far a line's edge wanders, of half its width
@@ -287,6 +289,27 @@ void main()
         if (zones.w > 0.0) {
             col = mix(col, vec3(0.25, 0.9, 1.0), (1.0 - smoothstep(half_w, half_w + w, abs(d - zones.w))) * 0.9);
         }
+    }
+    if (funnel.z > 0.0) {
+        // (for testing: the funnel your man's tap looks for a man in, and the man it would go to: main/match_mode.lua)
+        vec2 r = var_at - funnel.xy;
+        float d = length(r);
+        float w = max(fwidth(d), 1e-5);
+        float half_w = max(0.007, w);
+        float along = dot(r, funnel_to.xy);
+        float side = abs(r.x * funnel_to.y - r.y * funnel_to.x);
+        float sn = sqrt(max(0.0, 1.0 - funnel.w * funnel.w));
+        float e = side * funnel.w - along * sn;                     // how far outside its edge (inside: below 0)
+        float within = (1.0 - smoothstep(-w, w, e)) * (1.0 - smoothstep(funnel.z - w, funnel.z + w, d));
+        float edge = (1.0 - smoothstep(half_w, half_w + w, abs(e))) * step(0.0, along + side) * (1.0 - smoothstep(funnel.z - w, funnel.z + w, d));
+        float arc = (1.0 - smoothstep(half_w, half_w + w, abs(d - funnel.z))) * (1.0 - smoothstep(-w, w, e));
+        col = mix(col, vec3(1.0), within * 0.10);
+        col = mix(col, vec3(1.0), max(edge, arc) * 0.7);
+        float td = length(var_at - funnel_to.zw);
+        float tr = marker.w * 1.45;
+        float tw = max(fwidth(td), 1e-5);
+        float thick = max(0.02, 2.0 * tw);
+        col = mix(col, vec3(0.25, 0.9, 1.0), (1.0 - smoothstep(thick, thick + tw, abs(td - tr))) * 0.95);
     }
     out_fragColor = vec4(col, 1.0);
 }

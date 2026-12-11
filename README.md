@@ -500,6 +500,40 @@ played by these footballers.
   touched. The ball is carried 0.86 m ahead of his middle
   (`dribble.carry_distance`; `football-game`'s 0.3 is inside this footballer's
   boots).
+- A pass goes where you point (the owner, 11 Dec 2026, of the 11 v 11 match:
+  passing "seems to disagree with my direction at the moment (prioritise the
+  player in that direction, even if no pass is 'on' attempt it anyway - within
+  a tolerance level, if multiple players are within a view funnel then pick
+  the best option)"; "show the view funnel per player"; "maybe this view
+  funnel is the thing that gets wider with a better passing stat?"). It is
+  the match's own (`match/sim/funnel.lua`, HIS AIM; `pass.aim`), for the man
+  a person has and his keeper, not the computer's men:
+  - Measured first: with `ANY WAY`, for 7 stick directions in 10 nobody was
+    within 30 degrees of the stick, and more than half of those taps still
+    went to a man, 53 degrees off the stick as often as not and up to 90 (the
+    funnel's "wide look", from November). A man on the stick's line more
+    than 30 m off was passed over for one of those.
+  - Now your man has a funnel either side of the way he faces, as wide as
+    his passing says: `pass.aim_lo` (18 degrees) for a rating of 1 to
+    `pass.aim_hi` (45) for a 10, so a 5 has 30; `pass.aim_range` (40 m)
+    long. `PASSING` is on the `RATINGS` page for it.
+  - A team-mate in it is who a tap, a low through ball or a header played as
+    a pass is for, whether the pass is on or not. Of several, the best: the
+    one nearest the stick's line, where each metre he is from the ball
+    counts as `pass.aim_far` (0.25) degrees and a man of theirs in the way
+    as `pass.aim_block` (12).
+  - Nobody in it: the ball goes exactly where he points, into space. Close
+    to goal that also means `FIRE` is a shot unless a team-mate is in the
+    funnel (it used to be a pass whenever one was anywhere in front of him).
+  - `FUNNEL` under `MENU` (on as it opens, while this is on trial) draws
+    your man's funnel on the grass, and a blue ring round the man a tap
+    would go to now. `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
+    `40 DEG` (what a 5 has) or `AS IT WAS`.
+  - Not changed: the computer's men, and a throw-in, which is always for
+    somebody.
+  - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
+    12 degrees off the stick on average (34 as it was) and never outside
+    the funnel; any other leaves exactly where he points.
 - Your man is run onto a loose ball (the owner, 10 Dec 2026: "it seems a bit
   hard to run a player towards the ball at the moment"; "let the computer
   control my player briefly and move them in line with the ball ... as if
@@ -766,6 +800,7 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
+luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps through a match
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match

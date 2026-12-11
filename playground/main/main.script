@@ -331,6 +331,19 @@ end
 
 -- the 11 v 11 match on or off (a new one each time); about = true for CONTROL HIM instead,
 -- the match's own kick-about: one man, the match's pitch, goals, ball and keeper
+-- A TRIAL (AIM under MENU; the owner, 11 Dec 2026, of passing in the 11 v 11 match: it "seems
+-- to disagree with my direction ... prioritise the player in that direction ... within a
+-- tolerance level"): how wide your man's passing funnel is, the match's own pass.aim_lo and
+-- aim_hi (degrees either side of the stick for a passing of 1 and of 10: the name is what a
+-- 5 has), or the pass as it was. match/sim/funnel.lua HIS AIM.
+local AIMS = { { "30 DEG", 18, 45 }, { "20 DEG", 12, 30 }, { "40 DEG", 24, 60 }, { "AS IT WAS" } }
+local function aim(self)
+	if self.match and not self.match.about then
+		local a = AIMS[self.aim]
+		match.set_aim(self.match, a[2], a[3])
+	end
+end
+
 local function matching(self, on, about)
 	leave(self)
 	if on then
@@ -338,6 +351,9 @@ local function matching(self, on, about)
 		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
+		if not about then
+			aim(self)
+		end
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
 		msg.post(GROUND, "enable")
 		self.running, self.auto = false, false
@@ -570,7 +586,7 @@ local function hud(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
-		.. tostring(self.zones)
+		.. tostring(self.zones) .. tostring(self.funnel) .. tostring(self.aim)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
@@ -578,7 +594,7 @@ local function hud(self)
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
-			zones = self.zones == true,
+			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1],
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
@@ -663,6 +679,13 @@ local function command(self, id, amount, said)
 	elseif id == "zones" then
 		-- (for testing: the two rings round your man, main/match_mode.lua)
 		self.zones = not self.zones
+	elseif id == "funnel" then
+		-- (for testing: your man's passing funnel and who a tap would go to, main/match_mode.lua)
+		self.funnel = not self.funnel
+	elseif id == "aim" then
+		-- (a trial: how wide that funnel is; the next, and after the last, the first)
+		self.aim = self.aim % #AIMS + 1
+		aim(self)
 	elseif id == "grass" then
 		-- (mown the next way, and after the last, the first)
 		local i = 0
@@ -857,6 +880,8 @@ function init(self)
 	self.no_keeper = cfg("no_keeper", 0) == 1 -- (with about = 1: KEEPER: OFF)
 	self.replay_last, self.goal_replays = REPLAY_LAST[2], true -- (REPLAY shows the last so many seconds; a goal is shown again by itself)
 	self.zones = cfg("zones", 0) == 1 -- (for testing, ZONES under MENU: the two rings round your man)
+	self.funnel = cfg("funnel", 1) == 1 -- (for testing, FUNNEL under MENU: your man's passing funnel; on as it opens, while it is on trial)
+	self.aim = math.max(1, math.min(#AIMS, cfg("aim", 1))) -- (a trial, AIM under MENU: how wide it is)
 	if cfg("shot", 0) > 0 then -- (for pictures of a goal: with about = 1 and demo = 1, he shoots and the keeper lets it by)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
 	end

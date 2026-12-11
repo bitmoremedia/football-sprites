@@ -1349,7 +1349,7 @@ local function press_strike(state, p, ctl, stay)
 		ctl.ps = M.PS_NONE
 		p.kick_spent = 1 -- the rest of the press does nothing
 	elseif M.style(state, p, M.POWER) == M.SHOT or M.style(state, p, M.PASS) == M.FINISH then
-		if press_aims(state, p) and seek.pick(state, p, p.fx, p.fy, b.x, b.y, 0) ~= nil then
+		if press_aims(state, p) and seek.pick_open(state, p, p.fx, p.fy, b.x, b.y) ~= nil then
 			-- THE OPEN BALL GOES TO ITS MAN AT ONCE (kick.press_aim): there is
 			-- a team-mate the tap finds, so this press is the tap pass, struck
 			-- now exactly as a tap is, and it STAYS the pass: a hold does not

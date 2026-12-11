@@ -307,6 +307,11 @@ end
 function M.low_target(state, p, fx, fy)
 	local tc = state.cfg.through
 	local b = state.ball
+	if funnel.aimed(state, p) then
+		-- HIS AIM (funnel.lua): a person's man, exactly the man his tap would
+		-- find (never the keeper)
+		return (funnel.aim_pick(state, p, fx, fy, b.x, b.y, 0, false))
+	end
 	return funnel.pick(state, p, fx, fy, b.x, b.y, 0, tc.arc, tc.arc_wide, tc.range)
 end
 
