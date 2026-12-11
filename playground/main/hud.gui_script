@@ -255,8 +255,6 @@ local function layout(self, force)
 		ids[#ids + 1] = "human"
 		ids[#ids + 1] = "cost"
 		ids[#ids + 1] = "view"
-		ids[#ids + 1] = "any_you"
-		ids[#ids + 1] = "any_cpu"
 		ids[#ids + 1] = "ratings"
 		ids[#ids + 1] = "funnel" -- (for testing: your man's passing funnel, and who a tap would go to)
 		ids[#ids + 1] = "aim" -- (a trial: how wide it is)
@@ -267,14 +265,12 @@ local function layout(self, force)
 		ids[#ids + 1] = "ends"
 		ids[#ids + 1] = "keeper"
 		ids[#ids + 1] = "crosses"
-		ids[#ids + 1] = "stick"
 		ids[#ids + 1] = "view"
 		ids[#ids + 1] = "ratings"
 	end
 	if kicking then
 		ids[#ids + 1] = "half"
 		ids[#ids + 1] = "foot"
-		ids[#ids + 1] = "stick"
 		ids[#ids + 1] = "demo"
 	end
 	if matching or about then
@@ -357,8 +353,6 @@ function init(self)
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
 	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true, about = true })
 	-- (a spike: the stick any way at all, or the game's 8 ways; yours, and the computer's men's)
-	button(self, "any_you", "YOU: ANY WAY", { menu = true, matching = true, cmd = "stick" })
-	button(self, "any_cpu", "CPU: 8 WAYS", { menu = true, matching = true })
 	button(self, "ratings", "RATINGS", { menu = true, matching = true, about = true })
 	button(self, "who", "FOR: YOU", { menu = true, matching = true, about = true, page = "ratings" })
 	for _, r in ipairs(RATINGS) do
@@ -371,7 +365,6 @@ function init(self)
 	button(self, "kick", "CONTROL HIM", { menu = true, flag = "kick" })
 	button(self, "half", "HOLD: SHOT", { menu = true, kicking = true })
 	button(self, "foot", "FOOT: RIGHT", { menu = true, kicking = true })
-	button(self, "stick", "STICK: 8 WAYS", { menu = true, kicking = true, about = true })
 	button(self, "ends", "GOAL: TOP", { menu = true, about = true })
 	button(self, "keeper", "KEEPER: ON", { menu = true, about = true })
 	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
@@ -519,9 +512,6 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
-		gui.set_text(self.by_id.stick.text, message.any and "STICK: ANY WAY" or "STICK: 8 WAYS")
-		gui.set_text(self.by_id.any_you.text, message.any and "YOU: ANY WAY" or "YOU: 8 WAYS")
-		gui.set_text(self.by_id.any_cpu.text, message.any_cpu and "CPU: ANY WAY" or "CPU: 8 WAYS")
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		gui.set_text(self.by_id.replay_last.text, ("REPLAY: LAST %d S"):format(message.replay_last or 0))
 		gui.set_text(self.by_id.goal_replays.text, message.goal_replays and "GOAL REPLAYS: ON" or "GOAL REPLAYS: OFF")

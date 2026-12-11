@@ -432,7 +432,9 @@ do
 		for t = 1, 900 do
 			match.tick(S, { mx = 0.8, my = 0.6, kick = t < 300 and t % 100 < 3 })
 			local p = S.st.players[match.driven(S) or 0]
-			if t > 360 and p and p.move_dir ~= 0 and p.fx == 0.8 then
+			-- (not at the pitch's edge: a man the stick holds against the touchline slides along it)
+			local g = S.st.geom
+			if t > 360 and p and p.move_dir ~= 0 and p.fx == 0.8 and math.abs(p.y) < g.half_width - 2 and math.abs(p.x) < g.half_length - 2 then
 				most = math.max(most, math.sqrt(p.vx * p.vx + p.vy * p.vy))
 				along = along and near(p.vx * 0.6, p.vy * 0.8, 1e-9)
 			end
