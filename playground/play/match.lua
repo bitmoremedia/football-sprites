@@ -425,6 +425,18 @@ function M.set_aim(S, lo, hi)
 	end
 end
 
+--- TIME ON THE BALL (the match's pass.face_1 and face_10, match/sim/brains/a/face.lua), on
+-- trial: the ticks one of the computer's men must have had the ball, facing his pass, before
+-- he plays it: `t1` for a passing of 1, `t10` for a 10. No numbers: as it was (a few ticks of
+-- facing it, whoever he is).
+function M.set_pass_time(S, t1, t10)
+	if S.about then
+		return
+	end
+	tune(S, "pass.face_1", t1 or 0)
+	tune(S, "pass.face_10", t10 or 0)
+end
+
 --- Your man's funnel as the match has it now (FUNNEL under MENU), or nil when he has none:
 -- whether it is measured from the ball (his, at his feet) or from him, the way he faces in
 -- this world (x, y: a unit), how wide it is (degrees either side), how far it reaches

@@ -37,6 +37,7 @@
 --   fh[(i-1)*8+d]  the last tick he faced way d with this ball (NEVER: not
 --                  with this ball)
 --   ff[i]          1 = his free first turn is still to come
+--   ft[i]          the tick he took this ball (TIME ON THE BALL, M.rated_ticks)
 --   f0[i]          the way he faced as he took this ball
 --   kw[i]          1 = he is turning to the pass or through ball of his
 --                  intent (mind.dir) before playing it (TURN FIRST)
@@ -54,6 +55,32 @@ M.COS = 0.9238795325112867 - 1e-9
 M.NEVER = -1e9
 
 local funnel = require("match.sim.funnel")
+local attrs = require("match.sim.attrs")
+
+--- TIME ON THE BALL (pass.face_1, pass.face_10, with pass.aim 2; the owner,
+-- 11 Dec 2026, of what would make a side plainly better or worse to play
+-- against: "lets definitely play with the 'time to pass' variable as I think
+-- that will really help"): the ticks the man of c must have had this ball at
+-- his feet, facing the way of his pass, before he presses it: pass.face_1
+-- for a passing of 1 to pass.face_10 for a 10, in a straight line between,
+-- to the nearest tick. Nil with the keys absent or both 0: brain_a.face_ticks
+-- of facing it, whoever he is and however long he has had the ball, as it
+-- was.
+function M.rated_ticks(c)
+	local pc = c.state.cfg.pass
+	if pc == nil or not ((pc.aim or 0) >= 2) then
+		return nil
+	end
+	local t1, t10 = pc.face_1, pc.face_10
+	if type(t1) ~= "number" or type(t10) ~= "number" or not (t1 > 0 or t10 > 0) then
+		return nil
+	end
+	local t = math.floor(t1 + (t10 - t1) * attrs.get(c.state.cfg, c.p.attrs, "passing") + 0.5)
+	if t < 0 then
+		t = 0
+	end
+	return t
+end
 
 --- The sector of FACE IT FIRST for player p, as the cosine a ball's unit
 -- way dotted with his facing must be at least. The 8-way sector (M.COS),
@@ -96,6 +123,9 @@ function M.note(c, i, p, owns, was)
 	end
 	local fh = mind.fh
 	local base = (i - 1) * 8
+	if not was and mind.ft ~= nil then
+		mind.ft[i] = tick - 1 -- (TIME ON THE BALL: he has it from the end of the last tick)
+	end
 	if not was then
 		-- he has just taken it: only the way he took it with counts
 		for k = 1, 8 do
@@ -150,7 +180,18 @@ function M.ready(c, d)
 		return true
 	end
 	local p, mind = c.p, c.mind
-	if not (p.dir == d and mind.fd[c.i] == d and c.state.tick - mind.fs[c.i] >= c.cfg.face_ticks) then
+	local tick = c.state.tick
+	local rated = M.rated_ticks(c)
+	if rated ~= nil and mind.ft ~= nil then
+		-- TIME ON THE BALL: facing it, with this ball at his feet, that long
+		local since = mind.fs[c.i]
+		if mind.ft[c.i] > since then
+			since = mind.ft[c.i]
+		end
+		if not (p.dir == d and mind.fd[c.i] == d and tick - since >= rated) then
+			return false
+		end
+	elseif not (p.dir == d and mind.fd[c.i] == d and tick - mind.fs[c.i] >= c.cfg.face_ticks) then
 		return false
 	end
 	-- and the ball on the grass where his foot can strike it now, so it

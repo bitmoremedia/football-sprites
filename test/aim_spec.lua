@@ -241,15 +241,18 @@ do
 end
 -- ... and through a match the computer plays both sides of, one side all 10s and the other all 1s:
 -- taps in open play by a man with the ball at his feet, and how far off the way he faced they left
-local function sides(aim)
+local function sides(aim, t1, t10)
 	local r = match.ratings()
 	r.team_1.passing, r.team_2.passing = 10, 1
 	local S = match.new({ about = false, human = false, seed = 1, ratings = r })
 	if not aim then
 		match.set_aim(S)
 	end
+	if t1 then
+		match.set_pass_time(S, t1, t10)
+	end
 	local st = S.st
-	local out = { { n = 0, wide = 0, most = 0, sum = 0 }, { n = 0, wide = 0, most = 0, sum = 0 } }
+	local out = { { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 }, { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 } }
 	local got, prev, dead = {}, 0, 0
 	local fxs, fys = {}, {}
 	for t = 1, 12000 do
@@ -272,6 +275,8 @@ local function sides(aim)
 					local off = math.deg(math.acos(math.max(-1, math.min(1, (b.vx * fxs[e.player] + b.vy * fys[e.player]) / v))))
 					local s = out[p.team]
 					s.n, s.sum, s.most = s.n + 1, s.sum + off, math.max(s.most, off)
+					local had = t - got[e.player] -- (ticks he had had the ball)
+					s.least, s.held = math.min(s.least, had), s.held + had
 					if off > 22.6 then
 						s.wide = s.wide + 1
 					end
@@ -294,6 +299,32 @@ do
 	check(old[1].wide == 0 and old[2].wide == 0, ("as it was, neither side plays one past 22.5 (%d and %d did)"):format(old[1].wide, old[2].wide))
 	print(("   a tap leaves %.0f degrees off the way he faces on average for the 10s, %.0f for the 1s (as it was: %.0f and %.0f)"):format(
 		a.sum / math.max(1, a.n), b.sum / math.max(1, b.n), old[1].sum / math.max(1, old[1].n), old[2].sum / math.max(1, old[2].n)))
+end
+
+-- TIME ON THE BALL (match/sim/brains/a/face.lua; the owner, 11 Dec 2026: "lets definitely play
+-- with the 'time to pass' variable as I think that will really help"; on trial from the
+-- playground, PASS TIME under MENU): how long one of the computer's men must have had the
+-- ball, facing his pass, before he plays it, by his passing.
+do
+	local face = require("match.sim.brains.a.face")
+	local r = match.ratings()
+	r.team_1.passing, r.team_2.passing = 10, 1
+	local S, st, id, me, mates, them = stage(r)
+	check(st.cfg.pass.face_1 == 0 and st.cfg.pass.face_10 == 0 and face.rated_ticks({ state = st, p = them[1] }) == nil, "the match's own: no time on the ball by his passing (as it was)")
+	match.set_pass_time(S, 50, 4)
+	check(face.rated_ticks({ state = st, p = them[1] }) == 50 and face.rated_ticks({ state = st, p = mates[1] }) == 4, "on trial at 50 and 4: a 1 needs 50 ticks, a 10 needs 4")
+	st.players[id].attrs = nil
+	check(face.rated_ticks({ state = st, p = st.players[id] }) == 30, "and a 5 needs 30")
+	match.set_pass_time(S)
+	check(face.rated_ticks({ state = st, p = them[1] }) == nil, "and off again")
+	local new = sides(true, 50, 4)
+	collectgarbage()
+	local a, b = new[1], new[2]
+	check(a.n >= 8 and b.n >= 2, ("through a match, 10s v 1s with it on: %d and %d taps in open play"):format(a.n, b.n))
+	check(b.least >= 50, ("no 1 plays a tap before he has had the ball 50 ticks (the least %d)"):format(b.least))
+	check(a.least < 25, ("a 10 plays one much sooner (the least %d)"):format(a.least))
+	print(("   with it on, a 10 has had the ball %.0f ticks on average when he taps it, a 1 %.0f; the 10s tap it %d times, the 1s %d"):format(
+		a.held / math.max(1, a.n), b.held / math.max(1, b.n), a.n, b.n))
 end
 
 -- HIS THROUGH BALL IS PLAYED AHEAD OF ITS MAN. The replay note's moment, staged in open play:
@@ -352,6 +383,34 @@ do
 	check(new.through == true and new.to == new.mate, "... and who his through ball is for")
 	check(new.by > 2, ("... played ahead of him, attempted anyway (%.1f m ahead)"):format(new.by))
 	check(old.to == old.mate and old.by < -2, ("as it was, the same ball was cut back behind him (%.1f m behind: the trial's AS IT WAS is still that)"):format(-old.by))
+end
+-- THE MAN A PASS IS FOR TURNS TO IT AT ONCE (match/sim/thumb.lua; the owner, 11 Dec 2026, of a
+-- replay note: "Why did this throughball get to no one even tho there were two players ahead of
+-- him?"): with the computer's men running any way their sticks go through THE COMPUTER'S THUMB,
+-- which holds a change of mind for a moment; the man a through ball is on its way to is not held.
+do
+	local thumb = require("match.sim.thumb")
+	local S = match.new({ about = false, human = false, any = true, any_cpu = true, seed = 1 })
+	for _ = 1, 3 do
+		match.tick(S, nil)
+	end
+	local st = S.st
+	local a, b
+	for _, p in ipairs(st.players) do
+		if p.role == "outfield" and p.team == 1 then
+			if a == nil then
+				a = p
+			elseif b == nil then
+				b = p
+			end
+		end
+	end
+	local f = { mx = 1, my = 0, kick = false, through = false }
+	st.fixture.pass_by, st.fixture.pass_to = 0, 0
+	check(thumb.on(st.cfg) and thumb.takes(st, a, f) and thumb.takes(st, b, f), "the computer's men any way: a brain's stick goes through the thumb")
+	st.fixture.pass_by, st.fixture.pass_to = a.id, b.id
+	check(not thumb.takes(st, b, f) and thumb.takes(st, a, f), "but not the stick of the man a pass is on its way to")
+	st.fixture.pass_by, st.fixture.pass_to = 0, 0
 end
 -- ... and through a match: through balls for a man with room ahead of him are never behind him
 do

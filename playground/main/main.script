@@ -337,10 +337,19 @@ end
 -- aim_hi (degrees either side of the stick for a passing of 1 and of 10: the name is what a
 -- 5 has), or the pass as it was. match/sim/funnel.lua HIS AIM.
 local AIMS = { { "30 DEG", 18, 45 }, { "20 DEG", 12, 30 }, { "40 DEG", 24, 60 }, { "AS IT WAS" } }
+-- PASS TIME, on trial (the owner, 11 Dec 2026, of the opposition's passing: "lets definitely
+-- play with the 'time to pass' variable as I think that will really help"): how long one of
+-- the computer's men must have had the ball at his feet, facing his pass, before he plays it,
+-- by his passing: the match's own pass.face_1 and face_10 (ticks for a passing of 1 and of
+-- 10; 105 ticks are a second), or as it was (6 ticks of facing it, whoever he is).
+-- match/sim/brains/a/face.lua TIME ON THE BALL.
+local PASS_TIMES = { { "MEDIUM", 50, 4 }, { "LONG", 80, 6 }, { "AS IT WAS" }, { "SHORT", 30, 3 } }
 local function aim(self)
 	if self.match and not self.match.about then
 		local a = AIMS[self.aim]
 		match.set_aim(self.match, a[2], a[3])
+		local t = PASS_TIMES[self.pass_time]
+		match.set_pass_time(self.match, t[2], t[3])
 	end
 end
 
@@ -594,7 +603,7 @@ local function hud(self)
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
-			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1],
+			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1], pass_time = PASS_TIMES[self.pass_time][1],
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
@@ -685,6 +694,10 @@ local function command(self, id, amount, said)
 	elseif id == "aim" then
 		-- (a trial: how wide that funnel is; the next, and after the last, the first)
 		self.aim = self.aim % #AIMS + 1
+		aim(self)
+	elseif id == "pass_time" then
+		-- (a trial: the computer's men's time on the ball before a pass, by their passing)
+		self.pass_time = self.pass_time % #PASS_TIMES + 1
 		aim(self)
 	elseif id == "grass" then
 		-- (mown the next way, and after the last, the first)
@@ -882,6 +895,7 @@ function init(self)
 	self.zones = cfg("zones", 0) == 1 -- (for testing, ZONES under MENU: the two rings round your man)
 	self.funnel = cfg("funnel", 1) == 1 -- (for testing, FUNNEL under MENU: your man's passing funnel; on as it opens, while it is on trial)
 	self.aim = math.max(1, math.min(#AIMS, cfg("aim", 1))) -- (a trial, AIM under MENU: how wide it is)
+	self.pass_time = math.max(1, math.min(#PASS_TIMES, cfg("pass_time", 1))) -- (a trial, PASS TIME under MENU)
 	if cfg("shot", 0) > 0 then -- (for pictures of a goal: with about = 1 and demo = 1, he shoots and the keeper lets it by)
 		self.shot = { hold = cfg("shot", 30), my = cfg("shot_my", 0) }
 	end

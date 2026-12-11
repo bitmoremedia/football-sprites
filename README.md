@@ -565,9 +565,38 @@ played by these footballers.
     possession and the share of passes completed did not move with it
     beyond what a different seed moves them: by itself it changes how a
     side passes more than how often it keeps the ball. What would make a
-    side plainly better or worse is not yet rated: how long a man must face
-    his pass before he plays it (`brain_a.face_ticks`, 6 for everybody) and
-    how far a pass strays (`kick.error_control`, 0 in the team match).
+    side plainly better or worse: how long a man must have the ball before
+    he plays it (`PASS TIME`, below, on trial) and how far a pass strays
+    (`kick.error_control`, 0 in the team match, not rated).
+  - `PASS TIME` under `MENU`, on trial (the owner, 11 Dec 2026, of the
+    opposition's passing: "lets definitely play with the 'time to pass'
+    variable as I think that will really help"): how long one of the
+    computer's men must have had the ball at his feet, facing his pass,
+    before he plays it, by his passing (`pass.face_1`, `pass.face_10`:
+    ticks for a 1 and a 10, 105 to the second; `match/sim/brains/a/face.lua`
+    TIME ON THE BALL). `MEDIUM` (as it opens): a 1 needs 50 ticks (0.48 s),
+    a 5 30 (0.28 s), a 10 4. `LONG`: 80, 47 and 6. `SHORT`: 30, 18 and 3.
+    `AS IT WAS`: 6 ticks of facing it, whoever he is and however long he
+    has had the ball. The match's own default is still as it was: the
+    playground sets the trial's.
+    Measured, the computer playing both sides any way, 10s v 1s, 32,000
+    ticks a condition: as it was the two sides pass about as often (114 and
+    82 passes to a man); at `MEDIUM` the 10s make 100 to 114 and the 1s 26
+    to 32, and the 1s lose it on the ball more (53 to 91 times against 41 to
+    56) and shoot less (0 to 3 against 16 to 30); at `LONG` the 1s make 10
+    to 29.
+  - The man a through ball is for turns to it at once (the owner, 11 Dec
+    2026, of a replay note: "Why did this throughball get to no one even tho
+    there were two players ahead of him?"). The ball is weighted for a man
+    who turns to its point as it is struck, but with the computer's men
+    running any way his stick went through THE COMPUTER'S THUMB
+    (`match/sim/thumb.lua`), which holds a change of mind for 10 ticks and
+    then turns in a curve: in that replay a ball struck as hard as it goes
+    to a point 10 m off his run crossed 2 m in front of him and ran to the
+    goal line. The man a pass is on its way to is not held by the thumb
+    now. Measured over two matches the computer plays any way: 95% of low
+    through balls are taken by their man within 6 m of the point they were
+    aimed at (83% before).
   - Not changed: a throw-in, which is always for somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside

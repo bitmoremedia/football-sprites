@@ -46,6 +46,18 @@
 -- stick that is not a brain's own (a person's, the match's run to a pass, a
 -- restart's, a keeper's). With any_way_cpu or any_turn_cpu 0 there is no
 -- thumb and no trace of one in the state.
+-- Nor THE MAN A PASS IS FOR, while it is on its way to him (fixture pass_by,
+-- pass_to; the owner, 11 Dec 2026, of a replay note: "Why did this
+-- throughball get to no one even tho there were two players ahead of him?").
+-- A tap's man is run to it by the match, and that stick never came here; but
+-- the man a low through ball or a cross is for is run to its point by his
+-- brain (brains/a/go.lua), and the ball was weighted for a man who turns to
+-- that point at once (match/sim/through.lua WHERE AND HOW HARD: "turning at
+-- once"; he is told it is his as it is struck). Through the thumb he held
+-- his old run for any_react_cpu ticks and then came round in a curve: in
+-- that replay the ball, struck as hard as it goes to a point 10 m off his
+-- run, crossed 2 m in front of him, and ran on to the goal line. He turns
+-- for his ball at once now, as the ball was weighed; the thumb follows.
 --
 -- State, on the pad (state.pads[slot]; absent until a thumb has pushed it):
 --   th_x, th_y   the unit way the stick was last pushed
@@ -101,6 +113,11 @@ end
 --- Does this frame of player p's go through the thumb (see the header)?
 function M.takes(state, p, f)
 	if f.kick == true or f.through == true then
+		return false
+	end
+	-- THE MAN A PASS IS FOR (see the header): while it is on its way to him
+	local fx = state.fixture
+	if fx ~= nil and fx.pass_by ~= 0 and fx.pass_to == p.id then
 		return false
 	end
 	local b = state.ball
