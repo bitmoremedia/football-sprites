@@ -44,7 +44,7 @@ from glb import _accessor, _node_matrix  # noqa: E402
 
 OUT = ROOT / "models/player_sculta/out"
 DOLL = ROOT / "playground/doll"
-SLOTS = ["skin", "hair", "shirt", "collar", "shorts", "sock", "boot", "trim", "stud"]
+SLOTS = ["skin", "hair", "shirt", "collar", "shorts", "sock", "boot", "trim", "stud", "sole"]
 PROBE_DIRS = 200
 
 TO_RIG = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)   # rig = TO_RIG @ gltf

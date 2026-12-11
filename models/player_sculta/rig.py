@@ -147,7 +147,7 @@ PART_BONE = {"head": "head", "hair": "head", "shirt": "trunk", "waist": "trunk",
              **{f"{part}_{s}": f"{bone}_{s}" if bone != "trunk" else "trunk" for s in "lr" for part, bone in (
                  ("sleeve", "trunk"), ("shoulder", "trunk"), ("upperarm", "upperarm"), ("elbow", "upperarm"),
                  ("forearm", "forearm"), ("hand", "hand"), ("shorts", "thigh"), ("thigh", "thigh"), ("knee", "thigh"),
-                 ("shin", "shin"), ("sock", "shin"), ("boot", "boot"), ("studs", "boot"), ("laces", "boot"))}}
+                 ("shin", "shin"), ("sock", "shin"), ("boot", "boot"), ("sole", "boot"), ("studs", "boot"), ("laces", "boot"))}}
 
 
 def bones(p: dict, drop=0.0) -> dict:
@@ -175,7 +175,8 @@ def white(m)  = m | smooth(35) | mat("shorts", color=(0.95, 0.95, 0.95), roughne
 def sockc(m)  = m | smooth(60) | mat("sock",   color=(0.87, 0.11, 0.11), roughness=0.9)
 def black(m)  = m | smooth(60) | mat("boot",   color=(0.16, 0.14, 0.16), roughness=0.6)
 def trim(m)   = m | mat("trim", color=(0.94, 0.94, 0.94), roughness=0.6)
-def studc(m)  = m | mat("stud", color=(0.46, 0.46, 0.48), roughness=0.6)
+def studc(m)  = m | mat("stud", color=(0.62, 0.62, 0.64), roughness=0.6)
+def solec(m)  = m | mat("sole", color=(0.42, 0.42, 0.44), roughness=0.6)
 
 # rigid pieces, in standing coordinates (same shapes as player.sculta)
 n = 24
@@ -262,7 +263,12 @@ _sock = revolve([(0.061, -0.016), (0.0667, 0.074), (0.0705, 0.076), (0.0722, 0.0
                  (0.0738, 0.108), (0.073, 0.113), (0.070, 0.115)], segs=32)
 _foot = sphere(1) | scale(0.066, 0.11, 0.055) | move(0, -0.04, 0.05)
 _ankle = cyl(0.067, 0.075, z0=0.04) | bevel(top_rim, 0.004, segs=2)
-_boot = _foot | add(_ankle) | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.082))) | move(0, 0, -0.10)
+# (the boot's underside is a piece of its own, the sole: 8 mm of it, a grey, so that a boot seen from below or behind
+#  is not one black shape. The owner, 2026-12-11: "the underside of the boot needs to stand out from the sides
+#  (as from behind it makes it look like a mis-shaped blob)")
+_shoe = _foot | add(_ankle) | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.082)))
+_boot = _shoe | cut(box(0.4, 0.5, 0.2, at=(0, 0, -0.074))) | move(0, 0, -0.10)
+_sole = _shoe | intersect(box(0.4, 0.5, 0.008, at=(0, 0, 0.022))) | move(0, 0, -0.10)
 # (the studs: 9 mm below the sole and grey; they were 18 mm and the trim's white, as player.sculta's still are.
 #  The owner, 2026-12-10: "the studs are too long and too prevalent ... shorter and grey rather than white")
 _studs = cyl(0.013, 0.013, segs=10, z0=-0.091, at=[(0.027, -0.10, 0), (-0.027, -0.10, 0), (0.036, -0.045, 0),
@@ -328,7 +334,7 @@ def script(p: dict, drop=0.0, collar=True, rigid=False) -> str:
               f"shin_{side} = skin({_cone(kn, an, LEG_R[1], LEG_R[2])})",
               f"sock_{side} = sockc(_sock{_place(g['Rshin'], 0, an)})"]
         boot = _place(g["Rboot"], 0, an)
-        L += [f"boot_{side} = black(_boot{boot})", f"studs_{side} = studc(_studs{boot})", f"laces_{side} = trim(_laces{boot})"]
+        L += [f"boot_{side} = black(_boot{boot})", f"sole_{side} = solec(_sole{boot})", f"studs_{side} = studc(_studs{boot})", f"laces_{side} = trim(_laces{boot})"]
     return "\n".join(L) + "\n"
 
 
