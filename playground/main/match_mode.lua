@@ -417,6 +417,16 @@ function M.start(self, opts)
 	self.cx, self.cy, self.cross_wide = nil, nil, nil
 end
 
+--- The match at another ground (M.ground: GROUND under MENU): the stadium changed now if a
+-- match is on (stadium_on builds it again when the ground's name is not the one it was
+-- built for, and leaves none of the last one's fans on), and otherwise the next match's
+function M.ground_to(self, name)
+	M.ground = name
+	if self.match then
+		stadium_on(self, self.match)
+	end
+end
+
 --- Is a replay being shown?
 function M.replaying(self)
 	return self.match ~= nil and self.replay ~= nil and replay.on(self.match)

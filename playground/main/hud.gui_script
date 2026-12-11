@@ -12,6 +12,8 @@
 -- below. "kicking" is what it was, play/kick.lua's own, begun only by a key now), KEEPIE-UPPIES,
 -- SHOW POSES, RUN CYCLE, STEPPED, ZOOM - and +, CAMERA. While there is grass under him (the
 -- match, CONTROL HIM, kicking): GRASS, how it is mown (each press the next of five ways).
+-- Always: GROUND, the stadium the match is played in (each press the next ground; with a
+-- match on it changes there and then, and otherwise the next match is played there).
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
 -- While he is KICKING the bottom of the screen is football-game's own touch pad instead
@@ -282,6 +284,7 @@ local function layout(self, force)
 	if matching or about or kicking then
 		ids[#ids + 1] = "grass" -- (there is grass under him then)
 	end
+	ids[#ids + 1] = "ground" -- (always: with no match on, it is the next match's)
 	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
 		ids[#ids + 1] = id
 	end
@@ -374,6 +377,7 @@ function init(self)
 	button(self, "crosses", "CROSSES: OFF", { menu = true, about = true, flag = "crosses" })
 	button(self, "demo", "DEMO: OFF", { menu = true, kicking = true, flag = "demo" })
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
+	button(self, "ground", "GROUND: 4 STANDS", { menu = true })
 	button(self, "zones", "ZONES: OFF", { menu = true, matching = true, about = true })
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
@@ -499,6 +503,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.ends.text, message.down and "GOAL: BOTTOM" or "GOAL: TOP")
 		gui.set_text(self.by_id.keeper.text, message.no_keeper and "KEEPER: OFF" or "KEEPER: ON")
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
+		gui.set_text(self.by_id.ground.text, "GROUND: " .. tostring(message.ground or ""))
 		gui.set_text(self.by_id.zones.text, message.zones and "ZONES: ON" or "ZONES: OFF")
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then

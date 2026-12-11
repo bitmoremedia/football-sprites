@@ -74,6 +74,38 @@ M.GROUNDS = {
 -- The ground a match is played at when nothing says where (to come: the home side's own)
 M.DEFAULT = "four_stands"
 
+-- The grounds in the order GROUND under MENU goes round them (GROUNDS has none), each with
+-- what that button calls it. A ground added above is added here too, or MENU never gets to it.
+M.ORDER = {
+	{ "four_stands", "4 STANDS" }, -- (FOUR STANDS is too wide for the button)
+	{ "small", "SMALL" },
+	{ "big", "BIG" },
+}
+
+--- The ground after that one in ORDER (after the last, the first; nil: the default), and
+-- what MENU calls it
+function M.next(name)
+	local _, at = M.at(name)
+	for i, g in ipairs(M.ORDER) do
+		if g[1] == at then
+			local n = M.ORDER[i % #M.ORDER + 1]
+			return n[1], n[2]
+		end
+	end
+	return M.ORDER[1][1], M.ORDER[1][2]
+end
+
+--- What MENU calls the ground of that name (nil: the default)
+function M.label(name)
+	local _, at = M.at(name)
+	for _, g in ipairs(M.ORDER) do
+		if g[1] == at then
+			return g[2]
+		end
+	end
+	return (at:gsub("_", " "):upper()) -- (one left out of ORDER: its name)
+end
+
 --- The ground of that name (or the default one), and its name
 function M.at(name)
 	if not M.GROUNDS[name] then

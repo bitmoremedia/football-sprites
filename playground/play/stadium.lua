@@ -192,8 +192,10 @@ end
 
 -- A frame of reference for one side of the stadium: u along it, o out of the pitch. A
 -- point (a, d, z) of it is a along that side, d further out than its `front`, z up.
+-- (x, y: where it is measured from. A side's is the middle of the pitch; a place round a
+-- corner has its own, from the middle of the corner's curve: see corner.)
 local function side(front, ux, uy, ox, oy)
-	return { front = front, ux = ux, uy = uy, ox = ox, oy = oy }
+	return { front = front, ux = ux, uy = uy, ox = ox, oy = oy, x = 0, y = 0 }
 end
 
 -- A box on a side: a0..a1 along it, d0..d1 out, z0..z1 up; `faces` says which to make and
@@ -205,13 +207,13 @@ local function box(m, f, a0, a1, d0, d1, z0, z1, faces)
 		ALL.top, ALL.inside, ALL.out, ALL.a0, ALL.a1 = faces, faces, faces, faces, faces
 		faces = ALL
 	end
-	local ux, uy, ox, oy = f.ux, f.uy, f.ox, f.oy
+	local ux, uy, ox, oy, fx, fy = f.ux, f.uy, f.ox, f.oy, f.x, f.y
 	local o0, o1 = f.front + d0, f.front + d1
 	-- (its four corners on the ground: at a0 or a1 along, d0 or d1 out)
-	local x00, y00 = a0 * ux + o0 * ox, a0 * uy + o0 * oy
-	local x10, y10 = a1 * ux + o0 * ox, a1 * uy + o0 * oy
-	local x11, y11 = a1 * ux + o1 * ox, a1 * uy + o1 * oy
-	local x01, y01 = a0 * ux + o1 * ox, a0 * uy + o1 * oy
+	local x00, y00 = fx + a0 * ux + o0 * ox, fy + a0 * uy + o0 * oy
+	local x10, y10 = fx + a1 * ux + o0 * ox, fy + a1 * uy + o0 * oy
+	local x11, y11 = fx + a1 * ux + o1 * ox, fy + a1 * uy + o1 * oy
+	local x01, y01 = fx + a0 * ux + o1 * ox, fy + a0 * uy + o1 * oy
 	if faces.top then
 		quad(m, faces.top, x00, y00, z1, x10, y10, z1, x11, y11, z1, x01, y01, z1, 0, 0, 1)
 	end
@@ -237,17 +239,17 @@ end
 -- (Its corners are kept in these, used again for every fan: no garbage.)
 local RX, RY, TX, TY = {}, {}, {}, {}
 local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, front)
-	local ux, uy, ox, oy, fr = f.ux, f.uy, f.ox, f.oy, f.front
+	local ux, uy, ox, oy, fr, fx, fy = f.ux, f.uy, f.ox, f.oy, f.front, f.x, f.y
 	local zt = z1 + bevel
-	local px, py, pz = ca * ux + (fr + cd) * ox, ca * uy + (fr + cd) * oy, (z0 + zt) * 0.5
+	local px, py, pz = fx + ca * ux + (fr + cd) * ox, fy + ca * uy + (fr + cd) * oy, (z0 + zt) * 0.5
 	local step = 2 * math.pi / n
 	for i = 1, n do
 		local ang = -math.pi / 2 + step / 2 + (i - 1) * step
 		local c, s_ = math.cos(ang), math.sin(ang)
 		local a, d = ca + ra * c, fr + cd + rd * s_
-		RX[i], RY[i] = a * ux + d * ox, a * uy + d * oy
+		RX[i], RY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
 		a, d = ca + ra * shrink * c, fr + cd + rd * shrink * s_
-		TX[i], TY[i] = a * ux + d * ox, a * uy + d * oy
+		TX[i], TY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
 	end
 	for i = 1, n do
 		local j = i % n + 1

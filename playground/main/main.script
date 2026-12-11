@@ -85,6 +85,7 @@ local kick = require("play.kick")
 local gameview = require("play.gameview")
 local match_mode = require("main.match_mode")
 local match = require("play.match")
+local grounds = require("play.grounds")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -477,8 +478,8 @@ local function camera_name(self)
 	return "FREE", 0
 end
 
--- The match's ratings and its sticks as MENU last had them, kept between visits (the page is
--- opened by its plain address, so there is nowhere else to say them)
+-- The match's ratings and its sticks as MENU last had them, and its ground, kept between
+-- visits (the page is opened by its plain address, so there is nowhere else to say them)
 local KEPT = sys.get_save_file("football-sprites-playground", "match")
 
 local function ratings_key(ratings)
@@ -496,7 +497,7 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, replay_last = self.replay_last, goal_replays = self.goal_replays })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays })
 	end
 end
 
@@ -531,6 +532,9 @@ local function kept(self)
 	end
 	if type(was.grass) == "string" then
 		mow(self, was.grass)
+	end
+	if type(was.ground) == "string" and grounds.GROUNDS[was.ground] then
+		match_mode.ground = was.ground -- (one taken out of play/grounds.lua since: the default)
 	end
 	if type(was.replay_last) == "number" then
 		self.replay_last = was.replay_last
@@ -570,7 +574,7 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
+		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground)
 		.. tostring(self.zones)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
@@ -578,7 +582,7 @@ local function hud(self)
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass,
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground),
 			zones = self.zones == true,
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
@@ -673,6 +677,11 @@ local function command(self, id, amount, said)
 			end
 		end
 		mow(self, GRASSES[i % #GRASSES + 1])
+		keep(self)
+	elseif id == "ground" then
+		-- (the match at the next of play/grounds.lua's grounds, and after the last, the first:
+		-- this match's stadium changed now, or the next match's)
+		match_mode.ground_to(self, (grounds.next(match_mode.ground)))
 		keep(self)
 	elseif id == "pause" then
 		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
@@ -852,7 +861,9 @@ function init(self)
 	-- taller again; the view on the far end's area, 1, on the far goal, 2, or the near one, 3)
 	self.goal_size, self.goal_tall = cfg("goal", nil), cfg("tall", nil)
 	self.match_end = cfg("end", 0)
-	match_mode.ground = cfg("stadium", nil) -- (for pictures: the match at that one of play/grounds.lua's grounds, by name)
+	-- (for pictures: the match at that one of play/grounds.lua's grounds, by name; without
+	-- it, the one MENU last had, kept)
+	match_mode.ground = cfg("stadium", match_mode.ground)
 	if cfg("look_x", nil) or cfg("look_y", nil) then -- (for pictures, tools/shot.mjs: the match's camera on this place)
 		self.look_at = { cfg("look_x", 0), cfg("look_y", 0) }
 	end
