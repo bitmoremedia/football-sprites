@@ -231,6 +231,40 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera is behind him, so up the pitch is up the screen as in the game.
 
+**A controller** (the owner, 11 Dec 2026: "can we look at getting bluetooth
+controller connectivity working so I can test on my phone and ipad with a
+controller"). A Bluetooth pad paired with the phone or the iPad plays kicking,
+CONTROL HIM and the match (`main/gamepad.lua`). The page reads it itself
+(`navigator.getGamepads`, once a frame), by the browser's "standard" layout,
+which an Xbox, a PlayStation, a Switch Pro or an MFi pad all have there; the
+engine's own gamepad bindings go by each controller's name, which every
+browser spells its own way, so they are not used. A controller is not there
+for a page until one of its buttons has been pressed.
+
+| On the controller | What it is |
+|---|---|
+| left stick | the stick, any way |
+| the four-way pad | the stick, 8 ways (the arrow keys) |
+| A (the bottom of the four; a PlayStation's cross) | `FIRE` |
+| B or X (the right, the left) | `THRU` |
+| START (OPTIONS, +) | `II` |
+| Y (the top) | `REPLAY`; in a replay, `LIVE` |
+| in a replay: START | play or stop |
+| in a replay: LB / RB, or left / right | a tick back / on (held: a tick a frame) |
+| in a replay: up, down | its camera, its speed |
+
+A, B and X do nothing in a replay, so a thumb still on `FIRE` does not stop a
+goal's own. Whichever was touched last is the pad in use: the stick and `FIRE`
+drawn on the glass go while it is the controller, and a touch on the grass
+brings them back. `PAD` under `MENU` says whether the page sees one (`ON`,
+`NONE SEEN`, `NO SUPPORT`, `ERROR`), is lit while it is the one in use, and a
+press says what it is in the name bar. MENU itself is still worked by touch.
+The stick is at rest inside a fifth of its travel and all the way over a
+little short of its edge (`DEAD`, `FULL`). A replay keeps what the pad did
+tick by tick, whichever pad it was, so a controller's play replays as it was.
+`tools/shot.mjs` can give the page a made-up controller (`pad=`, `wait=`) for
+pictures of all this; not checked on a real controller here.
+
 **Any way at all.** football-game's stick is snapped to 8 ways. Here it is
 not snapped, for anybody (`MENU` had the choice, `STICK`, and for the match
 `YOU` and `CPU`, until the owner, 11 Dec 2026: "can we drop eight Ways? i'm
@@ -897,6 +931,7 @@ luajit test/kick_spec.lua                          # the game's rules for runnin
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
+luajit test/gamepad_spec.lua                       # a controller: what the page says of one, read as the pad's stick and buttons
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match

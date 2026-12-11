@@ -345,7 +345,7 @@ function M.update(self, dt, tools)
 		while self.match_part > 1 and n < 8 do
 			local pad = S.human and tools.pad(self) or nil
 			if pad then
-				pad.through = self.pad.through == true -- (THRU, or the C key)
+				pad.through = self.pad.through == true or self.pad.gthrough == true -- (THRU, the C key, or a controller's B or X)
 			end
 			if self.match_demo then -- (for pictures: the pad plays by itself)
 				pad = match.demo(S)
