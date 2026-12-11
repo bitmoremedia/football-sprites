@@ -31,7 +31,8 @@
 -- ball, the same pad driving a man of the home side (PLAY: YOU v CPU) or nobody (CPU v CPU:
 -- its two sides against each other). The name bar has the score and the clock, or with
 -- COST on what a frame of it costs: the match's ticks + the posing, in ms, and the frames
--- a second. main/match_mode.lua is its engine side.
+-- a second (and a browser's page then sends what its frames cost to whoever serves it:
+-- play/perf.lua). main/match_mode.lua is its engine side.
 --
 -- Settings, as --config=playground.<key>=... on the desktop or ?<key>=...&... in a browser:
 --   pose   the pose it opens on (stand)        yaw, pitch   the camera (the pose sheet's)
@@ -86,6 +87,7 @@ local gameview = require("play.gameview")
 local match_mode = require("main.match_mode")
 local match = require("play.match")
 local grounds = require("play.grounds")
+local perf = require("play.perf")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -212,6 +214,25 @@ local function quoted(text)
 		return ("\\u%04x"):format(c:byte())
 	end) .. '"'
 end
+
+-- WHAT IT COSTS ON THE DEVICE: with COST on, a match's page also sends what its frames
+-- cost (play/perf.lua, every few seconds) to whoever serves it, who writes each down
+-- (tools/serve_web.py: notes/perf.log), with what the device says it is the first time.
+local PERF_DEVICE = [[(function () {
+	var gpu = "";
+	try {
+		var c = document.createElement("canvas"), gl = c.getContext("webgl2") || c.getContext("webgl");
+		var e = gl.getExtension("WEBGL_debug_renderer_info");
+		gpu = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+		var lose = gl.getExtension("WEBGL_lose_context");
+		if (lose) { lose.loseContext(); }
+	} catch (x) {}
+	return JSON.stringify({ ua: navigator.userAgent, dpr: window.devicePixelRatio, screen: screen.width + "x" + screen.height,
+		touch: navigator.maxTouchPoints || 0, cores: navigator.hardwareConcurrency || 0, gpu: gpu });
+})()]]
+local PERF_SEND = [[(function (body) {
+	try { fetch("perf", { method: "POST", headers: { "Content-Type": "application/json" }, body: body }).catch(function () {}); } catch (x) {}
+})]]
 
 local function note_say(self, what, frames)
 	self.note_said, self.note_until = what, self.frame + frames
@@ -940,9 +961,30 @@ function init(self)
 	end
 end
 
+-- a frame of a match with COST on, counted, and what that comes to sent now and then
+local function perf_frame(self, began)
+	if not (html5 and self.cost and self.smoke == 0 and not self.still) then
+		self.perf = nil
+		return
+	end
+	self.perf = self.perf or perf.new()
+	local c = self.match_cost or {}
+	local r = perf.frame(self.perf, began, now() - began, c.tick_1 or 0, c.pose_1 or 0, c.drawn_1 or 0)
+	if r then
+		local W, H = window.get_size()
+		r.w, r.h, r.ground, r.at, r.replay = W, H, select(2, grounds.at(match_mode.ground)), self.match.st.tick, match_mode.replaying(self) and 1 or 0
+		local body = '{"report":' .. json.encode(r)
+		if r.n == 1 then
+			body = body .. ',"device":' .. (html5.run(PERF_DEVICE) or "{}")
+		end
+		html5.run(PERF_SEND .. "(" .. quoted(body .. "}") .. ")")
+	end
+end
+
 function update(self, dt)
 	self.frame = self.frame + 1
 	if self.match then
+		local began = now()
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
 		note_heard(self)
@@ -1022,6 +1064,7 @@ function update(self, dt)
 		if html5 and self.frame == (self.cost and 150 or 30) then -- (with COST on: once its cost is known)
 			html5.run("window.playground_ready = 1")
 		end
+		perf_frame(self, began)
 		return
 	end
 	if self.smoke > 0 then

@@ -14,6 +14,12 @@ text (playground/play/replay.lua's note) }. Each is kept in the checkout's notes
 and the facts, with the commit and the build it was made on, and NAME.tape.lua, the
 replay. tools/replay_note.lua reads them. Nothing in a note is run or trusted here: it is
 only written down, and no more than NOTE_MOST bytes of one, NOTES_MOST of them all.
+
+WHAT IT COSTS ON THE DEVICE. With COST on, a match's page POSTs to /perf every few
+seconds: { "report": what its frames cost (playground/play/perf.lua), "device": what the
+device says it is (with the first) }. Each is added to notes/perf.log as one line of JSON,
+with the time, who sent it, the port and the build: no more than PERF_MOST bytes of one,
+and nothing more once the log is PERF_LOG_MOST.   tail notes/perf.log
 """
 
 import functools
@@ -29,6 +35,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOTES = os.path.join(REPO, "notes")
 NOTE_MOST = 8 * 1024 * 1024
 NOTES_MOST = 1024 * 1024 * 1024
+PERF_MOST = 8 * 1024
+PERF_LOG_MOST = 32 * 1024 * 1024
 
 
 def plain(value, most):
@@ -88,6 +96,30 @@ def keep_note(body, folder):
     return name
 
 
+def keep_perf(body, folder, who, port):
+    """Add a page's report of what its frames cost to the log. Returns the line."""
+    sent = json.loads(body)
+    if not isinstance(sent, dict) or not isinstance(sent.get("report"), dict):
+        raise ValueError("not a report")
+    os.makedirs(NOTES, exist_ok=True)
+    log = os.path.join(NOTES, "perf.log")
+    if os.path.exists(log) and os.path.getsize(log) > PERF_LOG_MOST:
+        raise ValueError("the log is full")
+    build = ""
+    try:
+        with open(os.path.join(folder, "build.txt")) as f:
+            build = plain(f.read().strip(), 40)
+    except OSError:
+        pass
+    entry = {"when": time.strftime("%Y-%m-%d %H:%M:%S"), "from": who, "port": port, "build": build, "report": sent["report"]}
+    if isinstance(sent.get("device"), dict):
+        entry["device"] = sent["device"]
+    line = json.dumps(entry, sort_keys=True)
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    return line
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
         # (never "you have it already": the whole file, every time)
@@ -96,7 +128,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
     def do_POST(self):
-        if self.path.split("?")[0].rstrip("/") != "/note":
+        where = self.path.split("?")[0].rstrip("/")
+        if where == "/perf":
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+                if size <= 0 or size > PERF_MOST:
+                    raise ValueError("too big")
+                keep_perf(self.rfile.read(size).decode("utf-8"), self.directory, self.client_address[0], self.server.server_address[1])
+            except (ValueError, OSError, UnicodeDecodeError) as why:
+                self.send_error(400, plain(str(why), 100))
+                return
+            self.send_response(204)
+            self.end_headers()
+            return
+        if where != "/note":
             self.send_error(404)
             return
         try:

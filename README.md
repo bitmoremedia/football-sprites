@@ -733,6 +733,11 @@ played by these footballers.
   posed nor drawn, so as near as the view opens that is about a third of them.
   In a browser on this Mac: 9 men, 1.6 + 3.5 ms; all 22 with the whole pitch
   showing, 1.5 + 6.4 ms. On a phone, `COST` says.
+  With `COST` on, a browser's page also sends what its frames cost to whoever
+  serves it, every five seconds: how long each frame was on the screen, and the
+  most the match's ticks and the posing took as well as the average
+  (`playground/play/perf.lua`). `tools/serve_web.py` adds each to
+  `notes/perf.log`, with what the device says it is: `tail notes/perf.log`.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
 (that is tied to its one-player rules); and the footballer is drawn 2.69 of
@@ -758,6 +763,7 @@ luajit test/rig_spec.lua                           # the Lua rig against rig.py,
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
+luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/match/run.lua -q                       # the match's own tests (373 of them, from football-game, and this repo's since): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match

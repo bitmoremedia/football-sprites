@@ -781,6 +781,7 @@ function M.update(self, dt, tools)
 	-- what that cost, twice a second
 	local c = self.match_cost
 	c.tick, c.pose, c.frames, c.drawn = c.tick + ticked - began, c.pose + posed - ticked, c.frames + 1, c.drawn + drawn
+	c.tick_1, c.pose_1, c.drawn_1 = ticked - began, posed - ticked, drawn -- (this frame's: play/perf.lua's)
 	if posed - c.from >= 0.5 then
 		c.tick_ms, c.pose_ms, c.fps, c.men = c.tick / c.frames * 1000, c.pose / c.frames * 1000, c.frames / (posed - c.from), c.drawn / c.frames
 		c.tick, c.pose, c.frames, c.drawn, c.from = 0, 0, 0, 0, posed
