@@ -35,12 +35,10 @@ M.BOARD_D = 0.3         -- how thick,
 M.PANEL = 7.0           -- and how long one advert is
 M.FRONT = 2.0           -- a stand's front wall, up to its first row
 M.ROWS = 11             -- rows of a stand
-M.RUN = 1.5             -- how deep a row is
-M.RISE = 0.9            -- and how much higher than the one in front
-M.NOSE = 0.16           -- the painted edge of a row's step
+M.RUN = 1.1             -- how deep a row is: a sat fan, from his knees to his back, with nothing between
+M.RISE = 0.78           -- and how much higher than the one in front
 M.BACK = 2.4            -- the wall above the back row
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
-M.FULL = 0.86           -- how many of the places have a fan in
 M.SPLIT = 4             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
 M.CHUNKS = 4 * M.SPLIT
 M.PYLON = 80            -- a floodlight pylon: how tall,
@@ -77,7 +75,7 @@ M.COLOURS = {
 	hair6 = { 0.62, 0.62, 0.62 }, hair7 = { 0.92, 0.92, 0.90 },
 	legs1 = { 0.11, 0.11, 0.12 }, legs2 = { 0.24, 0.25, 0.27 }, legs3 = { 0.42, 0.43, 0.44 }, legs4 = { 0.60, 0.57, 0.50 }, legs5 = { 0.68, 0.62, 0.48 },
 	coat = { 0.22, 0.24, 0.28 },
-	tread = { 0.50, 0.52, 0.52 }, nose = { 0.62, 0.64, 0.63 }, riser = { 0.42, 0.44, 0.45 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
+	tread = { 0.30, 0.31, 0.33 }, nose = { 0.30, 0.31, 0.33 }, riser = { 0.26, 0.27, 0.29 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
 	steel = { 0.30, 0.32, 0.34 }, lamp = { 1.0, 0.96, 0.78 },
 	ad1 = { 0.98, 0.80, 0.18 }, ad2 = { 0.12, 0.14, 0.16 }, ad3 = { 0.15, 0.62, 0.42 },
 }
@@ -284,7 +282,7 @@ local function fan(crowd, f, a, d0, z, k, rnd, team)
 	a = a + (rnd() - 0.5) * 0.12 * k
 	local seat = z + 0.70 * k                     -- (as high as his shins and boots are long)
 	local tra, trd = 0.47 * k, 0.27 * k            -- his body: half as wide, half as deep
-	local cd = d0 + (M.RUN - 0.12) * k - trd + (rnd() - 0.5) * 0.08 * k
+	local cd = d0 + (M.RUN - 0.06) * k - trd + (rnd() - 0.5) * 0.04 * k
 	local front = cd - trd
 	-- his body, from the seat up to his sloping shoulders
 	prism(crowd, f, a, cd, tra, trd, seat - 0.05 * k, seat + 0.62 * k, 6, 0.18 * k, 0.62, shirt, shirt)
@@ -348,33 +346,22 @@ local function stand(frame, crowd, f, a0, a1, k, who, n, pause)
 		local d0, d1, z = i * run, (i + 1) * run, front + i * rise
 		local z0 = i == 0 and 0 or z - rise
 		if frame then
-			-- a row's step: its riser, its painted edge and its tread, and its two ends
+			-- a row's step: its riser and its tread, and its two ends
 			box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
-			box(frame, f, a0, a1, d0, d0 + M.NOSE * k, z, z, { top = S.nose })
-			box(frame, f, a0, a1, d0 + M.NOSE * k, d1, z, z, { top = S.tread })
+			box(frame, f, a0, a1, d0, d1, z, z, { top = S.tread })
 			-- (and the stand under it, down to the ground at its ends)
 			box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
 		end
-		-- the places along it, each with a fan in (in his block) or an empty seat (in the frame)
+		-- the places along it, a fan in every one (in his block)
 		for j = 0, seats - 1 do
 			local a = a0 + (j + 0.5) * pitch
 			local t = (a - a0) / (a1 - a0)
 			local block = crowd[math.min(M.SPLIT, math.floor(t * M.SPLIT) + 1)]
-			if frame or block then
+			if block then
 				seat_seed(n, i, j)
-				if rnd() < M.FULL then
-					if block then
-						fan(block, f, a, d0, z, k, rnd, whose(who, t))
-						if pause then
-							pause()
-						end
-					end
-				elseif frame then
-					-- an empty seat, and its back
-					local w = 0.42 * k
-					local back = d0 + (M.RUN - 0.12) * k
-					box(frame, f, a - w, a + w, back - 0.62 * k, back, z, z + 0.70 * k, S.seat)
-					box(frame, f, a - w, a + w, back - 0.14 * k, back, z + 0.70 * k, z + 1.3 * k, S.seat)
+				fan(block, f, a, d0, z, k, rnd, whose(who, t))
+				if pause then
+					pause()
 				end
 			end
 		end
@@ -411,7 +398,7 @@ end
 --- The stadium for a match's pitch, or any part of it: geom is the match's (S.st.geom), k
 -- makes its metres this world's. Returns { frame, crowd, chunks, grass = {x, y},
 -- stands = {x, y}, outer = {x, y} }:
---   frame   the boards, the stands, the empty seats, the pylons (a mesh: {P, C, n}, n
+--   frame   the boards, the stands, the pylons (a mesh: {P, C, n}, n
 --           how many corners it has), if opts.frame
 --   crowd   the fans, in BLOCKS (each stand in M.SPLIT along its length, so that only
 --           those in the picture need be drawn): crowd[i] is block i's mesh, for each
