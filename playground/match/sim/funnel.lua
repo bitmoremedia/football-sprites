@@ -59,6 +59,25 @@
 --   * NOBODY IN IT: no wide look. The ball goes where he points, into
 --     space. THE KEEPER as above: his own, standing set in the funnel, when
 --     no outfield team-mate is in it.
+-- EVERY MAN'S FUNNEL IS AS WIDE AS HIS PASSING SAYS (pass.aim 2; M.arc_of;
+-- the owner, 11 Dec 2026, having played HIS AIM: "the wide/narrow pass
+-- funnel works really well when linking to the passing stat. can we apply
+-- that to CPU players too. i think it will help with making teams feel
+-- easier/harder to play against based on their players stats"). The
+-- computer's men keep THE FUNNEL above (its score, its wide look, its range:
+-- their brains judge every ball by them, brains/a/pass.lua, through.lua),
+-- but in open play its arc, for the tap and the low through ball, is each
+-- man's own: as wide as HIS AIM would give him (pass.aim_lo degrees either
+-- side for a passing of 1 to pass.aim_hi for a 10). And their brains' FACE
+-- IT FIRST (brains/a/face.lua; the owner, 26 Nov 2026: the computer "should
+-- need to turn first before playing their pass"), which let a ball leave
+-- only within 22.5 degrees of the way he faces whoever he was, lets it
+-- leave within that same funnel (face.cos_of): a 10 plays a ball to a man
+-- 45 degrees off the way he faces without turning to him first, a 5 one 30
+-- degrees off, and a 1 must turn to within 18 degrees of his man (and from
+-- where he stands there are men none of his 8 ways finds). Not a throw-in
+-- or a keeper's throw, which are as they were. pass.aim 1: a person's man
+-- alone has a funnel of his own, the computer's are as they were.
 -- pass.aim 0 (or the keys absent): none of it.
 -- Pure Lua, no state of its own.
 
@@ -142,6 +161,18 @@ function M.aimed(state, p)
 		end
 	end
 	return false
+end
+
+--- EVERY MAN'S FUNNEL (pass.aim 2; see the header): the arc of THE FUNNEL
+-- for a ball played by p in open play, `arc` being the config's (pass.arc,
+-- through.arc): his own, from his passing, or `arc` itself with pass.aim
+-- below 2 (or arc 0: no funnel).
+function M.arc_of(state, p, arc)
+	local pc = state.cfg.pass
+	if pc == nil or not ((pc.aim or 0) >= 2) or not (arc > 0) then
+		return arc
+	end
+	return 1 - trig.cos_deg(M.aim_half(state.cfg, p))
 end
 
 --- HIS AIM: how wide p's funnel is, degrees either side of the way he

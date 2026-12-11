@@ -17,7 +17,9 @@
 -- that way (brain.lua TURN FIRST) and plays it when he has faced it long
 -- enough, if it is still on. And the ball must leave within the 8-way
 -- sector of that facing (22.5 degrees either side): pass.sector_ok,
--- through.sector_ok judge whether it surely does.
+-- through.sector_ok judge whether it surely does. With pass.aim 2 that
+-- sector is his own funnel instead, as wide as his passing says (M.cos_of;
+-- match/sim/funnel.lua EVERY MAN'S FUNNEL).
 -- NEVER TURN BACK (brain_a.no_turn_back): with the ball at his feet his
 -- facing may change by at most 90 degrees (forwards, the two diagonals,
 -- left, right), and never so that he faces more than 90 degrees away from
@@ -50,6 +52,21 @@ local M = {}
 M.COS = 0.9238795325112867 - 1e-9
 
 M.NEVER = -1e9
+
+local funnel = require("match.sim.funnel")
+
+--- The sector of FACE IT FIRST for player p, as the cosine a ball's unit
+-- way dotted with his facing must be at least. The 8-way sector (M.COS),
+-- or with pass.aim 2 his own funnel (funnel.lua EVERY MAN'S FUNNEL: as
+-- wide as his passing says, so a good passer plays a ball further off the
+-- way he faces and a poor one must turn nearer his man).
+function M.cos_of(state, p)
+	local pc = state.cfg.pass
+	if pc == nil or not ((pc.aim or 0) >= 2) then
+		return M.COS
+	end
+	return trig.cos_deg(funnel.aim_half(state.cfg, p)) - 1e-9
+end
 
 local turn_steps = trig.turn_steps
 local DIR_X = trig.DIR_X

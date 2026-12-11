@@ -319,7 +319,9 @@ end
 -- (match/sim/funnel.lua: the funnel, then the wide look), from the ball, with
 -- the through ball's own keys: through.arc, through.arc_wide (nil: no wide
 -- look) and through.range.
-function M.low_target(state, p, fx, fy)
+-- `throw`: a throw-in's (restart.lua), whose funnel is as it was whoever
+-- throws it (funnel.lua EVERY MAN'S FUNNEL: open play only).
+function M.low_target(state, p, fx, fy, throw)
 	local tc = state.cfg.through
 	local b = state.ball
 	if funnel.aimed(state, p) then
@@ -327,7 +329,11 @@ function M.low_target(state, p, fx, fy)
 		-- find (never the keeper)
 		return (funnel.aim_pick(state, p, fx, fy, b.x, b.y, 0, false))
 	end
-	return funnel.pick(state, p, fx, fy, b.x, b.y, 0, tc.arc, tc.arc_wide, tc.range)
+	local arc = tc.arc
+	if not throw then
+		arc = funnel.arc_of(state, p, arc) -- (pass.aim 2: as wide as his passing says)
+	end
+	return funnel.pick(state, p, fx, fy, b.x, b.y, 0, arc, tc.arc_wide, tc.range)
 end
 
 --- The team-mate the HIGH through ball's look finds for player p facing

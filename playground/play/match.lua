@@ -418,7 +418,7 @@ function M.set_aim(S, lo, hi)
 	if S.about then
 		return
 	end
-	tune(S, "pass.aim", lo and 1 or 0)
+	tune(S, "pass.aim", lo and 2 or 0) -- (2: and the computer's men's funnels by their passing)
 	if lo then
 		tune(S, "pass.aim_lo", lo)
 		tune(S, "pass.aim_hi", hi)

@@ -133,6 +133,7 @@ local M = {}
 M.NAME = "support"
 
 local race = require("match.sim.race")
+local funnel = require("match.sim.funnel")
 
 -- A PASS RUNS ON PAST HIM (fixture.intercept_radius, race.cut): the reach
 -- of an outfield man of theirs at the point `at` metres along a tap from
@@ -385,7 +386,12 @@ local function hidden(c, bx, by, x, y, dist)
 	local squad = c.state.fixture.squads[c.team]
 	local owner = c.P.owner
 	local ux, uy = (x - bx) / dist, (y - by) / dist
-	local cut = 1 - pc.arc
+	local arc = pc.arc
+	local op = c.state.players[owner]
+	if op ~= nil then
+		arc = funnel.arc_of(c.state, op, arc) -- (pass.aim 2: the carrier's own funnel)
+	end
+	local cut = 1 - arc
 	for j = 1, #squad do
 		if j ~= i and squad[j] ~= owner then
 			local dx, dy = mind.tx[j] - bx, mind.ty[j] - by

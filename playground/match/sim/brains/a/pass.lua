@@ -103,6 +103,7 @@ local perceive = require("match.sim.perceive")
 local go = require("match.sim.brains.a.go")
 local worth_of = require("match.sim.brains.a.worth")
 local face = require("match.sim.brains.a.face")
+local funnel = require("match.sim.funnel")
 
 local M = {}
 
@@ -170,13 +171,13 @@ function M.sector_ok(c, d, F)
 	if pc == nil or not (pc.arc > 0) then
 		return true -- no funnel: every tap goes along his facing
 	end
-	local cos = face.COS
+	local cos = face.cos_of(state, p)
 	local fx, fy = DIR_X[d], DIR_Y[d]
 	local ox, oy = F.lox[d], F.loy[d]
 	local ahead = math.floor(state.cfg.perceive.kick_delay_ticks)
 	local adt = ahead * state.dt
 	local slack = P.v[p.id]
-	local arc = pc.arc
+	local arc = funnel.arc_of(state, p, pc.arc) -- (pass.aim 2: his own funnel)
 	local share = 1 - arc
 	local range = pc.range
 	local wide = pc.arc_wide
@@ -244,9 +245,13 @@ function M.giver_risk(c, d, ox, oy, ahead, slack, kind, q, range)
 		return false
 	end
 	local seeks = kind ~= "high" -- (the funnel's score and its wide look)
-	local share = 1 - kc.arc
+	local karc = kc.arc
+	if seeks then
+		karc = funnel.arc_of(state, c.p, karc) -- (pass.aim 2: his own funnel)
+	end
+	local share = 1 - karc
 	range = range or kc.range
-	local arc = seeks and kc.arc or nil
+	local arc = seeks and karc or nil
 	local fx, fy = DIR_X[d], DIR_Y[d]
 	local adt = ahead * state.dt
 	local ux = 2 * P.v[g] * ahead + slack
@@ -256,7 +261,7 @@ function M.giver_risk(c, d, ox, oy, ahead, slack, kind, q, range)
 		-- THE WIDE LOOK (seek.lua, pass.arc_wide): with nobody surely in the
 		-- funnel, a giver in the wider look could still be found
 		local wide = seeks and kc.arc_wide or nil
-		if wide == nil or not (wide > kc.arc) or not funnel_bound(gx, gy, ox, oy, fx, fy, ux, 1 - wide, range, nil, true) then
+		if wide == nil or not (wide > karc) or not funnel_bound(gx, gy, ox, oy, fx, fy, ux, 1 - wide, range, nil, true) then
 			return false
 		end
 		local mq = q ~= 0 and state.players[q]

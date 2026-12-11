@@ -297,7 +297,7 @@ return {
 		["fixture.shot_through"] = { 0, 1, 1 }, -- team match: 1 = a shot runs through the shooter's own men (match/sim/dribble.lua A SHOT RUNS THROUGH HIS OWN SIDE, plan 79)
 		["fixture.pass_max_ticks"] = { 30, 600, 10 }, -- team match, with no_cut_out: ticks, the longest a pass is on its way
 		["fixture.pass_through"] = { 0, 1, 1 }, -- team match: 1 = outfield bodies pass through each other (match/sim/contact.lua PASSING THROUGH)
-		["pass.aim"] = { 0, 1, 1 }, -- team match: 1 = a person's man aims by his own funnel (match/sim/funnel.lua HIS AIM)
+		["pass.aim"] = { 0, 2, 1 }, -- team match: 1 = a person's man aims by his own funnel (match/sim/funnel.lua HIS AIM); 2 = and the computer's men's funnel is as wide as their passing says
 		["pass.aim_lo"] = { 1, 89, 1 }, -- degrees either side: the funnel of a passing of 1
 		["pass.aim_hi"] = { 1, 89, 1 }, -- and of a 10
 		["pass.aim_range"] = { 5, 80, 1 }, -- m: how far it reaches

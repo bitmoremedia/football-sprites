@@ -57,13 +57,13 @@ end
 do
 	local S, st, id, me, mates, them = stage()
 	local pc = st.cfg.pass
-	check(pc.aim == 1 and pc.aim_lo == 18 and pc.aim_hi == 45 and pc.aim_range == 40 and pc.aim_far == 0.25 and pc.aim_block == 12 and pc.aim_lane == 1.2,
+	check(pc.aim == 2 and pc.aim_lo == 18 and pc.aim_hi == 45 and pc.aim_range == 40 and pc.aim_far == 0.25 and pc.aim_block == 12 and pc.aim_lane == 1.2,
 		"the numbers: a funnel of 18 degrees either side for a passing of 1 to 45 for a 10, 40 m long")
 	local _, _, fx, fy, half, range = S.m:pass_look(id)
 	check(fx == 1 and fy == 0 and math.abs(half - 30) < 1e-9 and range == 40, "your man, a 5: 30 degrees either side of the way he faces (" .. tostring(half) .. ")")
 	check(who(S, id) == nil, "nobody in it: a tap is for nobody")
-	-- the computer's men do not aim by it
-	check(S.m:pass_look(mates[1].id) == nil and S.m:pass_look(them[1].id) == nil, "the computer's men have no such funnel")
+	-- the computer's men have a funnel as wide (EVERY MAN'S FUNNEL, below), out to their own 30 m
+	check(select(5, S.m:pass_look(mates[1].id)) == half and select(6, S.m:pass_look(them[1].id)) == 30, "the computer's men's funnel is as wide as their passing says too")
 
 	-- one man: in it or not
 	put(mates[1], 15, 20)
@@ -75,7 +75,7 @@ do
 	put(mates[1], 15, 70)
 	check(who(S, id) == nil, "nor 70 degrees off")
 	match.set_aim(S) -- (as it was)
-	check(S.m:pass_look(id) == nil, "AS IT WAS: no funnel of his own")
+	check(S.m:pass_look(id) == nil and S.m:pass_look(them[1].id) == nil, "AS IT WAS: no funnel of his own, nor of theirs")
 	match.set_aim(S, 18, 45)
 	-- how far
 	put(mates[1], 38, 0)
@@ -212,6 +212,88 @@ do
 	check(old.wide > 0.2 * old.to, ("as it was, many left well off the stick: %d of %d over 30 degrees, the worst %.0f (so the trial's AS IT WAS is still that)"):format(old.wide, old.to, old.worst))
 	print(("   a tap to a man leaves %.0f degrees off the stick on average (as it was: %.0f); %d of %d taps find a man (as it was: %d of %d)"):format(
 		new.sum / math.max(1, new.to), old.sum / math.max(1, old.to), new.to, new.to + new.space, old.to, old.to + old.space))
+end
+
+-- EVERY MAN'S FUNNEL IS AS WIDE AS HIS PASSING SAYS (match/sim/funnel.lua; the owner, 11 Dec
+-- 2026: "the wide/narrow pass funnel works really well when linking to the passing stat. can we
+-- apply that to CPU players too. i think it will help with making teams feel easier/harder to
+-- play against based on their players stats"). One of the computer's men: who is in his
+-- funnel, and the sector his brain may play a ball in (FACE IT FIRST, brains/a/face.lua).
+do
+	local face = require("match.sim.brains.a.face")
+	for _, c in ipairs({ { 1, 18 }, { 5, 30 }, { 10, 45 } }) do
+		local r = match.ratings()
+		r.team_2.passing = c[1]
+		local S, st, id, me, mates, them = stage(r)
+		local p, q = them[1], them[2]
+		p.x, p.y, p.fx, p.fy = 0, -20, 1, 0
+		local function at(a)
+			q.x, q.y = p.x + 15 * math.cos(math.rad(a)), p.y + 15 * math.sin(math.rad(a))
+			return (select(7, S.m:pass_look(p.id)))
+		end
+		check(math.abs(select(5, S.m:pass_look(p.id)) - c[2]) < 1e-9, "one of theirs with a passing of " .. c[1] .. ": a funnel of " .. c[2] .. " degrees either side")
+		check(at(c[2] - 2) == q.id and at(2 - c[2]) == q.id, "... a team-mate just inside it is in his funnel")
+		check(at(c[2] + 2) == nil, "... and one just outside it is not")
+		check(math.abs(math.deg(math.acos(face.cos_of(st, p))) - c[2]) < 0.01, "... and his brain may play a ball that far off the way he faces, no further")
+		match.set_aim(S)
+		check(face.cos_of(st, p) == face.COS, "... as it was: 22.5 degrees, whoever he is")
+	end
+end
+-- ... and through a match the computer plays both sides of, one side all 10s and the other all 1s:
+-- taps in open play by a man with the ball at his feet, and how far off the way he faced they left
+local function sides(aim)
+	local r = match.ratings()
+	r.team_1.passing, r.team_2.passing = 10, 1
+	local S = match.new({ about = false, human = false, seed = 1, ratings = r })
+	if not aim then
+		match.set_aim(S)
+	end
+	local st = S.st
+	local out = { { n = 0, wide = 0, most = 0, sum = 0 }, { n = 0, wide = 0, most = 0, sum = 0 } }
+	local got, prev, dead = {}, 0, 0
+	local fxs, fys = {}, {}
+	for t = 1, 12000 do
+		for i, p in ipairs(st.players) do
+			fxs[i], fys[i] = p.fx, p.fy
+		end
+		if st.fixture.restart ~= nil then
+			dead = t
+		end
+		match.tick(S, nil)
+		local own = st.ball.owner or 0
+		if own ~= prev then
+			got[own], prev = t, own
+		end
+		for _, e in ipairs(S.m:events()) do
+			if e.type == "kick" and e.kind == "pass" and e.sought and not e.through and (e.to or 0) > 0 and t - dead > 60 and got[e.player] and t - got[e.player] > 4 then
+				local p, b = st.players[e.player], st.ball
+				local v = math.sqrt(b.vx * b.vx + b.vy * b.vy)
+				if p.role == "outfield" and v > 0 then
+					local off = math.deg(math.acos(math.max(-1, math.min(1, (b.vx * fxs[e.player] + b.vy * fys[e.player]) / v))))
+					local s = out[p.team]
+					s.n, s.sum, s.most = s.n + 1, s.sum + off, math.max(s.most, off)
+					if off > 22.6 then
+						s.wide = s.wide + 1
+					end
+				end
+			end
+		end
+		if t % 1500 == 0 then
+			collectgarbage()
+		end
+	end
+	return out
+end
+do
+	local new, old = sides(true), sides(false)
+	collectgarbage()
+	local a, b = new[1], new[2]
+	check(a.n >= 8 and b.n >= 8, ("the computer v the computer, 10s v 1s: %d and %d taps in open play"):format(a.n, b.n))
+	check(b.most <= 18.5, ("the 1s never play one more than 18 degrees off the way they face (the most %.1f)"):format(b.most))
+	check(a.wide >= 2 and a.most <= 45.5, ("the 10s play some further off it than the old 22.5 (%d of %d), none past 45 (the most %.1f)"):format(a.wide, a.n, a.most))
+	check(old[1].wide == 0 and old[2].wide == 0, ("as it was, neither side plays one past 22.5 (%d and %d did)"):format(old[1].wide, old[2].wide))
+	print(("   a tap leaves %.0f degrees off the way he faces on average for the 10s, %.0f for the 1s (as it was: %.0f and %.0f)"):format(
+		a.sum / math.max(1, a.n), b.sum / math.max(1, b.n), old[1].sum / math.max(1, old[1].n), old[2].sum / math.max(1, old[2].n)))
 end
 
 -- HIS THROUGH BALL IS PLAYED AHEAD OF ITS MAN. The replay note's moment, staged in open play:

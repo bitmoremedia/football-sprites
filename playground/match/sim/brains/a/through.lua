@@ -58,6 +58,7 @@ local pass = require("match.sim.brains.a.pass")
 local sim_through = require("match.sim.through")
 local perceive = require("match.sim.perceive")
 local face = require("match.sim.brains.a.face")
+local funnel = require("match.sim.funnel")
 local trig = require("match.sim.trig")
 local cross = require("match.sim.brains.a.cross")
 
@@ -150,6 +151,10 @@ function M.sector_ok(c, d, q, px, py, ox, oy, ahead, range, reach, hull)
 	local fx, fy = DIR_X[d], DIR_Y[d]
 	local slack = 2 * P.v[p.id]
 	local arc = tc.arc
+	if hull then
+		arc = funnel.arc_of(state, p, arc) -- (the low ball, pass.aim 2: his own funnel)
+	end
+	local cos = face.cos_of(state, p)
 	local share = 1 - arc
 	local adt = ahead * state.dt
 	local qd = 1e18 -- (nobody it is for: anybody who could come into the arc would be)
@@ -172,7 +177,7 @@ function M.sector_ok(c, d, q, px, py, ox, oy, ahead, range, reach, hull)
 			if not M.hull_ok(c, d, m.x + m.vx * adt, m.y + m.vy * adt, ox, oy, u) then
 				return false
 			end
-		elseif not pass.funnel_bound(px, py, ox, oy, fx, fy, u + (reach or 0), face.COS, 1e18, nil, false) then
+		elseif not pass.funnel_bound(px, py, ox, oy, fx, fy, u + (reach or 0), cos, 1e18, nil, false) then
 			return false
 		end
 		if not (arc > 0) then
@@ -277,7 +282,7 @@ function M.hull_ok(c, d, qx, qy, ox, oy, u)
 				uu = u + u / slant
 			end
 			uu = uu + at * turn
-			if not pass.funnel_bound(qx + rx * at, qy + ry * at, ox, oy, fx, fy, uu, face.COS, 1e18, nil, false) then
+			if not pass.funnel_bound(qx + rx * at, qy + ry * at, ox, oy, fx, fy, uu, face.cos_of(state, c.p), 1e18, nil, false) then
 				return false
 			end
 		end
@@ -342,13 +347,14 @@ function M.mode(c)
 	return 0
 end
 
--- Is the unit-free way (ux, uy) inside facing d's sector?
-local function in_sector(d, ux, uy)
+-- Is the unit-free way (ux, uy) inside facing d's sector (cos: the
+-- sector's, face.cos_of; nil = the 8-way sector)?
+local function in_sector(d, ux, uy, cos)
 	local len = sqrt(ux * ux + uy * uy)
 	if not (len > 0) then
 		return false
 	end
-	return (ux * DIR_X[d] + uy * DIR_Y[d]) / len >= face.COS
+	return (ux * DIR_X[d] + uy * DIR_Y[d]) / len >= (cos or face.COS)
 end
 M.in_sector = in_sector
 
@@ -372,7 +378,7 @@ function M.confirm(c, d, high)
 		if (q and q.id or 0) ~= P.ht[d] then
 			return false
 		end
-		return in_sector(d, ux, uy)
+		return in_sector(d, ux, uy, face.cos_of(state, p))
 	end
 	local q = sim_through.low_target(state, p, fx, fy)
 	if q == nil or q.id ~= P.wt[d] then
@@ -388,7 +394,7 @@ function M.confirm(c, d, high)
 	if ux == nil then
 		return false
 	end
-	return in_sector(d, px - ox, py - oy)
+	return in_sector(d, px - ox, py - oy, face.cos_of(state, p))
 end
 
 --- The worth of the low through ball along facing d (-1e9 when it is not
@@ -405,7 +411,7 @@ function M.judge(c, d)
 	local mode = M.mode(c)
 	if mode == 2 and not M.sector_ok(c, d, P.wt[d], P.wpx[d], P.wpy[d], P.wox, P.woy, c.state.tick + 1 - P.wtk, c.state.cfg.through.range, nil, true) then
 		return -1e9, false -- FACE IT FIRST: it may not leave the way he faces
-	elseif mode == 1 and not in_sector(d, P.wpx[d] - P.wox, P.wpy[d] - P.woy) then
+	elseif mode == 1 and not in_sector(d, P.wpx[d] - P.wox, P.wpy[d] - P.woy, face.cos_of(c.state, c.p)) then
 		return -1e9, false -- (where perception expects it to go: off his facing)
 	end
 	if c.giver ~= 0 then
@@ -447,7 +453,7 @@ function M.judge_high(c, d)
 	local mode = M.mode(c)
 	if mode == 2 and not M.high_sector_ok(c, d) then
 		return -1e9, false -- FACE IT FIRST: it may not leave the way he faces
-	elseif mode == 1 and not in_sector(d, P.hpx[d] - P.hox[d], P.hpy[d] - P.hoy[d]) then
+	elseif mode == 1 and not in_sector(d, P.hpx[d] - P.hox[d], P.hpy[d] - P.hoy[d], face.cos_of(c.state, c.p)) then
 		return -1e9, false -- (where perception expects it to come down: off his facing)
 	end
 	if c.giver ~= 0 then
