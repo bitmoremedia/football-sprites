@@ -65,14 +65,16 @@ M.SPEED = 1.75
 -- rating is not offered.)
 M.OUTFIELD = { "pace", "shooting", "heading", "volley", "passing" } -- (passing: how wide your man's passing funnel is, the match's HIS AIM)
 
--- ANY WAY (a spike; the match's fixture.any_way and any_way_cpu, match/sim/player.lua).
+-- ANY WAY (the match's fixture.any_way and any_way_cpu, match/sim/player.lua).
 -- football-game's stick is snapped to 8 ways, and so every man runs one of 8 ways. With
 -- these a man faces and runs exactly where his stick points: yours (M.ANY_YOU), and the
 -- men the computer runs (M.ANY_CPU: off the ball they go straight to where they are
--- going; on it they still carry it one of the 8 ways). Keepers are 8 ways whatever.
--- (MENU, YOU and CPU.)
+-- going; on it they still carry it one of the 8 ways, through THE COMPUTER'S THUMB,
+-- match/sim/thumb.lua). Keepers are 8 ways whatever. Both are on for everybody: MENU had
+-- the choice until the owner, 11 Dec 2026: "can we drop eight Ways? i'm happy with
+-- everywhere direction for all". (new's any and any_cpu still ask for the 8 ways: tests do.)
 M.ANY_YOU = true
-M.ANY_CPU = false
+M.ANY_CPU = true
 M.KEEPER = { "agility", "speed", "handling" }
 
 --- A set of ratings with everybody a 5

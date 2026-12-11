@@ -206,8 +206,9 @@ takes the team match's (`match.AS_MATCH`).
   further than a picture that follows the ball holds, so with crosses on the
   camera holds both him and the ball, drawing back as far as that takes
   (`main/match_mode.lua`, `CROSS_SPARE_M`).
-- `STICK` under `MENU` is the 8 ways or any way at all (the match's
-  `sandbox.any_way`, which this repo added), and `VIEW` is the match's.
+- He runs any way at all (the match's `sandbox.any_way`, which this repo
+  added; `STICK` under `MENU` had the choice of the 8 ways until 11 Dec
+  2026), and `VIEW` under `MENU` is the match's.
 - `RATINGS` under `MENU` sets his (`FOR: YOU`: pace, shooting, heading,
   volley) and the keeper's (`FOR: KEEPER`: agility, speed, handling), 1 to 10,
   as it goes. They are the match's own `YOU` and `OPPOSITION` ratings, so a
@@ -230,9 +231,11 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera is behind him, so up the pitch is up the screen as in the game.
 
-**A spike: any way at all.** football-game's stick is snapped to 8 ways.
-`STICK` under `MENU` changes between that (`8 WAYS`) and a stick that is not
-snapped (`ANY WAY`, which it opens with while the spike is on): he faces and
+**Any way at all.** football-game's stick is snapped to 8 ways. Here it is
+not snapped, for anybody (`MENU` had the choice, `STICK`, and for the match
+`YOU` and `CPU`, until the owner, 11 Dec 2026: "can we drop eight Ways? i'm
+happy with everywhere direction for all"; the match still has its 8 ways,
+which only tools and tests ask for): he faces and
 runs exactly where the thumb points, still at his one pace and still turning
 at once, the ball at his front, and a kick leaves the way he faces. The curl
 after a kick goes by the stick's angle off the line of that kick, whatever
@@ -791,20 +794,27 @@ played by these footballers.
   they are the `HOME TEAM`'s and the `AWAY TEAM`'s. (A free kick's rating is
   not offered: its dial is not drawn here.) The ratings are kept between
   visits.
-- A spike, on branch `any-direction`: the stick any way at all. `football-game`'s
-  stick is snapped to 8 ways and every man runs one of them. Two switches under
-  `MENU` change that in the match's own rules (`fixture.any_way` and
-  `fixture.any_way_cpu`, both 0 in the match's config; `ANY_YOU` and `ANY_CPU`
-  in `play/match.lua` say what the playground opens with), each from the next
-  tick, and both are kept between visits:
-  - `YOU: ANY WAY` (what it opens with) or `YOU: 8 WAYS`. Any way, the man you
+- Any way at all, for everybody: yours and the computer's men. `football-game`'s
+  stick is snapped to 8 ways and every man runs one of them. The match's own
+  rules have both (`fixture.any_way` and `fixture.any_way_cpu`, both 0 in the
+  match's config), and the playground always asks for any way (`ANY_YOU` and
+  `ANY_CPU` in `play/match.lua`, both true). Two switches under `MENU` had
+  the choice, and it was kept between visits, until the owner, 11 Dec 2026:
+  "can we drop eight Ways? i'm happy with everywhere direction for all".
+  - Yours (`YOU: ANY WAY`, as the button was). The man you
     drive faces and runs exactly where the stick points, at his one pace and
     turning at once, as ever; the ball is at his feet on that line; a kick
     leaves along it. After a kick the stick bends the ball by its angle off the
     line he faced as he kicked: nothing within 15 degrees of it, ahead or
     straight back, all it can from 45 degrees round, and no such kick is a
     diagonal with a diagonal's lesser curl. The arrow keys are 8 ways whatever.
-  - `CPU: 8 WAYS` (what it opens with) or `CPU: ANY WAY`. Any way, a man the
+  - The computer's (`CPU: ANY WAY`, as the button was; `CPU: 8 WAYS` was
+    what it opened with until 11 Dec 2026, when a replay note, "CPU player
+    with ball did lots of jittery direction shaking here", showed their man
+    on the ball flipping between two of the 8 ways every 3 ticks: measured,
+    a man on the ball turned and straight back within 6 ticks 14 times in
+    every 1000 ticks he had it on the 8 ways, and not once any way, where
+    the thumb below has his stick). A man the
     computer runs goes to where he is going any way at all, and what the
     computer asks of his stick, off the ball and on it, goes through a thumb
     that can only do what a thumb does (`match/sim/thumb.lua`). The computer

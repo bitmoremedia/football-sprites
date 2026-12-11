@@ -573,12 +573,7 @@ local function kept(self)
 	if not ok or type(was) ~= "table" or self.still or self.smoke > 0 then
 		return
 	end
-	if type(was.any) == "boolean" then
-		self.any = was.any
-	end
-	if type(was.any_cpu) == "boolean" then
-		self.any_cpu = was.any_cpu
-	end
+	-- (ANY WAY is no longer kept: every man runs any way, whatever was last chosen)
 	if type(was.grass) == "string" then
 		mow(self, was.grass)
 	end
@@ -770,15 +765,6 @@ local function command(self, id, amount, said)
 		if self.kick then
 			self.kick.punt = self.punt
 		end
-	elseif id == "stick" then
-		self.any = not self.any
-		if self.kick then
-			self.kick.any = self.any
-		end
-		if self.match then
-			match.set_any(self.match, self.any, self.any_cpu)
-		end
-		keep(self)
 	elseif id == "crosses" then
 		-- (CONTROL HIM: the ball crossed in to him, for headers and volleys, or the ball at his feet)
 		self.crosses = not self.crosses
@@ -797,13 +783,6 @@ local function command(self, id, amount, said)
 		if about_on(self) then
 			match.set_keeper(self.match, not self.no_keeper)
 		end
-	elseif id == "any_cpu" then
-		-- (a spike: the computer's men run any way at all, or the game's 8 ways)
-		self.any_cpu = not self.any_cpu
-		if self.match then
-			match.set_any(self.match, self.any, self.any_cpu)
-		end
-		keep(self)
 	elseif id == "foot" then
 		self.left = not self.left
 		if self.kick then
@@ -880,8 +859,11 @@ function init(self)
 	end
 	self.punt = cfg("punt", 0) == 1
 	self.left = cfg("left", 0) == 1
-	-- A SPIKE: the stick runs him any way at all (MENU, STICK). football-game's is snapped to 8.
-	self.any = cfg("any", 1) == 1
+	-- ANY WAY: every man runs any way at all, yours and the computer's. football-game's stick
+	-- is snapped to 8, and MENU had the choice (STICK; YOU and CPU) until the owner, 11 Dec
+	-- 2026: "can we drop eight Ways? i'm happy with everywhere direction for all". The
+	-- match still has its 8 ways (fixture.any_way, any_way_cpu: 0), which only tools and tests ask for.
+	self.any = true
 	self.game_zoom = cfg("gz", nil) -- (for tools/shot.mjs: how near the game's view is, 1 = as the game opens)
 	self.follow = cfg("follow", 1) == 1
 	self.widen = 1
@@ -903,7 +885,7 @@ function init(self)
 	self.human = cfg("human", 1) == 1
 	-- (the match's men's ratings: play/match.lua's, or as MENU last had them)
 	self.ratings = match.ratings()
-	self.any_cpu = match.ANY_CPU
+	self.any_cpu = true
 	mow(self, GRASS)
 	kept(self)
 	if cfg("grass", nil) then
@@ -1048,7 +1030,6 @@ function update(self, dt)
 		end
 		if self.smoke > 0 and about_on(self) then
 			if self.frame == math.floor(self.smoke / 2) then
-				command(self, "stick") -- (as MENU's STICK asks)
 				-- (and its RATINGS: one of his up, one of the keeper's down)
 				self.smoke_was = { self.ratings.you.shooting, self.ratings.team_2.handling }
 				command(self, "rating", nil, { who = "you", name = "shooting", by = 1 })
@@ -1106,7 +1087,6 @@ function update(self, dt)
 			-- (a rating up and one down, as MENU's buttons ask for them)
 			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })
 			command(self, "rating", nil, { who = "you", name = "shooting", by = -1 })
-			command(self, "any_cpu") -- (and the spike's: the computer's men any way at all)
 		end
 		if self.smoke > 0 and self.frame >= self.smoke then
 			print(match_mode.report(self))

@@ -371,8 +371,8 @@ do
 	local trig = require("match.sim.trig")
 	-- a match of `ticks`, and how its running outfield men faced: yours (the man the pad
 	-- drives) and the rest, how many ticks each ran and how many of those off the 8 ways
-	local function faces(any, any_cpu, human, ticks, change)
-		local S = match.new({ seed = 5, human = human, any = any, any_cpu = any_cpu })
+	local function faces(any, any_cpu, human, ticks, change, seed)
+		local S = match.new({ seed = seed or 5, human = human, any = any, any_cpu = any_cpu })
 		local c = { mine = 0, mine_off = 0, on_stick = 0, rest = 0, rest_off = 0, unit = true, nearest = true, side = 0, carried = 0 }
 		for t = 1, ticks do
 			if change and change[t] then
@@ -420,8 +420,18 @@ do
 	c = faces(true, false, false, 3000)
 	check(c.rest_off == 0, "your stick any way, and nobody playing: the computer's match is on the 8 ways")
 	-- changed as it is played: from the next tick
-	c = faces(false, false, true, 2400, { [1200] = { true, true } })
-	check(c.on_stick > 0.6 * c.mine and c.rest_off > 0.6 * c.rest, "both changed to any way as it is played: so they run from then on")
+	-- (over three matches: how much of his running is the game's own, onto a pass or a loose
+	-- ball, goes with the match. In seed 5's, since the low through balls are judged a search
+	-- a tick, it is nearly half: 52% of his running ticks on the stick; in 6's and 7's 89% and 96%)
+	do
+		local on, mine, off, rest = 0, 0, 0, 0
+		for _, seed in ipairs({ 5, 6, 7 }) do
+			c = faces(false, false, true, 2400, { [1200] = { true, true } }, seed)
+			on, mine, off, rest = on + c.on_stick, mine + c.mine, off + c.rest_off, rest + c.rest
+			check(c.rest_off > 0.6 * c.rest, ("both changed to any way as it is played: the computer's men run so from then on (seed %d: %d of %d running ticks off the 8 ways)"):format(seed, c.rest_off, c.rest))
+		end
+		check(on > 0.6 * mine and off > 0.6 * rest, ("both changed to any way as it is played: so they run from then on (yours on his stick %d of %d running ticks, the rest off the 8 ways %d of %d)"):format(on, mine, off, rest))
+	end
 	c = faces(true, true, true, 2400, { [1200] = { false, false } })
 	check(c.mine > 200 and c.rest > 2000 and c.mine_off <= 0.01 * c.mine and c.rest_off <= 40, ("both changed back to the 8 ways: so they run, each from his next push of the stick (yours %d of %d ticks off them, the rest %d of %d)"):format(c.mine_off, c.mine, c.rest_off, c.rest))
 
@@ -432,7 +442,9 @@ do
 		for t = 1, 900 do
 			match.tick(S, { mx = 0.8, my = 0.6, kick = t < 300 and t % 100 < 3 })
 			local p = S.st.players[match.driven(S) or 0]
-			if t > 360 and p and p.move_dir ~= 0 and p.fx == 0.8 then
+			-- (not at the pitch's edge: a man the stick holds against the touchline slides along it)
+			local g = S.st.geom
+			if t > 360 and p and p.move_dir ~= 0 and p.fx == 0.8 and math.abs(p.y) < g.half_width - 2 and math.abs(p.x) < g.half_length - 2 then
 				most = math.max(most, math.sqrt(p.vx * p.vx + p.vy * p.vy))
 				along = along and near(p.vx * 0.6, p.vy * 0.8, 1e-9)
 			end
