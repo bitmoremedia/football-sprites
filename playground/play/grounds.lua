@@ -18,8 +18,11 @@
 --   to 1 (left out: all of it).
 --
 --   THE CORNERS (a ground's corners): what is between one side's stand and the next's.
---   "open": nothing, the four stands are four buildings. (To come: "round", the two
---   stands joined by one that goes round the corner, its rows curved.)
+--   "open": nothing, the four stands are four buildings. "round": the two stands joined
+--   by one that goes round the corner, its rows curved, one stand's shape turning into
+--   the other's on the way (corner_radius: how wide the curve of its front is). All four
+--   the same, or each by name: corners = { far_left = "round", near_right = "open", ... }.
+--   A corner can be round only where both its stands are, the whole of their sides.
 --
 -- Sizes are the match's metres (a man is 2.69 tall), as play/stadium.lua's are.
 local M = {}
@@ -53,6 +56,14 @@ M.GROUNDS = {
 		right = { stand = "terrace", fans = "home", away = 0.2 },
 		corners = "open",
 	},
+	-- the same four stands, joined round every corner
+	bowl = {
+		far = { stand = "terrace", fans = "home" },
+		near = { stand = "terrace", fans = "away" },
+		left = { stand = "terrace", fans = "home", away = 0.2 },
+		right = { stand = "terrace", fans = "home", away = 0.2 },
+		corners = "round",
+	},
 	-- TWO TO TRY THE BUILDING WITH (no one's ground: for pictures, tools/shot.mjs stadium=).
 	-- A small club's: one short stand at the halfway line, a few rows behind one goal,
 	-- nothing on the other two sides
@@ -67,7 +78,7 @@ M.GROUNDS = {
 		near = { stand = "terrace", fans = "away" },
 		left = { stand = "two_tier", fans = "home", away = 0.15 },
 		right = { stand = "two_tier", fans = "home" },
-		corners = "open",
+		corners = "round",
 	},
 }
 
@@ -78,6 +89,7 @@ M.DEFAULT = "four_stands"
 -- what that button calls it. A ground added above is added here too, or MENU never gets to it.
 M.ORDER = {
 	{ "four_stands", "4 STANDS" }, -- (FOUR STANDS is too wide for the button)
+	{ "bowl", "BOWL" },
 	{ "small", "SMALL" },
 	{ "big", "BIG" },
 }

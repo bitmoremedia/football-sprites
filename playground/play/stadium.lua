@@ -54,6 +54,9 @@ M.LIFT = 2.6            -- a tier behind another: its first row this much above 
 M.TIER_WALL = 0.25      -- how thick a tier's front wall is
 M.PARAPET = 1.1         -- the front wall stands this much above the first row (to his hands)
 M.BACK = 2.4            -- the wall above the back row
+M.CORNER = 5            -- a round corner: its front's radius, if the ground does not say (corner_radius),
+M.CORNER_CUTS = 12      -- how many flat pieces its steps and walls are in round it,
+M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit there
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.CHUNKS = 32           -- the fans are in this many blocks, shared among the sections by how many fans each has (only those in the picture are drawn)
 
@@ -441,14 +444,219 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 0.4 * k, h, { out = S.home2 })
 end
 
+-- ROUND A CORNER: the stand that joins a side's stand to an end's, its rows curved. It
+-- turns about a place a little inside the corner of the two stands' fronts (c.x, c.y),
+-- so that its own front is a curve of radius c.r0 and not a point; a place in it is an
+-- angle round (c.th0, where the side's stand ends, to c.th0 + c.dth, where the end's
+-- does) and a depth out from that front.
+--
+-- The two stands it joins need not be the same shape, so it is ONE SHAPE TURNING INTO THE
+-- OTHER as it goes round. Of each tier, how deep a row is, how much it rises, how deep
+-- the whole tier is, its wall and its walkway are the side's at one end and the end's at
+-- the other, and between them eased (smooth: not at all at either end, so that a row
+-- leaves each stand along its own line). How many rows the tier has there is then how
+-- many of that depth fit in it: so where one stand has more rows than the other, the
+-- back rows END ONE AT A TIME on the way round, each whole until it does, and every row
+-- but the one ending is deep enough to sit in. A tier that only one of the two has is the
+-- same: of no depth at the other's end, its rows beginning one by one from there.
+-- A fan sits in a row only where it is deep enough for him (M.RUN_MIN).
+local function smooth(u)
+	return u * u * (3 - 2 * u)
+end
+
+-- The two stands' tiers (layout's), each beside the other's: for corner
+local function pair(A, B, k)
+	local wt = M.TIER_WALL * k
+	local function one(L, t, other)
+		local T = L.tiers[t]
+		if T then
+			return { z = T.z, lift = T.z - T.base, walk = T.walk, wt = wt, n = T.rows, run = T.run, rise = T.rise }
+		end
+		-- (a tier it has not: none of it, with rows as the other's)
+		local O = other.tiers[t]
+		return { z = 0, lift = 0, walk = 0, wt = 0, n = 0, run = O.run, rise = O.rise }
+	end
+	local P = { tiers = {}, rows = 0 }
+	for t = 1, math.max(#A.tiers, #B.tiers) do
+		local a, b = one(A, t, B), one(B, t, A)
+		P.tiers[t] = { a = a, b = b, n = math.max(a.n, b.n), row0 = P.rows }
+		P.rows = P.rows + P.tiers[t].n
+	end
+	return P
+end
+
+-- The corner's shape at s of the way from the side's stand (0) to the end's (1), into E:
+-- E.tiers[t] = { w0, d (where its front wall and its rows begin), base (what it stands
+-- on), z (its first row's step), run, rise, deep (how deep all its rows are), n (how many
+-- rows that is: not a whole number) }, E.D (how far back the rows reach) and E.top (the
+-- back row's step)
+local function shape_at(P, s, E)
+	E = E or { tiers = {} }
+	local back, top = 0, 0
+	for t, T in ipairs(P.tiers) do
+		local a, b = T.a, T.b
+		local e = E.tiers[t] or {}
+		E.tiers[t] = e
+		local wt = a.wt + (b.wt - a.wt) * s
+		if t == 1 then
+			e.w0, e.d, e.base, e.z = -wt, 0, 0, a.z + (b.z - a.z) * s
+		else
+			e.w0 = back + a.walk + (b.walk - a.walk) * s
+			e.d, e.base = e.w0 + wt, top
+			e.z = top + a.lift + (b.lift - a.lift) * s
+		end
+		e.run, e.rise = a.run + (b.run - a.run) * s, a.rise + (b.rise - a.rise) * s
+		e.deep = a.n * a.run + (b.n * b.run - a.n * a.run) * s
+		e.n = e.deep / e.run
+		back, top = e.d + e.deep, e.z + math.max(0, e.n - 1) * e.rise
+	end
+	E.D, E.top = back, top
+	return E
+end
+-- (how far out row i of a tier begins there, i from 0, a row it has not there at its
+-- back; and how high its step is)
+local function front_of(e, i)
+	return e.d + math.min(i * e.run, e.deep)
+end
+local function step_of(e, i)
+	return e.z + math.min(i, math.max(0, e.n - 1)) * e.rise
+end
+
+-- The places in row i of a corner's tier t: how many fans sit along it, and (in CUM) how
+-- far along the row each of STEPS equal turns of it has got, counting only where the row
+-- is deep enough to sit in. (c.at: its shape in the middle of each of those turns.)
+local STEPS = 24
+local CUM = {}
+local function row_seats(c, t, i, k)
+	local len, turn = 0, math.abs(c.dth) / STEPS
+	CUM[0] = 0
+	for q = 1, STEPS do
+		local e = c.at[q].tiers[t]
+		local f0, f1 = front_of(e, i), front_of(e, i + 1)
+		if f1 - f0 >= M.RUN_MIN * k then
+			len = len + (c.r0 + f1 - 0.33 * k) * turn -- (along where they sit: at the row's back)
+		end
+		CUM[q] = len
+	end
+	return math.floor(len / (M.SEAT * k)), len
+end
+
+-- One corner (c: M.sections'), as stand is one stretch of a side: its steps and walls in
+-- `frame`, in M.CORNER_CUTS flat pieces round it; its fans in `crowd` (its nb blocks,
+-- first to last round it)
+local F = { front = 0, ux = 0, uy = 0, ox = 0, oy = 0, x = 0, y = 0 }
+local HERE = { tiers = {} }
+local function corner(frame, crowd, nb, c, k, pause)
+	local P, r0, cx, cy = c.P, c.r0, c.x, c.y
+	local band = S[c.who]
+	if frame then
+		local N = M.CORNER_CUTS
+		local par = M.PARAPET * k
+		for j = 0, N - 1 do
+			-- (the piece between two cuts across it, 1 and 2, and its shape at each)
+			local E1, E2 = shape_at(P, smooth(j / N)), shape_at(P, smooth((j + 1) / N))
+			local t1, t2 = c.th0 + c.dth * j / N, c.th0 + c.dth * (j + 1) / N
+			local c1, n1, c2, n2 = math.cos(t1), math.sin(t1), math.cos(t2), math.sin(t2)
+			local mx, my = math.cos((t1 + t2) / 2), math.sin((t1 + t2) / 2)
+			-- a level piece from depth d to e (at each cut), z up
+			local function flat(slot, d1, d2, e1, e2, z1, z2)
+				if e1 - d1 < 1e-6 and e2 - d2 < 1e-6 then
+					return
+				end
+				quad(frame, slot, cx + (r0 + d1) * c1, cy + (r0 + d1) * n1, z1, cx + (r0 + d2) * c2, cy + (r0 + d2) * n2, z2,
+					cx + (r0 + e2) * c2, cy + (r0 + e2) * n2, z2, cx + (r0 + e1) * c1, cy + (r0 + e1) * n1, z1, 0, 0, 1)
+			end
+			-- an upright piece at depth d, from lo up to hi, facing the pitch (way -1) or out (1)
+			local function wall(slot, d1, d2, lo1, lo2, hi1, hi2, way)
+				if hi1 - lo1 < 1e-6 and hi2 - lo2 < 1e-6 then
+					return
+				end
+				local x1, y1, x2, y2 = cx + (r0 + d1) * c1, cy + (r0 + d1) * n1, cx + (r0 + d2) * c2, cy + (r0 + d2) * n2
+				quad(frame, slot, x1, y1, lo1, x2, y2, lo2, x2, y2, hi2, x1, y1, hi1, way * mx, way * my, 0)
+			end
+			for t, T in ipairs(P.tiers) do
+				local e1, e2 = E1.tiers[t], E2.tiers[t]
+				local z1, z2 = e1.z, e2.z
+				-- the walkway in front of it, from the back of the tier in front
+				if t > 1 then
+					local p1, p2 = E1.tiers[t - 1], E2.tiers[t - 1]
+					flat(S.tread, p1.d + p1.deep, p2.d + p2.deep, e1.w0, e2.w0, e1.base, e2.base)
+				end
+				-- its front wall, the band of its fans' colour along the top
+				wall(S.wall, e1.w0, e2.w0, e1.base, e2.base, z1 + par - 0.3 * k, z2 + par - 0.3 * k, -1)
+				wall(band, e1.w0, e2.w0, z1 + par - 0.3 * k, z2 + par - 0.3 * k, z1 + par, z2 + par, -1)
+				flat(S.wall, e1.w0, e2.w0, e1.d, e2.d, z1 + par, z2 + par)
+				wall(S.wall, e1.d, e2.d, z1, z2, z1 + par, z2 + par, 1)
+				-- its rows: each one's riser and tread
+				for i = 0, T.n - 1 do
+					local p1, p2 = e1.base, e2.base
+					if i > 0 then
+						p1, p2 = step_of(e1, i - 1), step_of(e2, i - 1)
+					end
+					local y1, y2 = step_of(e1, i), step_of(e2, i)
+					wall(S.riser, front_of(e1, i), front_of(e2, i), p1, p2, y1, y2, -1)
+					flat(S.tread, front_of(e1, i), front_of(e2, i), front_of(e1, i + 1), front_of(e2, i + 1), y1, y2)
+				end
+			end
+			-- the back wall, clad outside as a stand's is
+			local D1, D2 = E1.D, E2.D
+			local h1, h2 = E1.top + M.BACK * k, E2.top + M.BACK * k
+			local o1, o2 = D1 + 0.3 * k, D2 + 0.3 * k
+			wall(S.wall, D1, D2, E1.top, E2.top, h1, h2, -1)
+			flat(S.wall, D1, D2, o1, o2, h1, h2)
+			wall(S.clad, o1, o2, 0, 0, h1 - 1.6 * k, h2 - 1.6 * k, 1)
+			wall(band, o1, o2, h1 - 1.6 * k, h2 - 1.6 * k, h1 - 0.4 * k, h2 - 0.4 * k, 1)
+			wall(S.home2, o1, o2, h1 - 0.4 * k, h2 - 0.4 * k, h1, h2, 1)
+		end
+	end
+	-- the fans: along each row, a place every M.SEAT of its length, each sat square to
+	-- the curve there (his own frame, measured from the middle of the curve)
+	F.x, F.y, F.front = cx, cy, r0
+	for t, T in ipairs(P.tiers) do
+		for i = 0, T.n - 1 do
+			local seats, len = row_seats(c, t, i, k)
+			local q = 1
+			for j = 0, seats - 1 do
+				local want = (j + 0.5) * len / seats
+				while q < STEPS and CUM[q] < want do
+					q = q + 1
+				end
+				local u = (q - 1 + (want - CUM[q - 1]) / math.max(CUM[q] - CUM[q - 1], 1e-9)) / STEPS
+				local block = crowd[math.min(nb, math.floor(u * nb) + 1)]
+				if block then
+					local th = c.th0 + c.dth * u
+					local co, si = math.cos(th), math.sin(th)
+					F.ox, F.oy, F.ux, F.uy = co, si, -si, co
+					local e = shape_at(P, smooth(u), HERE).tiers[t]
+					local d0 = front_of(e, i)
+					seat_seed(c.n, T.row0 + i, j)
+					fan(block, F, 0, d0, step_of(e, i), k, rnd, c.who, front_of(e, i + 1) - d0)
+					if pause then
+						pause()
+					end
+				end
+			end
+		end
+	end
+end
+
 -- THE SECTIONS OF A GROUND (play/grounds.lua) round a pitch whose boards are X to either
 -- side and Y to either end: every stretch of stand it has, in the order they are
 -- numbered. Each is { n (its number: its fans' seeds), name, f (its frame: see side), a0,
 -- a1 (along it), who (whose fans: see whose), L (its tiers: layout's), fans (how many),
 -- first, blocks (which of the fans' blocks are its: `blocks` of them from `first`) }.
--- The four sides are numbered 1 to 4 (to come: the corners, 5 to 8, each round its own).
+-- The four sides are numbered 1 to 4. Then the ROUND CORNERS the ground has, 5 to 8: each
+-- is { n, name, kind = "corner", x, y (what it turns about), r0 (its front's radius), th0,
+-- dth (the angle it begins at, where its side's stand ends, and how far round it goes, to
+-- its end's), P (the two stands' tiers: pair's), at, back, high, who, fans, first, blocks }. A corner is
+-- round only where the ground says so and both its stands are there and reach it; each of
+-- those is then r0 shorter at that end, where the curve begins.
 -- The match's camera looks along -y with +x to its left: far is -y, left +x.
 local SIDES = { "left", "right", "near", "far" }
+local CORNERS = { -- (its name, its side's stand and its end's, and which way it is from the middle: x, y)
+	{ "far_left", "left", "far", 1, -1 }, { "far_right", "right", "far", -1, -1 },
+	{ "near_left", "left", "near", 1, 1 }, { "near_right", "right", "near", -1, 1 },
+}
 local WHOLE = { 0, 1 }
 function M.sections(ground, X, Y, k)
 	local gap = M.GAP * k
@@ -485,8 +693,47 @@ function M.sections(ground, X, Y, k)
 				end
 			end
 			local L = layout(grounds.shape(g.stand, name), k)
-			secs[#secs + 1] = { n = n, name = name, f = s.f, a0 = a0, a1 = a1, who = who or fans, L = L,
-				fans = math.floor((a1 - a0) / (M.SEAT * k)) * L.rows, blocks = 1 }
+			secs[#secs + 1] = { n = n, name = name, f = s.f, a0 = a0, a1 = a1, who = who or fans, L = L, blocks = 1, whole = not g.span }
+			secs[name] = secs[#secs]
+		end
+	end
+	-- the round corners, each between its side's stand and its end's
+	local r0 = (ground.corner_radius or M.CORNER) * k
+	for n, c in ipairs(CORNERS) do
+		local name, by, at_end, cx, cy = c[1], secs[c[2]], secs[c[3]], c[4], c[5]
+		local how = type(ground.corners) == "table" and ground.corners[name] or ground.corners
+		if how == "round" and by and at_end and by.whole and at_end.whole then
+			-- (each stand ends r0 short of the corner: its end that way along it)
+			for _, s in ipairs({ by, at_end }) do
+				if s.f.ux * cx + s.f.uy * cy > 0 then
+					s.a1 = s.a1 - r0
+				else
+					s.a0 = s.a0 + r0
+				end
+			end
+			local P = pair(by.L, at_end.L, k)
+			local corner_ = { n = 4 + n, name = name, kind = "corner", x = cx * (sx - r0), y = cy * (sy - r0), r0 = r0,
+				th0 = cx > 0 and 0 or math.pi, dth = cx * cy * math.pi / 2, P = P,
+				who = ground[c[3]].fans or "home", fans = 0, blocks = 1 }
+			-- (its shape in the middle of each of STEPS turns of it, for where its fans sit;
+			-- and how far back and how high it reaches at the most)
+			corner_.at, corner_.back, corner_.high = {}, 0, 0
+			for q = 0, STEPS + 1 do
+				local E = shape_at(P, q == 0 and 0 or q > STEPS and 1 or smooth((q - 0.5) / STEPS))
+				corner_.at[q] = E
+				corner_.back, corner_.high = math.max(corner_.back, E.D + 0.3 * k), math.max(corner_.high, E.top)
+			end
+			for t, T in ipairs(P.tiers) do
+				for i = 0, T.n - 1 do
+					corner_.fans = corner_.fans + row_seats(corner_, t, i, k)
+				end
+			end
+			secs[#secs + 1] = corner_
+		end
+	end
+	for _, s in ipairs(secs) do
+		if not s.kind then
+			s.fans = math.floor((s.a1 - s.a0) / (M.SEAT * k)) * s.L.rows
 		end
 	end
 	-- the fans' blocks shared among them: one each, then each of the rest to whichever
@@ -564,12 +811,42 @@ function M.build(geom, k, opts)
 	end
 	-- The stands: each side's is as long as the pitch and the ground round it, from one
 	-- end stand's front to the other's (and an end's, from one side stand's front to the
-	-- other's): so at each corner of the ground there is a square that neither is in.
+	-- other's): so at each corner of the ground there is a square that neither is in,
+	-- open, or with a stand round it (corner).
 	local secs, sx, sy = M.sections(ground, X, Y, k)
 	local chunks = {}
 	local out_x, out_y = 0, 0
 	for _, s in ipairs(secs) do
+		local blocks, any = {}, false
+		for g = 1, s.blocks do
+			blocks[g] = crowd[s.first + g - 1]
+			any = any or blocks[g] ~= nil
+		end
+		if s.kind == "corner" then
+			-- (where each of its blocks is: round its curve, from its front to its back)
+			local back = s.back
+			for g = 1, s.blocks do
+				local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = s.high + 2.3 * k }
+				for q = 0, 4 do
+					local th = s.th0 + s.dth * (g - 1 + q / 4) / s.blocks
+					for _, r in ipairs({ s.r0 - M.TIER_WALL * k, s.r0 + back }) do
+						local x, y = s.x + r * math.cos(th), s.y + r * math.sin(th)
+						c.x0, c.x1, c.y0, c.y1 = math.min(c.x0, x), math.max(c.x1, x), math.min(c.y0, y), math.max(c.y1, y)
+					end
+				end
+				chunks[s.first + g - 1] = c
+			end
+			out_x, out_y = math.max(out_x, back), math.max(out_y, back)
+			if frame or any then
+				corner(frame, blocks, s.blocks, s, k, pause)
+			end
+		end
+	end
+	for _, s in ipairs(secs) do
 		local f, a0, a1, L = s.f, s.a0, s.a1, s.L
+		if s.kind then
+			break -- (the sides are before the corners)
+		end
 		local high = L.top + 2.3 * k -- (as high as a fan's head in the back row)
 		local blocks, any = {}, false
 		for g = 1, s.blocks do
