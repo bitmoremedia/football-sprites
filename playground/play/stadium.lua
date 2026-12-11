@@ -41,9 +41,14 @@ M.RUN = 1.1             -- how deep a row is: a sat fan, from his knees to his b
 -- up. The near stand is shallower and has more rows: on the screen it is as deep as the
 -- far one (each row 0.66 x 1.1 - 0.75 x 0.2 up the screen, where the far's are 0.66 x 1.1
 -- + 0.75 x 0.78: 24 of these are about as deep as 11 of those).
-M.SIDE = { rows = 11, rise = 0.78 }
-M.FAR = { rows = 11, rise = 0.78 }
-M.NEAR = { rows = 24, rise = 0.2 }
+-- The near stand's rows are deeper as well (room for his legs in front of each fan): its
+-- camera looks at the fans' backs, over each one's head to the row in front, and a row as
+-- deep as a fan would show only the backs of their heads. In a deeper row it shows their
+-- shirts too, as in the far stand.
+M.SIDE = { rows = 11, rise = 0.78, run = M.RUN }
+M.FAR = { rows = 11, rise = 0.78, run = M.RUN }
+M.NEAR = { rows = 13, rise = 0.2, run = 1.8 }
+M.PARAPET = 1.1         -- the front wall stands this much above the first row (to his hands)
 M.BACK = 2.4            -- the wall above the back row
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.SPLIT = 8             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
@@ -273,7 +278,7 @@ end
 -- whose front is d0 out and whose step is z up; in his side's colours (`team`).
 -- (Sizes in the match's metres. All fans sit; to stand, for a goal, comes later.)
 local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
-local function fan(crowd, f, a, d0, z, k, rnd, team)
+local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	-- (his shirt: mostly his side's colour, so that a stand is plainly theirs)
 	local r = rnd()
 	local shirt = r < 0.82 and S[team] or r < 0.95 and S[team .. "2"] or S.coat
@@ -295,7 +300,7 @@ local function fan(crowd, f, a, d0, z, k, rnd, team)
 	a = a + (rnd() - 0.5) * 0.12 * k
 	local seat = z + 0.70 * k                     -- (as high as his shins and boots are long)
 	local tra, trd = 0.47 * k, 0.27 * k            -- his body: half as wide, half as deep
-	local cd = d0 + (M.RUN - 0.06) * k - trd + (rnd() - 0.5) * 0.04 * k
+	local cd = d0 + run - 0.06 * k - trd + (rnd() - 0.5) * 0.04 * k
 	local front = cd - trd
 	local knee = front - 0.52 * k
 	-- his body, from the seat up to his sloping shoulders
@@ -349,12 +354,16 @@ end
 -- (`who`: whose), the fans in `crowd` (its M.SPLIT blocks, first to last along it) and the
 -- rest in `frame`
 local function stand(frame, crowd, f, a0, a1, k, who, n, pause, shape)
-	local run, rise, front = M.RUN * k, shape.rise * k, M.FRONT * k
+	local run, rise, front = shape.run * k, shape.rise * k, M.FRONT * k
 	local rows = shape.rows
 	local top = front + (rows - 1) * rise
-	-- the front wall, up to the first row
+	-- the front wall, up past the first row to hide the front row's legs, with a band of
+	-- its fans' colour along its top
 	if frame then
-		box(frame, f, a0, a1, 0, run * 0.2, 0, front, { inside = S.wall, a0 = S.wall, a1 = S.wall })
+		local h, t = front + M.PARAPET * k, 0.25 * k
+		local band = S[whose(who, 0.5)]
+		box(frame, f, a0, a1, -t, 0, 0, h - 0.3 * k, { inside = S.wall, out = S.wall, a0 = S.wall, a1 = S.wall })
+		box(frame, f, a0, a1, -t, 0, h - 0.3 * k, h, { top = S.wall, inside = band, out = S.wall, a0 = band, a1 = band })
 	end
 	local seats = math.floor((a1 - a0) / (M.SEAT * k))
 	local pitch = (a1 - a0) / seats
@@ -375,7 +384,7 @@ local function stand(frame, crowd, f, a0, a1, k, who, n, pause, shape)
 			local block = crowd[math.min(M.SPLIT, math.floor(t * M.SPLIT) + 1)]
 			if block then
 				seat_seed(n, i, j)
-				fan(block, f, a, d0, z, k, rnd, whose(who, t))
+				fan(block, f, a, d0, z, k, rnd, whose(who, t), run)
 				if pause then
 					pause()
 				end
@@ -452,7 +461,7 @@ function M.build(geom, k, opts)
 	local X, Y = geom.wall_y * k, geom.wall_x * k
 	local gap = M.GAP * k
 	local function depth(shape) -- (how far back a stand reaches from its front)
-		return (shape.rows * M.RUN + 0.3) * k
+		return (shape.rows * shape.run + 0.3) * k
 	end
 	local deep, far, near = depth(M.SIDE), depth(M.FAR), depth(M.NEAR)
 	-- the boards, on the walls
