@@ -330,7 +330,7 @@ end
 -- HIS THROUGH BALL IS PLAYED AHEAD OF ITS MAN. The replay note's moment, staged in open play:
 -- your man on the ball, a team-mate 21 m off inside his funnel with 30 m of grass ahead of him,
 -- and a man of theirs stood in the lane, so that no ball ahead of the team-mate is "on".
-local function lane(aim)
+local function lane(aim, far)
 	local S = match.new({ about = false, human = true, any = true, seed = 1 })
 	if not aim then
 		match.set_aim(S)
@@ -360,22 +360,41 @@ local function lane(aim)
 			end
 		end
 	end
-	me.x, me.y, me.vx, me.vy, me.fx, me.fy = side * 41.3, 21.4, 0, 0, side * 0.97, -0.25
-	st.ball.x, st.ball.y = me.x + me.fx * 0.9, me.y + me.fy * 0.9
 	local mate = mates[1]
-	mate.x, mate.y = side * 59.6, 9.8
-	them[1].x, them[1].y = side * 56.2, 19.8
-	them[2].x, them[2].y = side * 64.4, -2.8
+	if far then
+		-- (the second note's: the man 37 m up the pitch and sprinting away, nobody near)
+		me.x, me.y, me.vx, me.vy, me.fx, me.fy = side * -18.7, 25.2, 0, 0, side * 0.93, -0.36
+		mate.x, mate.y, mate.vx, mate.vy = side * 19.4, 18.2, side * 14.3, -2.9
+		-- (and the three of theirs who made every ball ahead of him a lost one)
+		them[1].x, them[1].y, them[1].vx, them[1].vy = side * 41.7, 23.0, side * 10.2, -3.4
+		them[2].x, them[2].y = side * 42.5, -4.4
+		them[3].x, them[3].y = side * 11.1, 8.6
+	else
+		me.x, me.y, me.vx, me.vy, me.fx, me.fy = side * 41.3, 21.4, 0, 0, side * 0.97, -0.25
+		mate.x, mate.y = side * 59.6, 9.8
+		them[1].x, them[1].y = side * 56.2, 19.8
+		them[2].x, them[2].y = side * 64.4, -2.8
+	end
+	st.ball.x, st.ball.y = me.x + me.fx * 0.9, me.y + me.fy * 0.9
 	local ring = select(7, S.m:pass_look(id))
-	for i = 1, 8 do
-		match.tick(S, { mx = me.fx, my = me.fy, kick = false, through = i <= 2 })
+	local out = { ring = ring, mate = mate.id, by = 0 }
+	for i = 1, 260 do
+		match.tick(S, { mx = out.to and 0 or me.fx, my = out.to and 0 or me.fy, kick = false, through = i <= 2 })
 		for _, e in ipairs(S.m:events()) do
-			if e.type == "kick" and e.player == id then
-				return { ring = ring, mate = mate.id, to = e.to, through = e.through, by = e.px and side * (e.px - mate.x) or 0 }
+			if e.type == "kick" and e.player == id and out.to == nil then
+				local b = st.ball
+				out.to, out.through, out.by = e.to, e.through, e.px and side * (e.px - mate.x) or 0
+				out.reach = e.px and math.sqrt((e.px - b.x) ^ 2 + (e.py - b.y) ^ 2) or 0
+				if not far then
+					return out
+				end
+			elseif e.type == "touch" and e.kind == "gather" and out.to ~= nil then
+				out.taken, out.after = e.player, i
+				return out
 			end
 		end
 	end
-	return { ring = ring, mate = mate.id, by = 0 }
+	return out
 end
 do
 	local new, old = lane(true), lane(false)
@@ -384,6 +403,18 @@ do
 	check(new.by > 2, ("... played ahead of him, attempted anyway (%.1f m ahead)"):format(new.by))
 	check(old.to == old.mate and old.by < -2, ("as it was, the same ball was cut back behind him (%.1f m behind: the trial's AS IT WAS is still that)"):format(-old.by))
 end
+-- HE CANNOT BE CAUGHT (match/sim/through.lua; the owner, 11 Dec 2026, of a replay note: "Why
+-- didn't this throughball make it to my player?"): a man 37 m up the pitch and sprinting away,
+-- whom no rolling ball catches. The ball is played to the furthest point of his run it gets to,
+-- he is run there, and he has it (it was aimed 87 m off, and stopped 24 m short of him).
+do
+	local new = lane(true, true)
+	check(new.ring == new.mate and new.through == true and new.to == new.mate, "a man far up the pitch and running away, in his funnel: the through ball is his")
+	check(new.reach ~= nil and new.reach < 60 and new.by >= 0, ("... aimed where the ball gets to, not past it (%.0f m from the ball, %.1f m ahead of him)"):format(new.reach or 0, new.by))
+	print(("   the ball for a man 38 m off and running away is aimed %.0f m from the ball, %.1f m ahead of him; he has it %s ticks on"):format(new.reach or 0, new.by, tostring(new.after)))
+	check(new.taken == new.mate and new.after < 150, ("... and he has it (%s ticks on)"):format(tostring(new.after)))
+end
+
 -- THE MAN A PASS IS FOR TURNS TO IT AT ONCE (match/sim/thumb.lua; the owner, 11 Dec 2026, of a
 -- replay note: "Why did this throughball get to no one even tho there were two players ahead of
 -- him?"): with the computer's men running any way their sticks go through THE COMPUTER'S THUMB,

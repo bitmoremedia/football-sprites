@@ -380,7 +380,7 @@ function init(self)
 	button(self, "zones", "ZONES: OFF", { menu = true, matching = true, about = true })
 	button(self, "funnel", "FUNNEL: ON", { menu = true, matching = true })
 	button(self, "aim", "AIM: 30 DEG", { menu = true, matching = true })
-	button(self, "pass_time", "PASS TIME: MEDIUM", { menu = true, matching = true })
+	button(self, "pass_time", "PASS TIME: LONG", { menu = true, matching = true })
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })

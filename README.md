@@ -574,11 +574,15 @@ played by these footballers.
     computer's men must have had the ball at his feet, facing his pass,
     before he plays it, by his passing (`pass.face_1`, `pass.face_10`:
     ticks for a 1 and a 10, 105 to the second; `match/sim/brains/a/face.lua`
-    TIME ON THE BALL). `MEDIUM` (as it opens): a 1 needs 50 ticks (0.48 s),
-    a 5 30 (0.28 s), a 10 4. `LONG`: 80, 47 and 6. `SHORT`: 30, 18 and 3.
-    `AS IT WAS`: 6 ticks of facing it, whoever he is and however long he
-    has had the ball. The match's own default is still as it was: the
-    playground sets the trial's.
+    TIME ON THE BALL). `LONG` (as it opens, since the owner the same day:
+    "right now MEDIUM feels too fast for level 1 passing"): a 1 needs 80
+    ticks (0.76 s), a 5 47 (0.45 s), a 10 6. `LONGER`: 120 (1.14 s), 70
+    and 8. `SHORT`: 30, 18 and 3. `MEDIUM`: 50, 30 and 4. `AS IT WAS`: 6
+    ticks of facing it, whoever he is and however long he has had the
+    ball. The match's own default is still as it was: the playground sets
+    the trial's. (Until that day the button's name stayed at `MEDIUM`
+    however often it was pressed: the setting changed, its name was not
+    sent to the buttons.)
     Measured, the computer playing both sides any way, 10s v 1s, 32,000
     ticks a condition: as it was the two sides pass about as often (114 and
     82 passes to a man); at `MEDIUM` the 10s make 100 to 114 and the 1s 26
@@ -597,6 +601,18 @@ played by these footballers.
     now. Measured over two matches the computer plays any way: 95% of low
     through balls are taken by their man within 6 m of the point they were
     aimed at (83% before).
+  - A through ball for a man it cannot catch is played to where it can
+    reach him (the owner, 11 Dec 2026, of a replay note: "Why didn't this
+    throughball make it to my player?"). In that replay the ringed man was
+    38 m up the pitch and sprinting away, with three of theirs making
+    every ball ahead of him a lost one. The last resort was a ball to
+    where he "will be" when it gets there, which for a ball that never
+    catches him was a point 87 m off: it stopped 24 m short while he stood
+    waiting at the point. That last resort is now never aimed further
+    than the hardest ball gets to at a tap pass's pace: it is the furthest
+    point of his run it reaches, he pulls up there and has it
+    (`match/sim/through.lua` HE CANNOT BE CAUGHT). In the replay: aimed 39
+    m off, 1.3 m ahead of him, and his 74 ticks on.
   - Not changed: a throw-in, which is always for somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside

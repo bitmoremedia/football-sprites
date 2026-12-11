@@ -343,7 +343,10 @@ local AIMS = { { "30 DEG", 18, 45 }, { "20 DEG", 12, 30 }, { "40 DEG", 24, 60 },
 -- by his passing: the match's own pass.face_1 and face_10 (ticks for a passing of 1 and of
 -- 10; 105 ticks are a second), or as it was (6 ticks of facing it, whoever he is).
 -- match/sim/brains/a/face.lua TIME ON THE BALL.
-local PASS_TIMES = { { "MEDIUM", 50, 4 }, { "LONG", 80, 6 }, { "AS IT WAS" }, { "SHORT", 30, 3 } }
+-- (It opens on LONG, and LONGER is there, since the owner, the same day: "right now MEDIUM
+-- feels too fast for level 1 passing". The button's name did not change when it was pressed
+-- until then: the setting did, so what he was on is not known.)
+local PASS_TIMES = { { "LONG", 80, 6 }, { "LONGER", 120, 8 }, { "AS IT WAS" }, { "SHORT", 30, 3 }, { "MEDIUM", 50, 4 } }
 local function aim(self)
 	if self.match and not self.match.about then
 		local a = AIMS[self.aim]
@@ -595,7 +598,7 @@ local function hud(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass)
-		.. tostring(self.zones) .. tostring(self.funnel) .. tostring(self.aim)
+		.. tostring(self.zones) .. tostring(self.funnel) .. tostring(self.aim) .. tostring(self.pass_time)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
@@ -977,6 +980,14 @@ function update(self, dt)
 			replay_ended(self) -- (... and it has run)
 		end
 		hud(self)
+		if self.smoke > 0 and not about_on(self) and self.frame == math.floor(self.smoke / 2) then
+			-- (the two trials under MENU: AIM and PASS TIME, each to its next)
+			local was = { self.aim, self.pass_time }
+			command(self, "aim")
+			command(self, "pass_time")
+			assert(self.aim ~= was[1] and self.pass_time ~= was[2], "AIM and PASS TIME each go to the next")
+			print("SMOKE PASS TIME " .. PASS_TIMES[self.pass_time][1] .. " " .. tostring(self.match.st.cfg.pass.face_1))
+		end
 		if self.smoke > 0 and about_on(self) then
 			if self.frame == math.floor(self.smoke / 2) then
 				command(self, "stick") -- (as MENU's STICK asks)
@@ -996,6 +1007,10 @@ function update(self, dt)
 				self.smoke_rp.began = match_mode.replaying(self)
 			elseif self.frame == at + 12 and self.smoke_rp then
 				local was = self.match.st.tick
+				-- (a replay is played by the clock: with frames shorter than a screen's, as with
+				-- the display asleep, it may be fewer than 5 ticks in, and goes back to its first)
+				local _, first = require("play.replay").where(self.match)
+				self.smoke_rp.want = math.min(5, was - (first or was))
 				for _ = 1, 5 do
 					command(self, "rp_back")
 				end
@@ -1016,7 +1031,7 @@ function update(self, dt)
 			if self.frame >= self.smoke then
 				local rp = self.smoke_rp or {}
 				print(("ABOUT REPLAY began=%s back=%s camera=%s live_again=%s note_bytes=%s"):format(tostring(rp.began), tostring(rp.back), tostring(rp.camera), tostring(rp.same), tostring(rp.note)))
-				assert(rp.began and rp.back == 5 and rp.same and rp.note, "the replay")
+				assert(rp.began and rp.back == rp.want and rp.same and rp.note, "the replay")
 				local st = self.match.st
 				print(match_mode.report(self))
 				print(("ABOUT MENU any_way=%d bar=%.2f goal=%.2f leap_10=%.1f man=%.1f,%.1f"):format(st.cfg.sandbox.any_way, st.cfg.pitch.bar_height, st.cfg.pitch.goal_width,

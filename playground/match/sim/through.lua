@@ -146,6 +146,18 @@
 --         none at all: the surest ball.
 --     The ball leaves his foot toward the point: this is the one kick that
 --     does not leave exactly along one of his 8 facings.
+--   * HE CANNOT BE CAUGHT (the owner, 11 Dec 2026, of a replay note: "Why
+--     didn't this throughball make it to my player?"). In that replay the
+--     man was 37 m up the pitch and sprinting away: a rolling ball, however
+--     hard, closes on him only while it is faster than he is, and never got
+--     within 13 m. No point ahead of him was in time, so the ball was THE
+--     SUREST BALL: to where he "will be" when it gets there, which for a
+--     ball that never gets there was a point 87 m off, past anything it
+--     rolls to; it stopped 24 m short and he stood waiting at the point.
+--     When the surest ball's point is further than the hardest ball gets to
+--     (arriving as a tap pass does), it is the furthest point of his run up
+--     the pitch that ball still gets to instead: he is run there (the
+--     event's px, py), pulls up, and it comes to him.
 --   * HIS AIM: AHEAD OF HIM (funnel.lua's HIS AIM, a person's man only; the
 --     owner, 11 Dec 2026, of a replay note: "Why did this not pass to the
 --     player in the blue circle? The throughball at the end of the move";
@@ -1318,6 +1330,33 @@ local function last_resort()
 			end
 			px, py = q.x + side * run, q.y
 			ux, uy, dist = line_to(px, py)
+		end
+		-- HE CANNOT BE CAUGHT (see the header): a man running away up the pitch
+		-- faster than a rolling ball can close on him is never where the ball
+		-- is, and the point above is past anything it rolls to. The furthest
+		-- point of his run the hardest ball still gets to (arriving as above)
+		-- instead: he is run there and it comes to him.
+		if ux ~= nil and A_qv > 0 then
+			local reach = fsa >= 0 and fsa or s[n]
+			if dist > reach then
+				local dx, dy = q.x - A_bx, q.y - A_by
+				local h2 = reach * reach - dy * dy
+				local run = 0
+				if h2 > 0 then
+					run = sqrt(h2) - side * dx
+				end
+				if run > froom then
+					run = froom
+				end
+				if run < 0 then
+					run = 0
+				end
+				local x2, y2 = q.x + side * run, q.y
+				local ux2, uy2, dist2 = line_to(x2, y2)
+				if ux2 ~= nil then
+					px, py, ux, uy, dist = x2, y2, ux2, uy2, dist2
+				end
+			end
 		end
 		if ux ~= nil then
 			base = arriving(s, n, most, dist, fsa)
