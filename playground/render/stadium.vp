@@ -1,7 +1,7 @@
 #version 140
 
 // The stadium (play/stadium.lua, put in its meshes by main/match_mode.lua): the boards, the
-// stands, the fans, the pylons. Its corners are this world's places already (z up), made
+// stands, the fans. Its corners are this world's places already (z up), made
 // once and never moved; each says which of stadium.fp's colours it is.
 
 in highp vec4 position;

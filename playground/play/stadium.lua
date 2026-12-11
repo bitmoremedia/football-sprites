@@ -1,5 +1,5 @@
 -- The stadium round the match's pitch (a spike, branch stadium-spike): advertising boards,
--- stands full of fans in the two sides' colours, and floodlight pylons. Pure Lua, no
+-- and stands full of fans in the two sides' colours. (No floodlights: no ground has them.) Pure Lua, no
 -- engine: main/match_mode.lua puts what this makes into the stadium's meshes
 -- (render/stadium.*), and luajit can run it for a count.
 --
@@ -16,7 +16,7 @@
 -- and are made this world's by k, as the goals are (tools/export_goal.lua). The world
 -- has z up and the pitch running along y.
 --
--- What it makes: two lists of triangles, `frame` (the boards, the stands, the pylons: its
+-- What it makes: two lists of triangles, `frame` (the boards and the stands: its
 -- shadow is thrown on the grass) and `crowd` (the fans, who throw none: theirs would
 -- fall on the stand).
 --
@@ -56,10 +56,6 @@ M.PARAPET = 1.1         -- the front wall stands this much above the first row (
 M.BACK = 2.4            -- the wall above the back row
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.CHUNKS = 32           -- the fans are in this many blocks, shared among the sections by how many fans each has (only those in the picture are drawn)
-M.PYLON = 80            -- a floodlight pylon: how tall,
-M.MAST = 1.6            -- how thick its mast,
-M.LAMPS = { 13, 1.5, 7 } -- and its bank of lamps: wide, deep, tall
-M.PYLON_OUT = 3         -- how far out past the backs of the stands at its corner it stands
 
 -- The colour slots (render/stadium.fp's colours[]; main/match_mode.lua fills the first four
 -- from the two sides' kits, so the fans wear the colours of whoever is playing)
@@ -74,7 +70,7 @@ M.SLOTS = {
 	"navy", "olive", "brown", "wine", "denim",  -- and a few in muted colours
 	"coat",                                    -- a fan in a coat, not a shirt
 	"tread", "nose", "riser", "seat", "wall", "clad", -- the terraces, and the cladding on their backs
-	"steel", "lamp",                           -- the pylons, and the boards' tops and backs
+	"steel",                                   -- the boards' tops and backs
 	"ad1", "ad2", "ad3",                       -- the boards' adverts besides the sides' colours
 }
 local S = {}
@@ -93,7 +89,7 @@ M.COLOURS = {
 	navy = { 0.20, 0.24, 0.34 }, olive = { 0.36, 0.38, 0.25 }, brown = { 0.40, 0.29, 0.20 }, wine = { 0.38, 0.19, 0.21 }, denim = { 0.30, 0.38, 0.50 },
 	coat = { 0.22, 0.24, 0.28 },
 	tread = { 0.30, 0.31, 0.33 }, nose = { 0.30, 0.31, 0.33 }, riser = { 0.26, 0.27, 0.29 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
-	steel = { 0.30, 0.32, 0.34 }, lamp = { 1.0, 0.96, 0.78 },
+	steel = { 0.30, 0.32, 0.34 },
 	ad1 = { 0.98, 0.80, 0.18 }, ad2 = { 0.12, 0.14, 0.16 }, ad3 = { 0.15, 0.62, 0.42 },
 }
 
@@ -443,20 +439,6 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 0.4 * k, h, { out = S.home2 })
 end
 
--- A floodlight pylon at x, y, its lamps turned to face the way (fx, fy)
-local function pylon(m, x, y, k)
-	local f = side(0, 1, 0, 0, 1)
-	local w = M.MAST * k / 2
-	local h = M.PYLON * k
-	local L = M.LAMPS
-	box(m, f, x - w, x + w, y - w, y + w, 0, h - L[3] * k * 0.5, { top = S.steel, inside = S.steel, out = S.steel, a0 = S.steel, a1 = S.steel })
-	-- the bank of lamps, square to the pitch's length (the match's camera looks along it)
-	local lw, ld, lh = L[1] * k / 2, L[2] * k / 2, L[3] * k
-	local sy = y > 0 and -1 or 1 -- (its lamps face the pitch)
-	box(m, f, x - lw, x + lw, y - ld, y + ld, h - lh, h, { top = S.steel, a0 = S.steel, a1 = S.steel,
-		inside = sy < 0 and S.lamp or S.steel, out = sy > 0 and S.lamp or S.steel })
-end
-
 -- THE SECTIONS OF A GROUND (play/grounds.lua) round a pitch whose boards are X to either
 -- side and Y to either end: every stretch of stand it has, in the order they are
 -- numbered. Each is { n (its number: its fans' seeds), name, f (its frame: see side), a0,
@@ -531,7 +513,7 @@ end
 --- The stadium for a match's pitch, or any part of it: geom is the match's (S.st.geom), k
 -- makes its metres this world's. Returns { frame, crowd, chunks, grass = {x, y},
 -- stands = {x, y}, outer = {x, y} }:
---   frame   the boards, the stands, the pylons (a mesh: {P, C, n}, n
+--   frame   the boards and the stands (a mesh: {P, C, n}, n
 --           how many corners it has), if opts.frame
 --   crowd   the fans, in BLOCKS (each section in so many along its length, so that only
 --           those in the picture need be drawn): crowd[i] is block i's mesh, for each
@@ -609,16 +591,6 @@ function M.build(geom, k, opts)
 		end
 		if frame or any then
 			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L)
-		end
-	end
-	-- a pylon behind each corner: out past the backs of the two stands that corner is
-	-- between (so that its mast, drawn up the screen, is beside the side's stand and not
-	-- across its fans)
-	if frame and ground.pylons then
-		local out = M.PYLON_OUT * k
-		for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
-			local by, at_end = secs[c[1] > 0 and "left" or "right"], secs[c[2] > 0 and "near" or "far"]
-			pylon(frame, c[1] * (sx + (by and by.L.depth or 0) + out), c[2] * (sy + (at_end and at_end.L.depth or 0) + out), k)
 		end
 	end
 	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }

@@ -21,8 +21,6 @@
 --   "open": nothing, the four stands are four buildings. (To come: "round", the two
 --   stands joined by one that goes round the corner, its rows curved.)
 --
--- and what stands about it: its floodlight pylons.
---
 -- Sizes are the match's metres (a man is 2.69 tall), as play/stadium.lua's are.
 local M = {}
 
@@ -46,7 +44,7 @@ M.STANDS = {
 }
 
 M.GROUNDS = {
-	-- four stands of one tier, the corners open, a pylon in each (what the spike has had)
+	-- four stands of one tier, the corners open (what the spike has had)
 	four_stands = {
 		far = { stand = "terrace", fans = "home" },
 		near = { stand = "terrace", fans = "away" },
@@ -54,16 +52,14 @@ M.GROUNDS = {
 		left = { stand = "terrace", fans = "home", away = 0.2 },
 		right = { stand = "terrace", fans = "home", away = 0.2 },
 		corners = "open",
-		pylons = true,
 	},
 	-- TWO TO TRY THE BUILDING WITH (no one's ground: for pictures, tools/shot.mjs stadium=).
 	-- A small club's: one short stand at the halfway line, a few rows behind one goal,
-	-- nothing on the other two sides, no floodlights worth the name
+	-- nothing on the other two sides
 	small = {
 		far = { stand = "low", fans = "home" },
 		right = { stand = "low", fans = "home", span = { 0.3, 0.7 } },
 		corners = "open",
-		pylons = false,
 	},
 	-- A big club's: two tiers along both sides, a tall home end
 	big = {
@@ -72,7 +68,6 @@ M.GROUNDS = {
 		left = { stand = "two_tier", fans = "home", away = 0.15 },
 		right = { stand = "two_tier", fans = "home" },
 		corners = "open",
-		pylons = true,
 	},
 }
 
