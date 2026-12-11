@@ -38,9 +38,9 @@ local function juggling(seed, touches)
 	return sc
 end
 
-T.test("the numbers: two seconds of the match's ticks standing with it", function()
+T.test("the numbers: one second of the match's ticks standing with it", function()
 	T.eq(D.juggle, 1)
-	T.eq(AFTER, 210)
+	T.eq(AFTER, 105)
 end)
 
 T.test("left standing with a ball that was in play he flicks it up after juggle_after ticks, and keeps it up", function()

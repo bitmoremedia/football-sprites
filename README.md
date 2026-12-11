@@ -539,7 +539,7 @@ played by these footballers.
   - A first go that brought the ball to him instead (he "drags it in" from
     2.2 m) was tried and dropped.
 - Your man does keepie-uppies when you leave him standing with the ball for
-  two seconds (the owner, 10 Dec 2026: "if a player has the ball at their
+  one second (the owner, 10 Dec 2026, who first asked for three, then two, then on 11 Dec one: "if a player has the ball at their
   feet without moving in a direction, and while the ball is in play (not a
   kick off etc) can they start doing keepie uppies? and they break out of it
   when a direction is pushed"; then: "it needs to happen on a delay. it will

@@ -146,7 +146,7 @@
 --   direction, and while the ball is in play (not a kick off etc) can they
 --   start doing keepie uppies? and they break out of it when a direction is
 --   pushed"; then: "it needs to happen on a delay. it will be very rare in a
---   game - maybe after 3 seconds of not moving [then: 2 seconds]. also we should let them knee
+--   game - maybe after 3 seconds of not moving [then: 2 seconds; then: 1]. also we should let them knee
 --   and header it. and if they press shoot then volley [it] the direction
 --   they are facing"). A person's man who has stopped with a ball that was
 --   in play (he ran with it, or it came to him moving: not one put down for
