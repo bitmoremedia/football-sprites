@@ -19,8 +19,13 @@ local gameview = require("play.gameview")
 local kick = require("play.kick")
 local data = require("doll.rig_data")
 local stadium = require("play.stadium")
+local grounds = require("play.grounds")
 
 local M = {}
+
+-- Where the match is played: one of play/grounds.lua's GROUNDS, by name (nil: its default).
+-- (To come: the home side's own ground.)
+M.ground = nil
 
 local GROUND = "/ground#model"
 -- A REPLAY (play/replay.lua: the match itself put back and played again) is run at one of
@@ -99,7 +104,8 @@ local function nets(S, u)
 	end
 end
 
--- THE STADIUM (play/stadium.lua): built once for a pitch's size and kept, its boards on
+-- THE STADIUM (play/stadium.lua): the ground the match is played at (M.ground: one of
+-- play/grounds.lua's, by name), built once for a pitch's size and kept, its boards on
 -- the match's walls; its fans in the two sides' colours (KITS: home and away). Off when
 -- no match is on. The grass beyond the boards is the ground round a stadium's pitch
 -- (render/ground.fp's stadium).
@@ -145,11 +151,11 @@ end
 
 -- One block of fans, part "seen" or "unseen": counted, then made straight into a buffer of
 -- that size
-local function block(g, k, i, part)
+local function block(g, k, i, part, ground)
 	local blocks = { [i] = true }
-	local n = stadium.build(g, k, { part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
+	local n = stadium.build(g, k, { ground = ground, part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
 	local buf = buffer.create(math.max(n, 3), STREAMS)
-	stadium.build(g, k, { part = part, blocks = blocks, pause = pause,
+	stadium.build(g, k, { ground = ground, part = part, blocks = blocks, pause = pause,
 		sinks = { [i] = { P = buffer.get_stream(buf, hash("position")), C = buffer.get_stream(buf, hash("slot")) } } })
 	return buf, n
 end
@@ -196,10 +202,10 @@ end
 
 -- The fans, made between frames: every block as the match's camera sees them, the one
 -- it most wants first each time; then the rest of each
-local function make_fans(self, g, k)
+local function make_fans(self, g, k, ground)
 	local st, ready = self.stadium_at, self.stadium_ready
 	local c = self.stadium_cost
-	for _ = 1, stadium.CHUNKS do
+	for _ = 1, #st.chunks do
 		local view, best, far = self.stadium_view, nil, math.huge
 		local vx, vy = view and view.cx or 0, view and view.cy or 0
 		for i, b in ipairs(st.chunks) do
@@ -213,7 +219,7 @@ local function make_fans(self, g, k)
 				end
 			end
 		end
-		local buf, n = block(g, k, best, "seen")
+		local buf, n = block(g, k, best, "seen", ground)
 		resource.set_buffer(go.get(CROWD[best], "vertices"), buf)
 		ready[best] = true
 		c.seen = c.seen + n
@@ -222,8 +228,8 @@ local function make_fans(self, g, k)
 		end
 	end
 	c.seen_frames = c.frames
-	for i = 1, stadium.CHUNKS do
-		local buf, n = block(g, k, i, "unseen")
+	for i = 1, #st.chunks do
+		local buf, n = block(g, k, i, "unseen", ground)
 		self.stadium_more_bufs[i] = buf
 		c.unseen = c.unseen + n
 		if rush then
@@ -236,19 +242,25 @@ end
 
 local function stadium_on(self, S)
 	local g = S.st.geom
-	local key = ("%.4f %.4f %.4f"):format(g.wall_x, g.wall_y, S.k)
+	local _, ground = grounds.at(M.ground)
+	local key = ("%s %.4f %.4f %.4f"):format(ground, g.wall_x, g.wall_y, S.k)
 	if self.stadium_key ~= key then
 		local began = now()
-		local st = stadium.build(g, S.k, { frame = true, blocks = {} })
+		local st = stadium.build(g, S.k, { ground = ground, frame = true, blocks = {} })
 		fill(STADIUM.frame, st.frame)
-		print(("STADIUM %d corners, made in %.0f ms"):format(st.frame.n, (now() - began) * 1000))
+		print(("STADIUM %s: %d corners, made in %.0f ms"):format(ground, st.frame.n, (now() - began) * 1000))
+		-- (no block of the last ground's fans is left on)
+		for i = 1, stadium.CHUNKS do
+			shown(self, CROWD[i], false)
+			shown(self, MORE[i], false)
+		end
 		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, chunks = st.chunks }
 		self.stadium_ready, self.stadium_more_bufs, self.stadium_more_sent = {}, {}, {}
 		self.stadium_cost = { frames = 0, most = 0, seen = 0, unseen = 0 }
 		self.stadium_view = nil
 		local k = S.k
 		self.stadium_job = coroutine.create(function()
-			make_fans(self, g, k)
+			make_fans(self, g, k, ground)
 		end)
 	end
 	local st = self.stadium_at

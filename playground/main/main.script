@@ -46,6 +46,7 @@
 --          one posed every frame, running on the spot. The name bar then says what a frame
 --          costs: for finding out what a phone can carry (dolls=22 is a match's worth)
 --   ground = 0   with dolls: do not look for the ground under each (to see what that costs)
+--   stadium  a match at that one of play/grounds.lua's grounds, by name (for pictures)
 --   menu = 1   open with the menu open (for pictures of it)
 --   kick = 1   open on kicking                 punt = 1     a held kick is the punt
 --   demo   with kick = 1: the pad plays by itself: pass, shot, volley or miss (standing),
@@ -851,6 +852,7 @@ function init(self)
 	-- taller again; the view on the far end's area, 1, on the far goal, 2, or the near one, 3)
 	self.goal_size, self.goal_tall = cfg("goal", nil), cfg("tall", nil)
 	self.match_end = cfg("end", 0)
+	match_mode.ground = cfg("stadium", nil) -- (for pictures: the match at that one of play/grounds.lua's grounds, by name)
 	if cfg("look_x", nil) or cfg("look_y", nil) then -- (for pictures, tools/shot.mjs: the match's camera on this place)
 		self.look_at = { cfg("look_x", 0), cfg("look_y", 0) }
 	end

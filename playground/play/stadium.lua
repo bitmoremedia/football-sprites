@@ -1,7 +1,12 @@
 -- The stadium round the match's pitch (a spike, branch stadium-spike): advertising boards,
--- four stands of terraces full of fans in the two sides' colours, and a floodlight pylon at
--- each corner. Pure Lua, no engine: main/match_mode.lua puts what this makes into the
--- stadium's meshes (render/stadium.*), and luajit can run it for a count.
+-- stands full of fans in the two sides' colours, and floodlight pylons. Pure Lua, no
+-- engine: main/match_mode.lua puts what this makes into the stadium's meshes
+-- (render/stadium.*), and luajit can run it for a count.
+--
+-- WHICH STADIUM IS A GROUND'S (play/grounds.lua): what stands it has on which sides, each
+-- stand's tiers, what is in its corners. This builds whichever it is given, in SECTIONS:
+-- a section is one stretch of stand (a side's; to come, a corner's, round it), built from
+-- its shape's tiers along its own path. Nothing here knows any one ground.
 --
 -- WHERE IT STANDS IS THE MATCH'S. The boards stand on the match's own walls (its
 -- geom.wall_x and wall_y, cfg pitch.margin past the lines): the ball comes back off
@@ -26,6 +31,8 @@
 -- into M.SLOTS). A triangle's corners go round anticlockwise seen from outside, so the
 -- render script's culling hides its back. No normals: render/stadium.fp works a flat
 -- face's out of how its place changes across the screen.
+local grounds = require("play.grounds")
+
 local M = {}
 
 -- (the match's metres)
@@ -34,29 +41,25 @@ M.BOARD_H = 1.4         -- the boards: how high,
 M.BOARD_D = 0.3         -- how thick,
 M.PANEL = 7.0           -- and how long one advert is
 M.FRONT = 2.0           -- a stand's front wall, up to its first row
-M.RUN = 1.1             -- how deep a row is: a sat fan, from his knees to his back, with nothing between
--- The stands' rows: how many, and how much higher each is than the one in front. The
--- match's camera looks at the far stand (-y) as its rows climb away, so they open out up
--- the screen; it looks down the near stand's (+y) as they climb towards it, so they close
--- up. The near stand is shallower and has more rows: on the screen it is as deep as the
--- far one (each row 0.66 x 1.1 - 0.75 x 0.2 up the screen, where the far's are 0.66 x 1.1
--- + 0.75 x 0.78: 24 of these are about as deep as 11 of those).
--- The near stand's rows are deeper as well (room for his legs in front of each fan): its
--- camera looks at the fans' backs, over each one's head to the row in front, and a row as
--- deep as a fan would show only the backs of their heads. In a deeper row it shows their
--- shirts too, as in the far stand.
-M.SIDE = { rows = 11, rise = 0.78, run = M.RUN }
-M.FAR = { rows = 11, rise = 0.78, run = M.RUN }
-M.NEAR = { rows = 13, rise = 0.2, run = 1.8 }
+-- A STAND'S ROWS ON THE SCREEN (why play/grounds.lua builds the near end's another way).
+-- The match's camera looks at the far stand (-y) as its rows climb away, so they open out
+-- up the screen: each row 0.66 of its run + 0.75 of its rise. It looks down the near
+-- stand's (+y) as they climb towards it, so they close up: 0.66 of its run - 0.75 of its
+-- rise. So the near stand's rows are shallower and there are more of them (13 of 0.2 up
+-- and 1.8 deep are about as deep on the screen as 11 of 0.78 up and 1.1 deep), and deeper
+-- (room for his legs in front of each fan): its camera looks at the fans' backs, over each
+-- one's head to the row in front, and a row as deep as a fan would show only the backs of
+-- their heads.
+M.LIFT = 2.6            -- a tier behind another: its first row this much above that one's last, if its shape does not say
+M.TIER_WALL = 0.25      -- how thick a tier's front wall is
 M.PARAPET = 1.1         -- the front wall stands this much above the first row (to his hands)
 M.BACK = 2.4            -- the wall above the back row
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
-M.SPLIT = 8             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
-M.CHUNKS = 4 * M.SPLIT
+M.CHUNKS = 32           -- the fans are in this many blocks, shared among the sections by how many fans each has (only those in the picture are drawn)
 M.PYLON = 80            -- a floodlight pylon: how tall,
 M.MAST = 1.6            -- how thick its mast,
 M.LAMPS = { 13, 1.5, 7 } -- and its bank of lamps: wide, deep, tall
-M.PYLON_OUT = 3         -- how far out past the stands' corner it stands
+M.PYLON_OUT = 3         -- how far out past the backs of the stands at its corner it stands
 
 -- The colour slots (render/stadium.fp's colours[]; main/match_mode.lua fills the first four
 -- from the two sides' kits, so the fans wear the colours of whoever is playing)
@@ -350,43 +353,79 @@ local function whose(who, t)
 	return who
 end
 
--- One stand: a0 to a1 along its side, its rows rising away from the pitch, full of fans
--- (`who`: whose), the fans in `crowd` (its M.SPLIT blocks, first to last along it) and the
--- rest in `frame`
-local function stand(frame, crowd, f, a0, a1, k, who, n, pause, shape)
-	local run, rise, front = shape.run * k, shape.rise * k, M.FRONT * k
-	local rows = shape.rows
-	local top = front + (rows - 1) * rise
-	-- the front wall, up past the first row to hide the front row's legs, with a band of
-	-- its fans' colour along its top
-	if frame then
-		local h, t = front + M.PARAPET * k, 0.25 * k
-		local band = S[whose(who, 0.5)]
-		box(frame, f, a0, a1, -t, 0, 0, h - 0.3 * k, { inside = S.wall, out = S.wall, a0 = S.wall, a1 = S.wall })
-		box(frame, f, a0, a1, -t, 0, h - 0.3 * k, h, { top = S.wall, inside = band, out = S.wall, a0 = band, a1 = band })
+-- A stand's tiers as they are built, from its shape (play/grounds.lua), in this world's
+-- sizes. For each tier: d (how far back from the stand's front its rows begin), z (its
+-- first row's step), base (what it stands on: the ground, or the back row of the tier in
+-- front), walk (the walkway before it), rows, rise, run, row0 (how many rows are in front
+-- of its first). And of the whole stand: depth (how far back it reaches, its back wall
+-- with it), top (its back row's step) and rows (how many in all).
+local function layout(shape, k)
+	local tiers, d, z, rows = {}, 0, 0, 0
+	for t, tier in ipairs(shape.tiers) do
+		local T = { rows = tier.rows, rise = tier.rise * k, run = tier.run * k, base = z, row0 = rows, walk = 0 }
+		if t == 1 then
+			T.z = (shape.front or M.FRONT) * k
+		else
+			T.walk = (tier.walk or 0) * k
+			d = d + T.walk + M.TIER_WALL * k
+			T.z = z + (tier.lift or M.LIFT) * k
+		end
+		T.d = d
+		d = d + T.rows * T.run
+		z = T.z + (T.rows - 1) * T.rise
+		rows = rows + T.rows
+		tiers[t] = T
 	end
+	return { tiers = tiers, depth = d + 0.3 * k, top = z, rows = rows }
+end
+
+-- ONE SECTION OF STAND, straight: a0 to a1 along its side, its tiers (L: layout's) rising
+-- away from the pitch one behind another, full of fans (`who`: whose). The fans go in
+-- `crowd` (its nb blocks, first to last along it; a block not asked for is nil) and the
+-- rest in `frame`. n is its number: its fans' seeds.
+local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
+	local wt = M.TIER_WALL * k
+	local band = S[whose(who, 0.5)]
 	local seats = math.floor((a1 - a0) / (M.SEAT * k))
 	local pitch = (a1 - a0) / seats
-	for i = 0, rows - 1 do
-		local d0, d1, z = i * run, (i + 1) * run, front + i * rise
-		local z0 = i == 0 and 0 or z - rise
+	for _, T in ipairs(L.tiers) do
+		local run, rise = T.run, T.rise
 		if frame then
-			-- a row's step: its riser and its tread, and its two ends
-			box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
-			box(frame, f, a0, a1, d0, d1, z, z, { top = S.tread })
-			-- (and the stand under it, down to the ground at its ends)
-			box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
+			local w0 = T.d - wt
+			-- the walkway in front of it, level with the back row of the tier in front
+			if T.walk > 0 then
+				box(frame, f, a0, a1, w0 - T.walk, w0, T.base, T.base, { top = S.tread })
+				box(frame, f, a0, a1, w0 - T.walk, w0, 0, T.base, { a0 = S.wall, a1 = S.wall })
+			end
+			-- its front wall, up past its first row to hide the front row's legs, with a band
+			-- of its fans' colour along its top
+			local h = T.z + M.PARAPET * k
+			local lo = h - 0.3 * k
+			box(frame, f, a0, a1, w0, T.d, T.base, lo, { inside = S.wall, out = S.wall })
+			box(frame, f, a0, a1, w0, T.d, 0, lo, { a0 = S.wall, a1 = S.wall })
+			box(frame, f, a0, a1, w0, T.d, lo, h, { top = S.wall, inside = band, out = S.wall, a0 = band, a1 = band })
 		end
-		-- the places along it, a fan in every one (in his block)
-		for j = 0, seats - 1 do
-			local a = a0 + (j + 0.5) * pitch
-			local t = (a - a0) / (a1 - a0)
-			local block = crowd[math.min(M.SPLIT, math.floor(t * M.SPLIT) + 1)]
-			if block then
-				seat_seed(n, i, j)
-				fan(block, f, a, d0, z, k, rnd, whose(who, t), run)
-				if pause then
-					pause()
+		for i = 0, T.rows - 1 do
+			local d0, d1, z = T.d + i * run, T.d + (i + 1) * run, T.z + i * rise
+			local z0 = i == 0 and T.base or z - rise
+			if frame then
+				-- a row's step: its riser and its tread, and its two ends
+				box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
+				box(frame, f, a0, a1, d0, d1, z, z, { top = S.tread })
+				-- (and the stand under it, down to the ground at its ends)
+				box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
+			end
+			-- the places along it, a fan in every one (in his block)
+			for j = 0, seats - 1 do
+				local a = a0 + (j + 0.5) * pitch
+				local u = (a - a0) / (a1 - a0)
+				local block = crowd[math.min(nb, math.floor(u * nb) + 1)]
+				if block then
+					seat_seed(n, T.row0 + i, j)
+					fan(block, f, a, d0, z, k, rnd, whose(who, u), run)
+					if pause then
+						pause()
+					end
 				end
 			end
 		end
@@ -395,15 +434,13 @@ local function stand(frame, crowd, f, a0, a1, k, who, n, pause, shape)
 		return
 	end
 	-- the back wall, above the back row and down behind the stand
-	local d = rows * run
+	local d = L.depth - 0.3 * k
 	-- (clad outside, with a band of its fans' colour along the top)
-	local h = top + M.BACK * k
-	local band = S[whose(who, 0.5)]
+	local h = L.top + M.BACK * k
 	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h, { top = S.wall, inside = S.wall, a0 = S.wall, a1 = S.wall })
 	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h - 1.6 * k, { out = S.clad })
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 1.6 * k, h - 0.4 * k, { out = band })
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 0.4 * k, h, { out = S.home2 })
-	return d + 0.3 * k, top + M.BACK * k
 end
 
 -- A floodlight pylon at x, y, its lamps turned to face the way (fx, fy)
@@ -420,18 +457,92 @@ local function pylon(m, x, y, k)
 		inside = sy < 0 and S.lamp or S.steel, out = sy > 0 and S.lamp or S.steel })
 end
 
+-- THE SECTIONS OF A GROUND (play/grounds.lua) round a pitch whose boards are X to either
+-- side and Y to either end: every stretch of stand it has, in the order they are
+-- numbered. Each is { n (its number: its fans' seeds), name, f (its frame: see side), a0,
+-- a1 (along it), who (whose fans: see whose), L (its tiers: layout's), fans (how many),
+-- first, blocks (which of the fans' blocks are its: `blocks` of them from `first`) }.
+-- The four sides are numbered 1 to 4 (to come: the corners, 5 to 8, each round its own).
+-- The match's camera looks along -y with +x to its left: far is -y, left +x.
+local SIDES = { "left", "right", "near", "far" }
+local WHOLE = { 0, 1 }
+function M.sections(ground, X, Y, k)
+	local gap = M.GAP * k
+	local sx, sy = X + gap, Y + gap -- (where the stands' fronts are)
+	-- (each side's frame, how far it is to either end of it, and which way along it is
+	-- down or across the screen: a span is said top to bottom, or left to right)
+	local at = {
+		left = { f = side(sx, 0, 1, 1, 0), half = sy, way = 1 },
+		right = { f = side(sx, 0, -1, -1, 0), half = sy, way = -1 },
+		near = { f = side(sy, 1, 0, 0, 1), half = sx, way = -1 },
+		far = { f = side(sy, -1, 0, 0, -1), half = sx, way = 1 },
+	}
+	-- (the away fans' end, if they have one: near, +y, or far)
+	local away_y = ground.near and ground.near.fans == "away" and 1 or ground.far and ground.far.fans == "away" and -1 or nil
+	local secs = {}
+	for n, name in ipairs(SIDES) do
+		local g = ground[name]
+		if g then
+			local s = at[name]
+			local span = g.span or WHOLE
+			local a0, a1 = (2 * span[1] - 1) * s.half * s.way, (2 * span[2] - 1) * s.half * s.way
+			if a0 > a1 then
+				a0, a1 = a1, a0
+			end
+			-- (a side stand's away fans: that much of it, at their end)
+			local fans, share, who = g.fans or "home", g.away, nil
+			if share and away_y and s.f.uy ~= 0 then
+				local last = s.f.uy * away_y > 0 -- (their end is where it ends, not where it begins)
+				who = function(u)
+					if last then
+						return u > 1 - share and "away" or fans
+					end
+					return u < share and "away" or fans
+				end
+			end
+			local L = layout(grounds.shape(g.stand, name), k)
+			secs[#secs + 1] = { n = n, name = name, f = s.f, a0 = a0, a1 = a1, who = who or fans, L = L,
+				fans = math.floor((a1 - a0) / (M.SEAT * k)) * L.rows, blocks = 1 }
+		end
+	end
+	-- the fans' blocks shared among them: one each, then each of the rest to whichever
+	-- has the most fans to a block
+	for _ = #secs + 1, M.CHUNKS do
+		local most
+		for _, s in ipairs(secs) do
+			if not most or s.fans / s.blocks > most.fans / most.blocks then
+				most = s
+			end
+		end
+		if not most then
+			break
+		end
+		most.blocks = most.blocks + 1
+	end
+	local first = 1
+	for _, s in ipairs(secs) do
+		s.first = first
+		first = first + s.blocks
+		secs[s.name] = s
+	end
+	return secs, sx, sy
+end
+
 --- The stadium for a match's pitch, or any part of it: geom is the match's (S.st.geom), k
 -- makes its metres this world's. Returns { frame, crowd, chunks, grass = {x, y},
 -- stands = {x, y}, outer = {x, y} }:
 --   frame   the boards, the stands, the pylons (a mesh: {P, C, n}, n
 --           how many corners it has), if opts.frame
---   crowd   the fans, in BLOCKS (each stand in M.SPLIT along its length, so that only
+--   crowd   the fans, in BLOCKS (each section in so many along its length, so that only
 --           those in the picture need be drawn): crowd[i] is block i's mesh, for each
 --           block asked for
---   chunks  where each block is: chunks[i] = { x0, x1, y0, y1, top }
+--   chunks  where each block is: chunks[i] = { x0, x1, y0, y1, top } (as many as the
+--           ground has blocks: M.CHUNKS, or none if it has no stand)
 --   grass   how far out the boards' inside is, to either side (x) and either end (y);
 --           stands, where the stands' fronts are; outer, how far the stands reach
 -- opts (all may be left out):
+--   ground  which ground (play/grounds.lua): its name, or the ground itself (left out:
+--           the default one)
 --   part    "seen" (the default: the fans as the match's camera sees them) or "unseen"
 --           (the rest of the same fans)
 --   frame   true: make the frame too
@@ -443,6 +554,7 @@ end
 --           through while the match is played); or false: only counted
 function M.build(geom, k, opts)
 	opts = opts or {}
+	local ground = type(opts.ground) == "table" and opts.ground or grounds.at(opts.ground)
 	local part, sinks = opts.part or "seen", opts.sinks
 	local frame = opts.frame and mesh() or nil
 	local crowd = {}
@@ -459,11 +571,6 @@ function M.build(geom, k, opts)
 	local pause = opts.pause
 	-- (the match's x is along its length: this world's y)
 	local X, Y = geom.wall_y * k, geom.wall_x * k
-	local gap = M.GAP * k
-	local function depth(shape) -- (how far back a stand reaches from its front)
-		return (shape.rows * shape.run + 0.3) * k
-	end
-	local deep, far, near = depth(M.SIDE), depth(M.FAR), depth(M.NEAR)
 	-- the boards, on the walls
 	if frame then
 		boards(frame, side(X, 0, 1, 1, 0), -Y, Y, k, 0)
@@ -471,51 +578,50 @@ function M.build(geom, k, opts)
 		boards(frame, side(Y, 1, 0, 0, 1), -X, X, k, 5)
 		boards(frame, side(Y, -1, 0, 0, -1), -X, X, k, 1)
 	end
-	-- The stands: the two along the sides run the stadium's whole length, into its corners;
-	-- the two at the ends fit between them. The home side's fans fill one end and both
-	-- sides but for a corner of each by the other end, where the away side's are, and
-	-- that end.
-	local sx, sy = X + gap, Y + gap -- (where their fronts are)
-	local away_end = function(t) -- (along a side stand: its last fifth, at the away end, is theirs)
-		return t > 0.8 and "away" or "home"
-	end
+	-- The stands: each side's is as long as the pitch and the ground round it, from one
+	-- end stand's front to the other's (and an end's, from one side stand's front to the
+	-- other's): so at each corner of the ground there is a square that neither is in.
+	local secs, sx, sy = M.sections(ground, X, Y, k)
 	local chunks = {}
-	local function one(n, f, a0, a1, who, shape)
-		local reach = depth(shape)
-		local high = (M.FRONT + (shape.rows - 1) * shape.rise + 2.3) * k -- (as high as a fan's head in the back row)
-		local blocks = {}
-		for g = 1, M.SPLIT do
-			local i = (n - 1) * M.SPLIT + g
+	local out_x, out_y = 0, 0
+	for _, s in ipairs(secs) do
+		local f, a0, a1, L = s.f, s.a0, s.a1, s.L
+		local high = L.top + 2.3 * k -- (as high as a fan's head in the back row)
+		local blocks, any = {}, false
+		for g = 1, s.blocks do
+			local i = s.first + g - 1
 			blocks[g] = crowd[i]
+			any = any or crowd[i] ~= nil
 			-- (where the block is: its corners on the ground, from the stand's front to its back)
-			local b0, b1 = a0 + (a1 - a0) * (g - 1) / M.SPLIT, a0 + (a1 - a0) * g / M.SPLIT
+			local b0, b1 = a0 + (a1 - a0) * (g - 1) / s.blocks, a0 + (a1 - a0) * g / s.blocks
 			local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = high }
-			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, reach }, { b1, reach } }) do
+			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, L.depth }, { b1, L.depth } }) do
 				local x = ad[1] * f.ux + (f.front + ad[2]) * f.ox
 				local y = ad[1] * f.uy + (f.front + ad[2]) * f.oy
 				c.x0, c.x1, c.y0, c.y1 = math.min(c.x0, x), math.max(c.x1, x), math.min(c.y0, y), math.max(c.y1, y)
 			end
 			chunks[i] = c
 		end
-		if frame or next(blocks) then
-			stand(frame, blocks, f, a0, a1, k, who, n, pause, shape)
+		if f.ox ~= 0 then
+			out_x = math.max(out_x, L.depth)
+		else
+			out_y = math.max(out_y, L.depth)
+		end
+		if frame or any then
+			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L)
 		end
 	end
-	-- (the side stands run from the far stand's back, -y, to the near one's, +y)
-	one(1, side(sx, 0, 1, 1, 0), -(sy + far), sy + near, away_end, M.SIDE)
-	one(2, side(sx, 0, -1, -1, 0), -(sy + near), sy + far, function(t)
-		return t < 0.2 and "away" or "home"
-	end, M.SIDE)
-	one(3, side(sy, 1, 0, 0, 1), -sx, sx, "away", M.NEAR)
-	one(4, side(sy, -1, 0, 0, -1), -sx, sx, "home", M.FAR)
-	-- a pylon behind each corner
-	local px = sx + deep + M.PYLON_OUT * k
-	for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
-		if frame then
-			pylon(frame, c[1] * px, c[2] > 0 and sy + near + M.PYLON_OUT * k or -(sy + far + M.PYLON_OUT * k), k)
+	-- a pylon behind each corner: out past the backs of the two stands that corner is
+	-- between (so that its mast, drawn up the screen, is beside the side's stand and not
+	-- across its fans)
+	if frame and ground.pylons then
+		local out = M.PYLON_OUT * k
+		for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
+			local by, at_end = secs[c[1] > 0 and "left" or "right"], secs[c[2] > 0 and "near" or "far"]
+			pylon(frame, c[1] * (sx + (by and by.L.depth or 0) + out), c[2] * (sy + (at_end and at_end.L.depth or 0) + out), k)
 		end
 	end
-	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + deep, sy + math.max(far, near) } }
+	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }
 end
 
 return M
