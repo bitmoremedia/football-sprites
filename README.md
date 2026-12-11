@@ -893,6 +893,7 @@ luajit test/view_spec.lua                          # the game's view: the grass 
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
+luajit test/spread_spec.lua                        # the low through balls judged a search a tick: never two on one, every round to its end, the same seed the same match, and all at once again with the spread off
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match

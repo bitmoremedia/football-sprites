@@ -222,6 +222,23 @@
 --   second judgement of his lines (lf: the tick they were first judged;
 --   a brain's next look at a new man on the ball comes after it), the high
 --   balls every time (while wc is not him, neither is read).
+--   THE LOW BALLS ARE SPREAD OVER THE TICKS (this repo's, 11 Dec 2026; the
+--   owner: "we should avoid those spikes ... spreading it out"; on an older
+--   iPad the tick that judged all eight took 20 to 35 ms, two frames gone,
+--   every sixth tick a man had the ball). With perceive.through_spread
+--   above 0 a round of them is judged a facing after another, no more than
+--   that many of their searches in a tick, on the ticks from the one they
+--   fall due: wn = the facing the round has come to (0 = no round under
+--   way), wr = the carrier it is for. A facing whose ball needs no search
+--   (nobody it is for, the same man as a facing before it, only back) costs
+--   nothing and is judged with the one before it. wtk is then the tick the
+--   round began (the next falls due through_every_lines judgements of his
+--   lines after it, or when this one is done if that is later), and each
+--   facing has the tick it was judged and the ball's place it was judged
+--   from: wk[d], wax[d], way[d] (a brain reads those). A new carrier's are
+--   read once his first round is whole (wc is him only then); after that
+--   each facing stands as it was judged until the round comes to it again.
+--   through_spread 0: all eight on the tick they fall due, as before.
 --   For each facing d = 1..8, Triangle tapped now with the stick on d:
 --   pressed next tick, struck on the release the tick after (two ticks from
 --   now) from where his run has taken the ball by then (wox, woy: the
@@ -348,7 +365,9 @@ local M = {}
 -- since the high ball's table; 9 since the sought pass; 10 since the
 -- giver, gv and gl; 11 since the low through ball's pace varies: ts is
 -- its pace table, tv, wsp, wkb; 12 since the offside line, off).
-M.FORMAT = 12
+-- 13 since the low through balls are judged a facing at a time: wn, wr,
+-- wk, wax, way.
+M.FORMAT = 13
 
 --- Ticks meaning never / not known.
 M.NONE = 9999
@@ -734,6 +753,11 @@ function M.new(state)
 		hpy = zeros(8, 0),
 		wox = 0,
 		woy = 0,
+		wn = 0,
+		wr = 0,
+		wk = zeros(8, 0),
+		wax = zeros(8, 0),
+		way = zeros(8, 0),
 	}
 end
 
@@ -2098,6 +2122,7 @@ local function throughs(state, P)
 	local c = P.lc
 	if tc == nil or c == 0 or state.fixture.restart ~= nil then
 		P.wc = 0 -- (no through ball at a restart)
+		P.wn, P.wr = 0, 0
 		if P.hk == 2 then
 			P.hc, P.hk = 0, 0
 		end
@@ -2108,6 +2133,13 @@ local function throughs(state, P)
 	if every <= 1 then
 		due = P.lt == state.tick
 	end
+	-- THE LOW BALLS ARE SPREAD OVER THE TICKS (see the header): a round of
+	-- them under way for this carrier goes on, whatever tick it is
+	local spread = whole(cfg.perceive.through_spread, 0)
+	if P.wr ~= c or spread == 0 then
+		P.wn, P.wr = 0, 0 -- (a round for somebody else is dropped)
+	end
+	local going = P.wn > 0
 	if not due then
 		if P.wc ~= c then
 			P.wc = 0 -- not judged for this carrier yet
@@ -2115,7 +2147,9 @@ local function throughs(state, P)
 				P.hc, P.hk = 0, 0
 			end
 		end
-		return
+		if not going then
+			return
+		end
 	end
 	-- the through table, rebuilt only when what it is made from changes
 	local bc = cfg.ball
@@ -2135,17 +2169,28 @@ local function throughs(state, P)
 	-- lines, a new carrier's from his second (by then a brain's next look
 	-- at him is due): between them they stand as judged
 	local low_due
-	if P.wc == c then
+	if not due or going then
+		low_due = false -- (a round under way is finished first)
+	elseif P.wc == c then
 		low_due = state.tick - P.wtk >= whole(cfg.perceive.through_every_lines, 1) * every
 	else
 		low_due = state.tick - P.lf > 1
 	end
 	if low_due then
-		P.wc, P.wtk = c, state.tick
-	elseif P.wc ~= c then
+		P.wtk = state.tick
+		if spread > 0 then
+			P.wr, P.wn = c, 1 -- (a round begins: he is theirs, wc, once it is whole)
+			going = true
+		else
+			P.wc = c
+		end
+	end
+	if P.wc ~= c then
 		P.wc = 0 -- (not judged for him yet)
 	end
-	P.hc, P.hk = c, 2
+	if due then
+		P.hc, P.hk = c, 2
+	end
 	local step = whole(cfg.perceive.sample_ticks, 1)
 	local slack = whole(cfg.perceive.receive_slack_ticks, 0)
 	local named = whole(cfg.perceive.named_slack_ticks, 0) -- (the low ball's man: he is told it is his)
@@ -2160,7 +2205,17 @@ local function throughs(state, P)
 	if low_due then
 		P.wox, P.woy = ox, oy
 	end
-	for d = 1, (low_due and 8 or 0) do
+	-- (all eight at once: from the first on the tick they fall due; spread:
+	-- from the facing the round has come to, a search or so a tick)
+	local first, searched = 9, 0
+	if spread > 0 then
+		if going then
+			first = P.wn
+		end
+	elseif low_due then
+		first = 1
+	end
+	for d = first, 8 do
 		local q = through.low_target(state, cp, DIR_X[d], DIR_Y[d])
 		-- the same team-mate as a facing already judged: the same ball (its
 		-- line and pace depend only on him), the same facts
@@ -2172,6 +2227,22 @@ local function throughs(state, P)
 		end
 		local ux, uy, px, py, sp, base
 		local back = false
+		if q ~= nil and same == 0 and side * (q.x - ox) + tc.lead_max > 0 and spread > 0 then
+			-- this one is a search: no more of them this tick than the spread
+			-- allows; the round goes on from here on the next
+			if searched >= spread then
+				P.wn = d
+				break
+			end
+			searched = searched + 1
+		end
+		if spread > 0 then
+			P.wn = (d < 8) and d + 1 or 0
+			if d == 8 then
+				P.wc, P.wr = c, 0 -- (the round is whole: a brain may read them)
+			end
+		end
+		P.wk[d], P.wax[d], P.way[d] = state.tick, ox, oy
 		if q ~= nil and same == 0 then
 			if side * (q.x - ox) + tc.lead_max <= 0 then
 				-- every point it could be aimed at is behind the ball: a ball
@@ -2196,6 +2267,7 @@ local function throughs(state, P)
 			P.wmx[d], P.wmy[d] = ox, oy
 		elseif same ~= 0 then
 			P.wt[d] = q.id
+			P.wk[d], P.wax[d], P.way[d] = P.wk[same], P.wax[same], P.way[same] -- (judged when that one was, from there)
 			P.wpx[d], P.wpy[d] = P.wpx[same], P.wpy[same]
 			P.wux[d], P.wuy[d] = P.wux[same], P.wuy[same]
 			P.wsp[d], P.wkb[d] = P.wsp[same], P.wkb[same]
@@ -2237,6 +2309,9 @@ local function throughs(state, P)
 			end
 			P.wo[d], P.wot[d] = on_arrival(state, P, cp, P.wmt[d], P.wmx[d], P.wmy[d], P.wo[d], P.wot[d])
 		end
+	end
+	if not due then
+		return -- (only a round of the low balls going on: the high balls on their own ticks)
 	end
 	-- THE HIGH BALL: the hold, struck by itself when it reaches
 	-- kick.hold_ticks (lead hold - 1), from where his run has taken the
@@ -2342,6 +2417,7 @@ end
 function M.forget(state)
 	local P = state.percept
 	P.lc, P.sc, P.wc, P.hc, P.hk = 0, 0, 0, 0, 0
+	P.wn, P.wr = 0, 0 -- (and no round of his low balls is under way)
 end
 
 --- World's last step in the team mode (and the end of the mode's setup):
@@ -2481,9 +2557,9 @@ local function is_num(v)
 	return type(v) == "number" and v == v and v ~= huge and v ~= -huge
 end
 
-local NUMBERS = { "version", "tick", "owner", "owner_team", "held_team", "loose", "last_team", "poss", "kick_by", "reset", "gv", "gl", "t0", "tn", "tw", "pn", "lc", "lt", "lf", "lbx", "lby", "tsn", "wc", "wtk", "sc", "lq", "qn", "hn", "hc", "hk", "wox", "woy", "fn", "fl1", "fa1", "fl2", "fa2", "mn" }
+local NUMBERS = { "version", "tick", "owner", "owner_team", "held_team", "loose", "last_team", "poss", "kick_by", "reset", "gv", "gl", "t0", "tn", "tw", "pn", "lc", "lt", "lf", "lbx", "lby", "tsn", "wc", "wtk", "sc", "lq", "qn", "hn", "hc", "hk", "wox", "woy", "wn", "wr", "fn", "fl1", "fa1", "fl2", "fa2", "mn" }
 local ARRAYS = { "v", "wait", "cool", "meet", "mx", "my", "first", "first_t", "second", "second_t", "back", "off", "offm", "tx", "ty", "tz", "tvx", "tvy", "ps", "lm", "lmt", "lmx", "lmy", "lo", "lot", "lw", "lox", "loy", "sb", "ss", "sw", "sk", "ts", "tv", "wt", "wpx", "wpy", "wux", "wuy", "wsp", "wkb", "wm", "wmt", "wmx", "wmy", "wo", "wot", "ww",
-	"qkey", "qs", "qz", "hs", "hz", "fkey", "fs1", "fz1", "fs2", "fz2", "hm", "hmt", "hmx", "hmy", "ho", "hot", "hw", "hox", "hoy", "ht", "hpx", "hpy",
+	"qkey", "qs", "qz", "hs", "hz", "fkey", "fs1", "fz1", "fs2", "fz2", "hm", "hmt", "hmx", "hmy", "ho", "hot", "hw", "hox", "hoy", "ht", "hpx", "hpy", "wk", "wax", "way",
 	"lto", "lux", "luy", "lsp", "lkb", "mkey", "ms", "mv" }
 
 --- True when state.percept of snapshot `s` is whole and of this layout.
@@ -2503,7 +2579,7 @@ function M.check(s)
 		end
 	end
 	local n = #s.players
-	if #P.v ~= n or #P.meet ~= n or #P.lm ~= 8 or #P.ss ~= 8 or #P.wm ~= 8 or #P.hm ~= 8 or P.tn > #P.tx or P.pn > #P.ps or P.tsn > #P.ts or P.tsn > #P.tv or #P.wkb ~= 8 or P.qn > #P.qs or P.hn > #P.hs or P.fn > #P.fs1 or P.fn > #P.fz1 or P.fn > #P.fs2 or P.fn > #P.fz2
+	if #P.v ~= n or #P.meet ~= n or #P.lm ~= 8 or #P.ss ~= 8 or #P.wm ~= 8 or #P.hm ~= 8 or P.tn > #P.tx or P.pn > #P.ps or P.tsn > #P.ts or P.tsn > #P.tv or #P.wkb ~= 8 or #P.wk ~= 8 or #P.wax ~= 8 or #P.way ~= 8 or P.wn < 0 or P.wn > 8 or P.qn > #P.qs or P.hn > #P.hs or P.fn > #P.fs1 or P.fn > #P.fz1 or P.fn > #P.fs2 or P.fn > #P.fz2
 		or #P.lto ~= 8 or #P.lkb ~= 8 or P.mn > #P.ms or P.mn > #P.mv then
 		return false
 	end

@@ -45,3 +45,10 @@ Changed here since:
   turn straight back, and goes through the middle for a sharp turn. pad.go lets go for
   a point inside his turning circle (pad.turn, pad.dt). any_turn_cpu 0 = no thumb.
   Keepers, slides, headers, restarts and the game's own run to a pass are 8 ways still.
+- THE LOW THROUGH BALLS ARE SPREAD OVER THE TICKS (match/sim/perceive.lua, throughs; config
+  perceive.through_spread 1; percept FORMAT 13: wn, wr, wk, wax, way; brains/a/through.lua
+  reads each facing's own tick and place). The carrier's eight low through balls were all
+  judged on one tick, each a search of many lines: 3 to 5 ms of a tick that is otherwise
+  half of one, every sixth tick a man had the ball (on an older iPad's browser 20 to 35 ms:
+  two frames gone). Now a search a tick, the facings one after another; a new carrier's
+  are read once his first round is whole. through_spread 0 = as before, tick for tick.

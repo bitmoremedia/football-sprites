@@ -118,7 +118,7 @@ function M.take_point(c, d, margin)
 	if base < 0 then
 		base = 0
 	end
-	TP.P, TP.x, TP.y, TP.ux, TP.uy, TP.base = P, P.wox, P.woy, P.wux[d], P.wuy[d], base
+	TP.P, TP.x, TP.y, TP.ux, TP.uy, TP.base = P, P.wax[d], P.way[d], P.wux[d], P.wuy[d], base
 	local rel, x, y = go.choose(c, mate, lo, hi, math.floor(c.state.cfg.perceive.receive_slack_ticks), path_at)
 	if rel < 0 then
 		return P.wmx[d], P.wmy[d]
@@ -409,9 +409,9 @@ function M.judge(c, d)
 		return -1e9, false
 	end
 	local mode = M.mode(c)
-	if mode == 2 and not M.sector_ok(c, d, P.wt[d], P.wpx[d], P.wpy[d], P.wox, P.woy, c.state.tick + 1 - P.wtk, c.state.cfg.through.range, nil, true) then
+	if mode == 2 and not M.sector_ok(c, d, P.wt[d], P.wpx[d], P.wpy[d], P.wax[d], P.way[d], c.state.tick + 1 - P.wk[d], c.state.cfg.through.range, nil, true) then
 		return -1e9, false -- FACE IT FIRST: it may not leave the way he faces
-	elseif mode == 1 and not in_sector(d, P.wpx[d] - P.wox, P.wpy[d] - P.woy, face.cos_of(c.state, c.p)) then
+	elseif mode == 1 and not in_sector(d, P.wpx[d] - P.wax[d], P.wpy[d] - P.way[d], face.cos_of(c.state, c.p)) then
 		return -1e9, false -- (where perception expects it to go: off his facing)
 	end
 	if c.giver ~= 0 then
