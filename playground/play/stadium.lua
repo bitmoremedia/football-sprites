@@ -34,12 +34,19 @@ M.BOARD_H = 1.4         -- the boards: how high,
 M.BOARD_D = 0.3         -- how thick,
 M.PANEL = 7.0           -- and how long one advert is
 M.FRONT = 2.0           -- a stand's front wall, up to its first row
-M.ROWS = 11             -- rows of a stand
 M.RUN = 1.1             -- how deep a row is: a sat fan, from his knees to his back, with nothing between
-M.RISE = 0.78           -- and how much higher than the one in front
+-- The stands' rows: how many, and how much higher each is than the one in front. The
+-- match's camera looks at the far stand (-y) as its rows climb away, so they open out up
+-- the screen; it looks down the near stand's (+y) as they climb towards it, so they close
+-- up. The near stand is shallower and has more rows: on the screen it is as deep as the
+-- far one (each row 0.66 x 1.1 - 0.75 x 0.2 up the screen, where the far's are 0.66 x 1.1
+-- + 0.75 x 0.78: 24 of these are about as deep as 11 of those).
+M.SIDE = { rows = 11, rise = 0.78 }
+M.FAR = { rows = 11, rise = 0.78 }
+M.NEAR = { rows = 24, rise = 0.2 }
 M.BACK = 2.4            -- the wall above the back row
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
-M.SPLIT = 4             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
+M.SPLIT = 8             -- each stand's fans are in this many blocks along it (only those in the picture are drawn)
 M.CHUNKS = 4 * M.SPLIT
 M.PYLON = 80            -- a floodlight pylon: how tall,
 M.MAST = 1.6            -- how thick its mast,
@@ -56,6 +63,7 @@ M.SLOTS = {
 	"skin1", "skin2", "skin3", "skin4", "skin5", -- skin, lightest to darkest
 	"hair1", "hair2", "hair3", "hair4", "hair5", "hair6", "hair7", -- black, browns, blonde, ginger; grey, white
 	"legs1", "legs2", "legs3", "legs4", "legs5", -- trousers: neutral, black to stone
+	"navy", "olive", "brown", "wine", "denim",  -- and a few in muted colours
 	"coat",                                    -- a fan in a coat, not a shirt
 	"tread", "nose", "riser", "seat", "wall", "clad", -- the terraces, and the cladding on their backs
 	"steel", "lamp",                           -- the pylons, and the boards' tops and backs
@@ -74,6 +82,7 @@ M.COLOURS = {
 	hair1 = { 0.10, 0.08, 0.08 }, hair2 = { 0.24, 0.15, 0.10 }, hair3 = { 0.46, 0.30, 0.16 }, hair4 = { 0.86, 0.70, 0.40 }, hair5 = { 0.72, 0.34, 0.14 },
 	hair6 = { 0.62, 0.62, 0.62 }, hair7 = { 0.92, 0.92, 0.90 },
 	legs1 = { 0.11, 0.11, 0.12 }, legs2 = { 0.24, 0.25, 0.27 }, legs3 = { 0.42, 0.43, 0.44 }, legs4 = { 0.60, 0.57, 0.50 }, legs5 = { 0.68, 0.62, 0.48 },
+	navy = { 0.20, 0.24, 0.34 }, olive = { 0.36, 0.38, 0.25 }, brown = { 0.40, 0.29, 0.20 }, wine = { 0.38, 0.19, 0.21 }, denim = { 0.30, 0.38, 0.50 },
 	coat = { 0.22, 0.24, 0.28 },
 	tread = { 0.30, 0.31, 0.33 }, nose = { 0.30, 0.31, 0.33 }, riser = { 0.26, 0.27, 0.29 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
 	steel = { 0.30, 0.32, 0.34 }, lamp = { 1.0, 0.96, 0.78 },
@@ -263,9 +272,11 @@ end
 -- sides, his thighs out on the seat and his shins down to the step. In the row a0 along,
 -- whose front is d0 out and whose step is z up; in his side's colours (`team`).
 -- (Sizes in the match's metres. All fans sit; to stand, for a goal, comes later.)
+local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
 local function fan(crowd, f, a, d0, z, k, rnd, team)
+	-- (his shirt: mostly his side's colour, so that a stand is plainly theirs)
 	local r = rnd()
-	local shirt = r < 0.68 and S[team] or r < 0.88 and S[team .. "2"] or S.coat
+	local shirt = r < 0.82 and S[team] or r < 0.95 and S[team .. "2"] or S.coat
 	local skin = ramp(rnd, S.skin1, 4)
 	r = rnd()
 	local hair
@@ -278,27 +289,32 @@ local function fan(crowd, f, a, d0, z, k, rnd, team)
 	else
 		hair = S.hair1 + math.floor(rnd() ^ 1.6 * 3) + rnd() * 0.999 -- (black to blonde, mostly dark)
 	end
-	local legs = ramp(rnd, S.legs1, 4)
+	-- (his trousers: mostly black to stone, a few in a muted colour)
+	r = rnd()
+	local legs = r < 0.7 and ramp(rnd, S.legs1, 4) or MUTED[math.min(#MUTED, math.floor(rnd() * #MUTED) + 1)]
 	a = a + (rnd() - 0.5) * 0.12 * k
 	local seat = z + 0.70 * k                     -- (as high as his shins and boots are long)
 	local tra, trd = 0.47 * k, 0.27 * k            -- his body: half as wide, half as deep
 	local cd = d0 + (M.RUN - 0.06) * k - trd + (rnd() - 0.5) * 0.04 * k
 	local front = cd - trd
+	local knee = front - 0.52 * k
 	-- his body, from the seat up to his sloping shoulders
 	prism(crowd, f, a, cd, tra, trd, seat - 0.05 * k, seat + 0.62 * k, 6, 0.18 * k, 0.62, shirt, shirt)
 	-- his head: his face to the pitch, his hair over the top and behind
 	local hb = seat + 0.72 * k
 	prism(crowd, f, a, cd - 0.03 * k, 0.33 * k, 0.34 * k, hb, hb + 0.48 * k, 8, 0.24 * k, 0.55, hair, hair, skin)
-	-- his arms, down his sides from his shoulders, his hands on the seat
 	for side = -1, 1, 2 do
-		local ax = a + side * (tra + 0.06 * k)
-		box(crowd, f, ax - 0.1 * k, ax + 0.1 * k, cd - 0.13 * k, cd + 0.13 * k, seat + 0.14 * k, seat + 0.62 * k, shirt)
-		box(crowd, f, ax - 0.09 * k, ax + 0.09 * k, cd - 0.12 * k, cd + 0.12 * k, seat - 0.02 * k, seat + 0.14 * k, skin)
+		-- a leg: his thigh out on the seat to his knee, and his shin down to the step
+		local lx = a + side * 0.2 * k
+		box(crowd, f, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k, legs)
+		box(crowd, f, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k, legs)
+		-- an arm: down his side to the elbow, his forearm along his thigh, his hand on his knee
+		local ax = a + side * (tra + 0.04 * k)
+		box(crowd, f, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k, shirt)
+		local fx = a + side * 0.36 * k
+		box(crowd, f, fx - 0.11 * k, fx + 0.11 * k, knee + 0.12 * k, cd + 0.12 * k, seat + 0.24 * k, seat + 0.44 * k, shirt)
+		box(crowd, f, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k, skin)
 	end
-	-- his thighs, out on the seat to his knees, and his shins down to the step
-	local knee = front - 0.52 * k
-	box(crowd, f, a - 0.4 * k, a + 0.4 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.26 * k, legs)
-	box(crowd, f, a - 0.36 * k, a + 0.36 * k, knee, knee + 0.26 * k, z, seat - 0.04 * k, legs)
 end
 
 -- The boards along one wall, a0 to a1 along it
@@ -332,9 +348,9 @@ end
 -- One stand: a0 to a1 along its side, its rows rising away from the pitch, full of fans
 -- (`who`: whose), the fans in `crowd` (its M.SPLIT blocks, first to last along it) and the
 -- rest in `frame`
-local function stand(frame, crowd, f, a0, a1, k, who, n, pause)
-	local run, rise, front = M.RUN * k, M.RISE * k, M.FRONT * k
-	local rows = M.ROWS
+local function stand(frame, crowd, f, a0, a1, k, who, n, pause, shape)
+	local run, rise, front = M.RUN * k, shape.rise * k, M.FRONT * k
+	local rows = shape.rows
 	local top = front + (rows - 1) * rise
 	-- the front wall, up to the first row
 	if frame then
@@ -434,7 +450,11 @@ function M.build(geom, k, opts)
 	local pause = opts.pause
 	-- (the match's x is along its length: this world's y)
 	local X, Y = geom.wall_y * k, geom.wall_x * k
-	local gap, deep = M.GAP * k, (M.ROWS * M.RUN + 0.3) * k
+	local gap = M.GAP * k
+	local function depth(shape) -- (how far back a stand reaches from its front)
+		return (shape.rows * M.RUN + 0.3) * k
+	end
+	local deep, far, near = depth(M.SIDE), depth(M.FAR), depth(M.NEAR)
 	-- the boards, on the walls
 	if frame then
 		boards(frame, side(X, 0, 1, 1, 0), -Y, Y, k, 0)
@@ -451,8 +471,9 @@ function M.build(geom, k, opts)
 		return t > 0.8 and "away" or "home"
 	end
 	local chunks = {}
-	local high = (M.FRONT + (M.ROWS - 1) * M.RISE + 2.3) * k -- (as high as a fan's head in the back row)
-	local function one(n, f, a0, a1, who)
+	local function one(n, f, a0, a1, who, shape)
+		local reach = depth(shape)
+		local high = (M.FRONT + (shape.rows - 1) * shape.rise + 2.3) * k -- (as high as a fan's head in the back row)
 		local blocks = {}
 		for g = 1, M.SPLIT do
 			local i = (n - 1) * M.SPLIT + g
@@ -460,7 +481,7 @@ function M.build(geom, k, opts)
 			-- (where the block is: its corners on the ground, from the stand's front to its back)
 			local b0, b1 = a0 + (a1 - a0) * (g - 1) / M.SPLIT, a0 + (a1 - a0) * g / M.SPLIT
 			local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = high }
-			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, deep }, { b1, deep } }) do
+			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, reach }, { b1, reach } }) do
 				local x = ad[1] * f.ux + (f.front + ad[2]) * f.ox
 				local y = ad[1] * f.uy + (f.front + ad[2]) * f.oy
 				c.x0, c.x1, c.y0, c.y1 = math.min(c.x0, x), math.max(c.x1, x), math.min(c.y0, y), math.max(c.y1, y)
@@ -468,23 +489,24 @@ function M.build(geom, k, opts)
 			chunks[i] = c
 		end
 		if frame or next(blocks) then
-			stand(frame, blocks, f, a0, a1, k, who, n, pause)
+			stand(frame, blocks, f, a0, a1, k, who, n, pause, shape)
 		end
 	end
-	one(1, side(sx, 0, 1, 1, 0), -(sy + deep), sy + deep, away_end)
-	one(2, side(sx, 0, -1, -1, 0), -(sy + deep), sy + deep, function(t)
+	-- (the side stands run from the far stand's back, -y, to the near one's, +y)
+	one(1, side(sx, 0, 1, 1, 0), -(sy + far), sy + near, away_end, M.SIDE)
+	one(2, side(sx, 0, -1, -1, 0), -(sy + near), sy + far, function(t)
 		return t < 0.2 and "away" or "home"
-	end)
-	one(3, side(sy, 1, 0, 0, 1), -sx, sx, "away")
-	one(4, side(sy, -1, 0, 0, -1), -sx, sx, "home")
+	end, M.SIDE)
+	one(3, side(sy, 1, 0, 0, 1), -sx, sx, "away", M.NEAR)
+	one(4, side(sy, -1, 0, 0, -1), -sx, sx, "home", M.FAR)
 	-- a pylon behind each corner
-	local px, py = sx + deep + M.PYLON_OUT * k, sy + deep + M.PYLON_OUT * k
+	local px = sx + deep + M.PYLON_OUT * k
 	for _, c in ipairs({ { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } }) do
 		if frame then
-			pylon(frame, c[1] * px, c[2] * py, k)
+			pylon(frame, c[1] * px, c[2] > 0 and sy + near + M.PYLON_OUT * k or -(sy + far + M.PYLON_OUT * k), k)
 		end
 	end
-	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + deep, sy + deep } }
+	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + deep, sy + math.max(far, near) } }
 end
 
 return M

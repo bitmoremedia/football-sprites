@@ -71,6 +71,70 @@ components {
   component: "/render/stadium_crowd16.mesh"
 }
 components {
+  id: "crowd17"
+  component: "/render/stadium_crowd17.mesh"
+}
+components {
+  id: "crowd18"
+  component: "/render/stadium_crowd18.mesh"
+}
+components {
+  id: "crowd19"
+  component: "/render/stadium_crowd19.mesh"
+}
+components {
+  id: "crowd20"
+  component: "/render/stadium_crowd20.mesh"
+}
+components {
+  id: "crowd21"
+  component: "/render/stadium_crowd21.mesh"
+}
+components {
+  id: "crowd22"
+  component: "/render/stadium_crowd22.mesh"
+}
+components {
+  id: "crowd23"
+  component: "/render/stadium_crowd23.mesh"
+}
+components {
+  id: "crowd24"
+  component: "/render/stadium_crowd24.mesh"
+}
+components {
+  id: "crowd25"
+  component: "/render/stadium_crowd25.mesh"
+}
+components {
+  id: "crowd26"
+  component: "/render/stadium_crowd26.mesh"
+}
+components {
+  id: "crowd27"
+  component: "/render/stadium_crowd27.mesh"
+}
+components {
+  id: "crowd28"
+  component: "/render/stadium_crowd28.mesh"
+}
+components {
+  id: "crowd29"
+  component: "/render/stadium_crowd29.mesh"
+}
+components {
+  id: "crowd30"
+  component: "/render/stadium_crowd30.mesh"
+}
+components {
+  id: "crowd31"
+  component: "/render/stadium_crowd31.mesh"
+}
+components {
+  id: "crowd32"
+  component: "/render/stadium_crowd32.mesh"
+}
+components {
   id: "more1"
   component: "/render/stadium_more1.mesh"
 }
@@ -133,4 +197,68 @@ components {
 components {
   id: "more16"
   component: "/render/stadium_more16.mesh"
+}
+components {
+  id: "more17"
+  component: "/render/stadium_more17.mesh"
+}
+components {
+  id: "more18"
+  component: "/render/stadium_more18.mesh"
+}
+components {
+  id: "more19"
+  component: "/render/stadium_more19.mesh"
+}
+components {
+  id: "more20"
+  component: "/render/stadium_more20.mesh"
+}
+components {
+  id: "more21"
+  component: "/render/stadium_more21.mesh"
+}
+components {
+  id: "more22"
+  component: "/render/stadium_more22.mesh"
+}
+components {
+  id: "more23"
+  component: "/render/stadium_more23.mesh"
+}
+components {
+  id: "more24"
+  component: "/render/stadium_more24.mesh"
+}
+components {
+  id: "more25"
+  component: "/render/stadium_more25.mesh"
+}
+components {
+  id: "more26"
+  component: "/render/stadium_more26.mesh"
+}
+components {
+  id: "more27"
+  component: "/render/stadium_more27.mesh"
+}
+components {
+  id: "more28"
+  component: "/render/stadium_more28.mesh"
+}
+components {
+  id: "more29"
+  component: "/render/stadium_more29.mesh"
+}
+components {
+  id: "more30"
+  component: "/render/stadium_more30.mesh"
+}
+components {
+  id: "more31"
+  component: "/render/stadium_more31.mesh"
+}
+components {
+  id: "more32"
+  component: "/render/stadium_more32.mesh"
 }
