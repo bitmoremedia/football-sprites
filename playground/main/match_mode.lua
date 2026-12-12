@@ -409,8 +409,10 @@ local function stadium_blocks(self, view, seen)
 		shown(self, MORE[i], fans and whole == true)
 	end
 	-- (THE WORLD: far out, the fans go a pixel at a time, render/stadium.fp's fade, in 32 steps)
+	-- (never set until it is first under 1: a mesh given a constant of its own may be drawn in
+	-- another order, and with WORLD: OFF nothing is to change)
 	local fade = fans and math.floor(seen.fans_fade * 32 + 0.5) / 32 or 1
-	if fade ~= self.stadium_fade then
+	if fade ~= (self.stadium_fade or 1) then
 		self.stadium_fade = fade
 		FADE.x = fade
 		for i = 1, stadium.CHUNKS do
