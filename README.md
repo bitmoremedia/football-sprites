@@ -202,8 +202,11 @@ takes the team match's (`match.AS_MATCH`).
   from any camera, and the match as it was is put back when it ends.
   `REPLAY`, under `II` and `MENU`, shows the last 10 seconds (`REPLAY: LAST`
   under `MENU`: 5, 10 or 20). A goal is shown again by itself just before
-  the ball is set down, from 4 seconds before it and at half speed as it goes
-  in, and then the match goes on (`GOAL REPLAYS` under `MENU`: on as it
+  the ball is set down, which is 3 seconds after it at the soonest so that
+  its celebration is seen first (`GOAL_WAIT` in `play/match.lua`; the owner,
+  12 Dec 2026: "can we delay how soon the replay starts? so the player can
+  enjoy seeing the celebrations"), from 4 seconds before it and at half
+  speed as it goes in, to a little after, and then the match goes on (`GOAL REPLAYS` under `MENU`: on as it
   opens; both are kept between visits). A replay's own buttons, along the
   bottom: `|<` to its start, `-1` and `+1` a tick back and on (held: tick
   after tick), `II` / `>` to stop and run it, `x1` its speed (a quarter,
