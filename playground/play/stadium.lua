@@ -173,6 +173,16 @@ end
 --   4 bits  when he gets up: his place in the order, 0 to 15 (at random, his own)
 --   1 bit   whose fan he is: 0 the home side's, 1 the away side's
 -- A corner of the stands has 0: it is never moved (nobody tells its mesh of a goal).
+-- HOW HE CELEBRATES is his own too (the owner, 12 Dec 2026, of the first of it, where all
+-- of them put their arms up as they stood and all of them jumped: "they should stand
+-- first, and then raise their arms - some can raise their arms as they stand, at different
+-- timings, the bobbing up and down is awful, maybe only 10% can do that? if they can
+-- slightly turn that could work too? some kind of general movement. and punching the
+-- air"). Six bits more, in the thousands of a corner's colour slot (render/stadium.vp
+-- takes them off before the colour is looked up): which of 32 kinds he is, at random
+-- (when his arms go up after he is on his feet, whether he jumps, whether he punches the
+-- air with one fist and leaves the other arm down, how he sways), and one bit that is set
+-- on his right arm, the one that punches.
 M.STAND_XY = 0.8        -- a match's metres: the furthest a corner moves along the ground,
 M.STAND_Z = 2.0         -- and up
 M.FAN_TOP = 3.1         -- how far above his step a fan reaches: his hands, stood with his arms up, as he jumps (a block of fans is in the picture by this)
@@ -235,7 +245,7 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
 	P[i + 4], P[i + 5], P[i + 6] = bx, by, bz
 	P[i + 7], P[i + 8], P[i + 9] = cx, cy, cz
-	slot = slot + (m.dark or 0)
+	slot = slot + (m.dark or 0) + (m.kind or 0)
 	C[n + 1], C[n + 2], C[n + 3] = slot, slot, slot
 	local Q = m.Q
 	if Q then
@@ -270,7 +280,7 @@ local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx,
 	P[i + 10], P[i + 11], P[i + 12] = ax, ay, az
 	P[i + 13], P[i + 14], P[i + 15] = cx, cy, cz
 	P[i + 16], P[i + 17], P[i + 18] = dx, dy, dz
-	slot = slot + (m.dark or 0)
+	slot = slot + (m.dark or 0) + (m.kind or 0)
 	for j = n + 1, n + 6 do
 		C[j] = slot
 	end
@@ -446,6 +456,9 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	-- (when he gets up, of 16: his own, at random; the last of his random numbers, so that
 	-- every fan is who he was before they stood)
 	local tail = (team == "away" and 16 or 0) + math.min(15, math.floor(rnd() * 16))
+	-- (and how he celebrates, of 32 kinds: HOW HE CELEBRATES)
+	local kind = 2000 * math.min(31, math.floor(rnd() * 32))
+	crowd.kind = kind
 	-- (stood: his body up by his thighs' length and forward to over his feet)
 	local up, fwd = 0.52 * k, cd - (knee + 0.2 * k)
 	crowd.q = stood(-fwd * f.ox, -fwd * f.oy, up, k, tail)
@@ -459,6 +472,7 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		-- a leg: his thigh out on the seat to his knee (stood: straight up from it to his
 		-- body), and his shin down to the step
 		local lx = a + side * 0.2 * k
+		crowd.kind = kind
 		limb(crowd, f, k, tail, legs, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k,
 			lx - 0.17 * k, lx + 0.17 * k, knee, knee + 0.32 * k, seat - 0.04 * k, sz)
 		limb(crowd, f, k, tail, legs, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k) -- (it stays where it is)
@@ -466,6 +480,7 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		-- knee (stood: straight up from his shoulder, his forearm above it and a little
 		-- out, his hand above his head)
 		local ax = a + side * (tra + 0.04 * k)
+		crowd.kind = kind + (side == 1 and 1000 or 0) -- (his right arm)
 		limb(crowd, f, k, tail, shirt, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k,
 			ax - 0.1 * k, ax + 0.1 * k, sd - 0.12 * k, sd + 0.12 * k, sz + 0.5 * k, sz + 1.0 * k)
 		local fx = a + side * 0.36 * k
@@ -476,7 +491,7 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		limb(crowd, f, k, tail, skin, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k,
 			hx - 0.1 * k, hx + 0.1 * k, sd - 0.1 * k, sd + 0.1 * k, sz + 1.48 * k, sz + 1.7 * k)
 	end
-	crowd.q = 0
+	crowd.q, crowd.kind = 0, 0
 end
 
 -- The boards along one wall, a0 to a1 along it

@@ -58,17 +58,26 @@ home side's goes into `match_mode.ground`.
 On the branch `fans-celebrate` until the owner has tried it on a phone and the iPad.
 
 - From a goal until the kick-off the scoring side's fans get up, each at his own moment
-  over about a second and a half, until all are on their feet with both arms up, and jump,
-  each at his own rate. When the match goes on they sit down again, each at another moment
-  of his own. The other side's fans stay sat: that is this session's choice, not the
-  owner's word (`cheer.z` in `render/stadium.vp` can stand everybody).
+  over about a second. He stands first and his arms go up afterwards, after a wait of his
+  own (one in eight has them going up as he stands). On his feet he sways; about one in
+  ten jumps; about one in four punches the air with one fist and leaves the other arm
+  down. When the match goes on they sit down again, each at another moment of his own.
+  The owner, 12 Dec 2026, of the first of it (everybody's arms up as they stood,
+  everybody jumping): "they should stand first, and then raise their arms - some can
+  raise their arms as they stand, at different timings, the bobbing up and down is awful,
+  maybe only 10% can do that? if they can slightly turn that could work too? some kind of
+  general movement. and punching the air". Nobody turns yet: a corner does not know
+  where the middle of its fan is.
+- The other side's fans stay sat: that is this session's choice, not the owner's word
+  (`cheer.z` in `render/stadium.vp` can stand everybody).
 - In CONTROL HIM too (the owner, 12 Dec 2026: "they need to to help me test it"): his
-  goals are the home side's. They are on their feet 330 ticks (about 3 s) at the least,
+  goals are the home side's. They are on their feet 380 ticks (about 3.5 s) at the least,
   however soon the match goes on: the kick-about's wait can be shorter than it takes them
-  all to get up.
+  all to get up and put their arms up.
 - Nothing is built again. Every corner of a fan carries one more number (`stand`): where it
   goes when he is stood, when he gets up, whose fan he is (`play/stadium.lua` THE FANS
-  STAND FOR A GOAL). The shader moves it. `main/match_mode.lua` tells the fans' meshes how
+  STAND FOR A GOAL); and which of 32 kinds of fan he is, in the thousands of its colour
+  slot (HOW HE CELEBRATES). The shader moves it. `main/match_mode.lua` tells the fans' meshes how
   many ticks ago the goal was, read off the match's own state, so a replay shows it too.
 - What it costs: 4 bytes more a corner (BIG's fans: about 10 MB more), and the fans take
   about a sixth longer to make (17%, timed without a JIT). Not measured on a device: the

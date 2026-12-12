@@ -46,9 +46,10 @@ for _, entry in ipairs(grounds.ORDER) do
 		local what = name .. ", the " .. view .. " view"
 		local n, bad, high, moved, far, up = 0, 0, 0, 0, 0, 0
 		local order, whose = {}, { [0] = 0, [1] = 0 }
+		local kinds, odd, right, jumpers, punchers = {}, 0, 0, 0, 0
 		for i = 1, stadium.CHUNKS do
 			local m, c = st.crowd[i], st.chunks[i]
-			local P, Q = sinks[i].P, sinks[i].Q
+			local P, Q, C = sinks[i].P, sinks[i].Q, sinks[i].C
 			for j = 1, m.n do
 				local v = Q[j]
 				local qx, qy, qz, o, w = read(v)
@@ -66,6 +67,21 @@ for _, entry in ipairs(grounds.ORDER) do
 					high = high + 1
 				end
 				order[o], whose[w] = (order[o] or 0) + 1, whose[w] + 1
+				-- (how he celebrates: the thousands of his colour slot, as render/stadium.vp takes them off)
+				local kind = floor(C[j] / 1000)
+				local slot = C[j] - kind * 1000
+				if kind > 63 or slot < 0 or slot >= 44 + 100 * stadium.SHADE_STEPS then
+					odd = odd + 1
+				end
+				local r = floor(kind / 2)
+				kinds[r] = (kinds[r] or 0) + 1
+				right = right + kind % 2
+				jumpers = jumpers + (r < 3 and 1 or 0)
+				punchers = punchers + (r % 4 == 3 and 1 or 0)
+				-- (only an arm rises above his body: the shader tells his arms by it)
+				if kind % 2 == 1 and dz <= 0.52 * k then
+					odd = odd + 1
+				end
 			end
 			n = n + m.n
 		end
@@ -73,6 +89,15 @@ for _, entry in ipairs(grounds.ORDER) do
 		check(moved > n * 0.6 and moved < n, ("%s: most corners move when he stands, his shins' do not (%d of %d move)"):format(what, moved, n))
 		check(far > 0.5 * k and far <= stadium.STAND_XY * k and up > 1.7 * k and up <= stadium.STAND_Z * k,
 			("%s: the furthest a corner goes is %.2f of a match's metre along and %.2f up (his body forward over his feet, his hands above his head)"):format(what, far / k, up / k))
+		check(odd == 0, ("%s: every corner's colour slot is one of the slots under its kind of fan, and a right arm's corner rises with his arms (%d are not)"):format(what, odd))
+		local few, many = math.huge, 0
+		for r = 0, 31 do
+			few, many = math.min(few, kinds[r] or 0), math.max(many, kinds[r] or 0)
+		end
+		check(few * 32 > n * 0.4 and many * 32 < n * 2.2, ("%s: 32 kinds of fan, none rare (%d to %d corners)"):format(what, few, many))
+		check(jumpers > n * 0.04 and jumpers < n * 0.16, ("%s: about one in ten jumps (%.0f in a hundred)"):format(what, 100 * jumpers / n))
+		check(punchers > n * 0.17 and punchers < n * 0.33, ("%s: about one in four punches the air (%.0f in a hundred)"):format(what, 100 * punchers / n))
+		check(right > n * 0.05 and right < n * 0.3, ("%s: a right arm's corners are told from the rest (%.0f in a hundred)"):format(what, 100 * right / n))
 		check(high == 0, ("%s: no fan stood with his arms up, jumping, is above his block's top (%d corners are)"):format(what, high))
 		local least, most = math.huge, 0
 		for o = 0, 15 do
@@ -85,7 +110,7 @@ for _, entry in ipairs(grounds.ORDER) do
 		-- the stands themselves carry nothing: the shader leaves a 0 where it is
 		local still = true
 		for j = 1, st.frame.n do
-			still = still and st.frame.Q[j] == 0
+			still = still and st.frame.Q[j] == 0 and st.frame.C[j] < 1000
 		end
 		check(st.frame.n > 0 and still, what .. ": no corner of the stands, the boards or the shell moves")
 		collectgarbage()
