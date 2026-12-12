@@ -27,6 +27,7 @@ Everything lands in `models/player/out/`.
 | `tools/sprite.py` | flat two-tone renderer with alpha (the reference's look), any yaw/pitch |
 | `reference/player.png` | the target art |
 | `playground/` | the footballer, and the match, live in the engine (below) |
+| `CLAUDE.md` | where an agent starts: the house rules, what to read, how to test |
 | `playground/STADIUM.md` | the stadium round the match: where it is, how to add a ground, what is decided, what is wrong |
 
 ## The model
