@@ -398,7 +398,10 @@ do
 						c.rest, c.rest_off = c.rest + 1, c.rest_off + (off and 1 or 0)
 					end
 					-- the ball at the feet of a man running with it is on the line he faces
-					if st.ball.owner == i and st.ball.held_by == 0 and p.ctl_tick == st.tick and math.abs(p.vx - p.speed * p.fx) < 1e-9 and math.abs(p.vy - p.speed * p.fy) < 1e-9 then
+					-- (once his foot has brought it round: a ball he has just taken is on its way
+					-- to his carry spot from where it lay, the computer's men's too since
+					-- dribble.steer_cpu)
+					if st.ball.owner == i and st.ball.held_by == 0 and (p.drag or 0) == 0 and p.ctl_tick == st.tick and math.abs(p.vx - p.speed * p.fx) < 1e-9 and math.abs(p.vy - p.speed * p.fy) < 1e-9 then
 						c.carried = c.carried + 1
 						c.side = math.max(c.side, math.abs((st.ball.x - p.x) * p.fy - (st.ball.y - p.y) * p.fx))
 					end
@@ -713,7 +716,9 @@ local function play(seed, human, ticks, any)
 			and near(S.r, S.k * st.cfg.ball.radius, 1e-12)
 		-- and the match has it in front of the boots of the man who has it, prodded on as he runs
 		local own = st.ball.owner ~= 0 and st.ball.held_by == 0 and st.players[st.ball.owner]
-		if own and own.ctl_tick == st.tick then
+		-- (once his foot has brought it round, dribble.lua HIS FOOT BRINGS IT ROUND: for six
+		-- ticks after he takes it the ball is on its way there from where it lay)
+		if own and own.ctl_tick == st.tick and (own.drag or 0) == 0 then
 			local ahead = (st.ball.x - own.x) * own.fx + (st.ball.y - own.y) * own.fy
 			worst_out = math.max(worst_out, ahead)
 			-- flat out with it for a while, his legs are on the match's stride: a boot is there at the touch

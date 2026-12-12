@@ -253,7 +253,7 @@ do
 end
 -- ... and through a match the computer plays both sides of, one side all 10s and the other all 1s:
 -- taps in open play by a man with the ball at his feet, and how far off the way he faced they left
-local function sides(aim, t1, t10)
+local function sides(aim, t1, t10, ticks)
 	local r = match.ratings()
 	r.team_1.passing, r.team_2.passing = 10, 1
 	local S = match.new({ about = false, human = false, seed = 1, ratings = r })
@@ -267,7 +267,7 @@ local function sides(aim, t1, t10)
 	local out = { { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 }, { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 } }
 	local got, prev, dead = {}, 0, 0
 	local fxs, fys = {}, {}
-	for t = 1, 12000 do
+	for t = 1, ticks or 12000 do
 		for i, p in ipairs(st.players) do
 			fxs[i], fys[i] = p.fx, p.fy
 		end
@@ -329,7 +329,7 @@ do
 	check(face.rated_ticks({ state = st, p = st.players[id] }) == 30, "and a 5 needs 30")
 	match.set_pass_time(S)
 	check(face.rated_ticks({ state = st, p = them[1] }) == nil, "and off again")
-	local new = sides(true, 50, 4)
+	local new = sides(true, 50, 4, 24000) -- (a 1 seldom taps it with 50 ticks to wait: twice the match for two of them)
 	collectgarbage()
 	local a, b = new[1], new[2]
 	check(a.n >= 8 and b.n >= 2, ("through a match, 10s v 1s with it on: %d and %d taps in open play"):format(a.n, b.n))
@@ -570,20 +570,33 @@ end
 -- way he was facing and running. I'd prefer it if he just carried on running in same direction
 -- and takes the ball"). The computer playing itself: of the low through balls their man takes,
 -- how many he takes running, and how many facing the ball as it comes.
-local function strides(stride, ticks)
+-- And THE COMPUTER'S MEN TOO, IT CATCHES HIM UP (match/sim/dribble.lua; the owner, the same day:
+-- "the ball has to stay moving in a natural direction ... if ball moves even slightly
+-- unnaturally I will reject it"): of every take by an outfield man, how many move the ball more
+-- than 0.3 m further in that tick than it was rolling (a skip to his feet).
+local function strides(on, ticks)
 	local S = match.new({ about = false, human = false, seed = 1, any = true, any_cpu = true })
-	S.st.cfg.brain_a.run_stride = stride
+	S.st.cfg.brain_a.run_stride = on
+	S.st.cfg.dribble.steer_cpu, S.st.cfg.dribble.catch_up = on, on
 	local live = nil
-	local got = { n = 0, his = 0, run = 0, faced = 0 }
+	local got = { n = 0, his = 0, run = 0, faced = 0, takes = 0, skips = 0, most = 0 }
 	local sp, fx, fy = {}, {}, {}
 	for t = 1, ticks do
 		local st = S.st
 		for id, p in ipairs(st.players) do
 			sp[id], fx[id], fy[id] = math.sqrt(p.vx * p.vx + p.vy * p.vy), p.fx, p.fy
 		end
-		local bvx, bvy = st.ball.vx, st.ball.vy
+		local bx, by, bvx, bvy = st.ball.x, st.ball.y, st.ball.vx, st.ball.vy
 		match.tick(S, nil)
+		local skip = math.sqrt((st.ball.x - bx) ^ 2 + (st.ball.y - by) ^ 2) - math.sqrt(bvx * bvx + bvy * bvy) * st.dt
 		for _, e in ipairs(S.events) do
+			if e.type == "touch" and e.kind == "gather" and st.players[e.player].role == "outfield" then
+				got.takes = got.takes + 1
+				got.most = math.max(got.most, skip)
+				if skip > 0.3 then
+					got.skips = got.skips + 1
+				end
+			end
 			if e.type == "kick" then
 				live = nil
 				if e.through and e.to and e.to ~= 0 then
@@ -618,10 +631,14 @@ do
 	collectgarbage()
 	check(new.his >= 25 and was.his >= 25, ("through a match: %d through balls taken by their man (as it was: %d)"):format(new.his, was.his))
 	check(new.run * 10 >= new.his * 7, ("he takes it running: %d of %d (as it was: %d of %d)"):format(new.run, new.his, was.run, was.his))
-	check(new.faced * 100 <= new.his * 15, ("and seldom facing the ball as it comes: %d of %d (as it was: %d of %d)"):format(new.faced, new.his, was.faced, was.his))
+	check(new.faced * 100 <= new.his * 15 and new.faced * was.his < was.faced * new.his, ("and seldom facing the ball as it comes: %d of %d (as it was: %d of %d)"):format(new.faced, new.his, was.faced, was.his))
 	check(new.his * was.n >= (was.his * new.n) * 0.95, ("as many reach their man: %d of %d (as it was: %d of %d)"):format(new.his, new.n, was.his, was.n))
 	print(("   a through ball's man takes it running %d times in %d (as it was: %d in %d), facing the ball %d (%d); %d of %d reach him (%d of %d)"):format(
 		new.run, new.his, was.run, was.his, new.faced, was.faced, new.his, new.n, was.his, was.n))
+	check(new.takes >= 80 and new.skips * 20 <= new.takes, ("the ball does not skip to a man's feet as he takes it: %d of %d takes (as it was: %d of %d)"):format(new.skips, new.takes, was.skips, was.takes))
+	check(new.most <= 0.8, ("and never far: %.2f m further than it was rolling at the most (as it was: %.2f m)"):format(new.most, was.most))
+	print(("   of every take by an outfield man, the ball skips over 0.3 m in %d of %d, %.2f m at the most (as it was: %d of %d, %.2f m)"):format(
+		new.skips, new.takes, new.most, was.skips, was.takes, was.most))
 end
 
 print(("aim_spec: %d checks, %d failed"):format(checks, failed))
