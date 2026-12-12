@@ -141,6 +141,49 @@
 --   5m. and on world class we might reduce it further"): steer_radius is
 --   the one number a difficulty level would change. Tried on a phone: 2.2
 --   (a sidestep), 3 (chosen), 4 and 5.
+-- THE COMPUTER'S MEN TOO (dribble.steer_cpu = 1, sticky only, the team match
+--   with THE BALL NEVER HITS A MAN; this repo's. The owner, 12 Dec 2026:
+--   "the ball has to stay moving in a natural direction ... if ball moves
+--   even slightly unnaturally I will reject it". Through a match five in
+--   six of the computer's men's takes put the ball more than 0.3 m from
+--   where it was rolling to, up to 2 m, in the one tick: the GATHER from
+--   gather_radius and sticky's pin). An outfield man the computer runs has
+--   HE IS RUN ONTO IT as a person's man has, with two differences:
+--   * he is run at it only from where he used to gather it, gather_radius
+--     (a person's steer_radius is an assist; his own brain gets him there);
+--   * whatever his stick says (he used to gather it at any angle, running
+--     any way: so he still gets every ball he got).
+--   So THE BALL NEVER COMES TO HIM either: it is his at his feet, and HIS
+--   FOOT BRINGS IT ROUND; so does one he takes on his body out of the air
+--   (THE BALL NEVER HITS A MAN), which used to be put at his feet at once
+--   too. 0 or absent: the gather as it was.
+-- IT CATCHES HIM UP (dribble.catch_up = 1, sticky only, the team match with
+--   THE BALL NEVER HITS A MAN; this repo's. The owner, 12 Dec 2026, of the
+--   man a through ball is for running on with it coming up behind him: "the
+--   ball has to stay moving in a natural direction ... if ball moves even
+--   slightly unnaturally I will reject it"). The GATHER above takes a ball
+--   the moment it is within gather_radius at any angle and sticky puts it
+--   on his carry spot at once: one coming up behind a man skipped from
+--   behind him to his feet, most of two metres in a tick. For a man the
+--   computer runs (a person's has HE IS RUN ONTO IT), running or standing,
+--   and a free ball he could gather that is going his way (within 45
+--   degrees of the way he runs, or faces if he stands) and is not yet level
+--   with his carry spot:
+--   * IT ROLLS ON. While it gains on him and will still be within his
+--     reach at the end of the tick he does not gather it: it is nobody's
+--     and rolls as it rolls, past his heels and on to his feet.
+--   * AT HIS FEET IT IS HIS: on the tick it comes level with his carry
+--     spot, there. Sooner, where it lies, if it will not come level (it no
+--     longer gains on him, or is about to roll out of his reach wide of
+--     him), or if it is past his heels and would take longer to roll level
+--     than his foot takes to bring it there (steer_touch_ticks).
+--   * HIS FOOT BRINGS IT ROUND, as a person's man's does: from where it
+--     lies, running on with the pace it had, less and less, to the carry
+--     spot over steer_touch_ticks. It is never put there at once.
+--   The same for one in the air that his body takes (THE BALL NEVER HITS
+--   A MAN): it flies on to above his feet and drops there.
+--   A ball ahead of his carry spot, or one that comes across him: the
+--   gather as it was. 0 or absent: none of it.
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -1511,6 +1554,12 @@ local function in_wall(state, p)
 	return false
 end
 
+-- THE COMPUTER'S MEN TOO (see the header): is player p one of them?
+local function cpus(state, p)
+	local cfg = state.cfg
+	return (cfg.dribble.steer_cpu or 0) >= 1 and cfg.dribble.sticky >= 1 and p.role == "outfield" and M.no_deflect(cfg) and not persons(state, p)
+end
+
 -- HE IS RUN ONTO IT: how near a loose ball is at a person's man's feet, his to take where
 -- he stands: his carry spot (and a hair, for a ball put exactly on it), or his body.
 local function feet_reach(dc, body)
@@ -1519,6 +1568,50 @@ local function feet_reach(dc, body)
 		reach = body
 	end
 	return reach
+end
+
+-- IT CATCHES HIM UP (see the header), for a free ball at (rx, ry) from
+-- player p going (wx, wy) to him, that he could gather from `zone` at t
+-- into this tick. Returns 0 (not one: the gather as it was), 1 (it rolls
+-- on this tick), or 2 and the time into the tick it is his at (his foot
+-- brings it round from there).
+local CATCH_COS = 0.70710678 -- (45 degrees)
+local function catch_up(dc, p, b, zone, rx, ry, wx, wy, t, dt)
+	if not ((dc.catch_up or 0) >= 1) or dc.sticky < 1 then
+		return 0
+	end
+	local ux, uy = p.fx, p.fy -- the way he runs, or faces standing
+	local sp = sqrt(p.vx * p.vx + p.vy * p.vy)
+	if sp > 0 then
+		ux, uy = p.vx / sp, p.vy / sp
+	end
+	local bv = sqrt(b.vx * b.vx + b.vy * b.vy)
+	if not (bv > 0) or not (b.vx * ux + b.vy * uy >= bv * CATCH_COS) then
+		return 0 -- not going his way
+	end
+	local dist = length(dc.carry_distance)
+	local lead = rx * ux + ry * uy
+	if lead >= dist then
+		return 0 -- ahead of his feet already
+	end
+	local gain = wx * ux + wy * uy -- how fast it gains on him
+	if not (gain > 0) then
+		return 2, t -- it will not come level: his where it lies
+	end
+	local tc = (dist - lead) / gain
+	if tc <= dt then
+		-- level with his carry spot inside this tick: his there, if that is within his reach
+		local cx, cy = rx + wx * tc, ry + wy * tc
+		if cx * cx + cy * cy <= zone * zone then
+			return 2, tc
+		end
+		return 2, t
+	end
+	local nx, ny = rx + wx * dt, ry + wy * dt
+	if nx * nx + ny * ny <= zone * zone and (lead < 0 or tc <= whole(dc.steer_touch_ticks or 0, 1) * dt) then
+		return 1 -- still his to take next tick: it rolls on
+	end
+	return 2, t -- passing wide of him, or too slow past his heels: his where it lies
 end
 
 --- HE IS RUN ONTO IT (see the header): the way player p, whose pad pushes
@@ -1546,7 +1639,13 @@ function M.steer(state, p, dir, pad)
 	local far = length(dc.steer_radius or 0)
 	local rx, ry = b.x - p.x, b.y - p.y
 	local dd = rx * rx + ry * ry
-	if not (far > reach) or not (dd <= far * far) or not persons(state, p) then
+	local cpu = cpus(state, p)
+	if cpu then
+		far = reach -- THE COMPUTER'S MEN TOO: from where he used to gather it
+		if not (dd <= far * far) then
+			return nil
+		end
+	elseif not (far > reach) or not (dd <= far * far) or not persons(state, p) then
 		return nil
 	end
 	-- (a ball already at his feet he has where he stands, M.step's own reach for him: he is
@@ -1556,7 +1655,7 @@ function M.steer(state, p, dir, pad)
 	if dd <= feet * feet then
 		return nil
 	end
-	if not pushed and not (dd <= reach * reach) then
+	if not cpu and not pushed and not (dd <= reach * reach) then
 		return nil -- (his stick let go: only to a ball within gather_radius)
 	end
 	if M.shot_through_him(state, p) or (M.no_deflect(cfg) and M.not_there(state, p)) or M.cut_off(state, p) or cut_zone(state, p, b, reach, body) ~= reach then
@@ -1571,7 +1670,7 @@ function M.steer(state, p, dir, pad)
 		return nil
 	end
 	tx, ty = tx / n, ty / n
-	if pushed then
+	if pushed and not cpu then
 		local sx, sy = pad.ux, pad.uy
 		if sx == nil then
 			sx, sy = trig.dir_vec(dir)
@@ -1640,7 +1739,9 @@ function M.step(state, p, swinging)
 		reach = body
 	end
 	-- (HE IS RUN ONTO IT, THE BALL NEVER COMES TO HIM: a person's man has it only at his feet)
-	local run_on = dc.sticky >= 1 and length(dc.steer_radius or 0) > reach and persons(state, p)
+	local person = persons(state, p)
+	local cpu = not person and cpus(state, p)
+	local run_on = dc.sticky >= 1 and ((person and length(dc.steer_radius or 0) > reach) or cpu)
 	if run_on then
 		reach = feet_reach(dc, body)
 	end
@@ -1678,6 +1779,16 @@ function M.step(state, p, swinging)
 				t = 0
 			end
 		end
+		local caught = false
+		if t >= 0 and nd and not person and (zone == reach or by_body) and p.role == "outfield" then
+			-- IT CATCHES HIM UP: it rolls on, or it is his at his feet
+			local how, at = catch_up(dc, p, b, zone, rx, ry, wx, wy, t, dt)
+			if how == 1 then
+				return false
+			elseif how == 2 then
+				t, caught = at, true
+			end
+		end
 		if t >= 0 then
 			-- His foot meets it where its path comes into the zone, (ox, oy)
 			-- further on.
@@ -1693,8 +1804,10 @@ function M.step(state, p, swinging)
 			if not pitch.net_between(geom, geom.goals[pitch.goal_index(ex)], p.x, p.y, zc, ex, ey, zc) then
 				local vx0, vy0 = b.vx, b.vy
 				local e = gather(state, p, b, ox, oy)
-				if run_on and not by_body then
-					drag_begin(state, p, b, vx0, vy0) -- HIS FOOT BRINGS IT ROUND
+				if caught or (run_on and (cpu or not by_body)) then
+					-- HIS FOOT BRINGS IT ROUND (the computer's man's from his body too: one
+					-- taken out of the air drops to his feet, it is not put there)
+					drag_begin(state, p, b, vx0, vy0)
 				end
 				if by_body then
 					e.body = true

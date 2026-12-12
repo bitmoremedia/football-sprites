@@ -41,8 +41,10 @@
 -- had turned to the ball as it came. With brain_a.run_stride 1 the man a
 -- through ball is for never waits for it where the ball is the quicker of
 -- the two: he runs for the point further along the ball's path that he gets
--- to just as it does (take_early_ticks before it, as ever), so it comes up
--- behind him and is his as he runs. That point is the first on the path,
+-- to just as it does, so it comes up
+-- behind him and is his as he runs: at his feet, level with his carry spot
+-- (dribble.lua IT CATCHES HIM UP), so "gets to" is to within
+-- dribble.carry_distance of it, not the gather zone. That point is the first on the path,
 -- from the point it was played to (once the ball is past that: from where
 -- he can first meet it), that he would NOT be early at, after one he would
 -- be; inside the safe window above, and low enough to take. No such point
@@ -53,7 +55,9 @@
 --     way it is going, runs on to the far end of the safe window (where the
 --     ball stops, at the latest) rather than turn back to meet it: the
 --     point above may lie a tick beyond the window as the ball slows, and
---     he is not to turn round for that.
+--     he is not to turn round for that. He is ahead of it until it is level
+--     with his carry spot: it is not his before then (dribble.lua IT
+--     CATCHES HIM UP), and he is not to check his run as it passes his heels.
 --   * HE WAITS WHERE HE PULLED UP: a man who does wait at the point (the
 --     ball that cannot catch him, through.lua HE CANNOT BE CAUGHT) stays
 --     put while he is within brain_a.wait_band of it. He overruns it by
@@ -80,7 +84,7 @@ local M = {}
 M.NAME = "go"
 
 local NONE = perceive.NONE
-local floor, ceil = math.floor, math.ceil
+local floor, ceil, sqrt = math.floor, math.ceil, math.sqrt
 
 function M.score(c)
 	if c.P.loose == 1 and c.mind.first == c.p.id then
@@ -196,7 +200,9 @@ function M.stride(c, p, from)
 	end
 	local dc = c.state.cfg.dribble
 	local reach, low = dc.gather_radius, dc.gather_height
-	local early = cfg.take_early_ticks
+	-- (it is his at his feet, level with his carry spot, not from the edge of
+	-- the gather zone behind him: dribble.lua IT CATCHES HIM UP)
+	local feet = dc.carry_distance
 	local now = P.tick - P.t0
 	local first = ceil(lo)
 	if from > first then
@@ -206,8 +212,8 @@ function M.stride(c, p, from)
 	local last = floor(hi)
 	for rel = first, last do
 		local k = now + rel
-		if rel - perceive.take_time(P, p, P.tx[k], P.ty[k], reach) > early then
-			ahead = true -- he would stand and wait for it here
+		if rel > perceive.take_time(P, p, P.tx[k], P.ty[k], feet) then
+			ahead = true -- he would be there before it: he would stand and wait
 		elseif ahead then
 			if P.tz[k] <= low then
 				return P.tx[k], P.ty[k]
@@ -216,12 +222,16 @@ function M.stride(c, p, from)
 		end
 	end
 	-- ON ITS PATH AHEAD OF IT (see the header)
-	if ahead and from == 0 and last >= first then
+	if from == 0 and last >= first then
 		local b = c.b
 		local sp2 = b.vx * b.vx + b.vy * b.vy
 		local dx, dy = p.x - b.x, p.y - b.y
 		local across = dx * b.vy - dy * b.vx
-		if sp2 > 0 and dx * b.vx + dy * b.vy > 0 and across * across <= reach * reach * sp2 and p.vx * b.vx + p.vy * b.vy > 0 then
+		-- (ahead of it until it is at his feet, level with his carry spot: it is
+		-- not his before that. A ball already within his reach is on its way
+		-- past his heels: he is not to stop for it)
+		if (ahead or dx * dx + dy * dy <= reach * reach) and sp2 > 0 and dx * b.vx + dy * b.vy > -feet * sqrt(sp2)
+			and across * across <= reach * reach * sp2 and p.vx * b.vx + p.vy * b.vy > 0 then
 			local k = now + last
 			if P.tz[k] <= low then
 				return P.tx[k], P.ty[k]
