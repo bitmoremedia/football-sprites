@@ -46,7 +46,7 @@ M.STANDS = {
 	terrace = { tiers = { { rows = 11, rise = 0.78, run = 1.1 } } },
 	-- a small one: a few rows
 	low = { tiers = { { rows = 5, rise = 0.78, run = 1.1 } } },
-	-- one tall tier
+	-- one tall tier (no ground has it now)
 	kop = { tiers = { { rows = 20, rise = 0.85, run = 1.1 } } },
 	-- two tiers, the upper one steeper, behind a wall
 	two_tier = { tiers = { { rows = 9, rise = 0.7, run = 1.1 }, { rows = 8, rise = 0.95, run = 1.1, lift = 3.2 } } },
@@ -80,10 +80,13 @@ M.GROUNDS = {
 		right = { stand = "low", fans = "home", span = { 0.3, 0.7 } },
 		corners = "open",
 	},
-	-- A big club's: two tiers along both sides, a tall home end
+	-- A big club's: two tiers on all four sides and round every corner, so that the wall
+	-- between the tiers runs right round the ground. (Its ends were a tall single tier and a
+	-- terrace, and the owner, 12 Dec 2026: the sides' tiers "go off at a weird angle and
+	-- then vanish" at the corners; "add those tiers to the top and bottom".)
 	big = {
-		far = { stand = "kop", fans = "home" },
-		near = { stand = "terrace", fans = "away" },
+		far = { stand = "two_tier", fans = "home" },
+		near = { stand = "two_tier", fans = "away" },
 		left = { stand = "two_tier", fans = "home", away = 0.15 },
 		right = { stand = "two_tier", fans = "home" },
 		corners = "round",
