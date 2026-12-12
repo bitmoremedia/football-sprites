@@ -19,9 +19,10 @@ turning or fading a level shows at a glance in a still:
   - rings round the middle at real distances (50 m, 100 m, 200 m, 500 m, 1 km ... 5000 km),
     the same in every level that holds them, so two levels drawn together line up or not;
   - the outline of exactly where the next finer level sits (its middle quarter);
-  - in L1 and L2 the forecourt (place.json's footprint) paved, and in L2 to L4 a small
-    painted stadium (its icon), as a real place has them; in L8 the globe, and nothing
-    (0) round it.
+  - in L1 to L4 the forecourt (place.json's footprint) paved, as a real place has it (the
+    game draws its own 3D stadium there at every zoom); in L8 the globe, and nothing (0)
+    round it.
+The rings are circles on the screen in both VIEWs (the map is true-shaped: world/zoom.lua).
 Flat patterns, so each file is small.
 """
 
@@ -56,7 +57,6 @@ PAIRS = [
 ]
 RINGS_M = [50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6]
 FOOTPRINT = {"u": [-78, 78], "v": [-108, 92]}
-ICON = {"u": [-70, 70], "v": [-90, 90]}
 GLOBE_M = 12742e3
 CAPTIONS = ["TEST: STREETS", "TEST: TOWN", "TEST: CITY", "TEST: COUNTY", "TEST: REGION", "TEST: COUNTRY", "TEST: CONTINENT", "TEST: EARTH"]
 
@@ -95,15 +95,10 @@ def level(i):
     for n in range(i):
         x0 = N - 80 - n * 56
         img[(col >= x0) & (col < x0 + 40) & (row >= 40) & (row < 80)] = NUMBER
-    # the forecourt (L1, L2) and the painted stadium (L2 to L4)
-    if i <= 2:
+    # the forecourt (L1 to L4), under the game's 3D stadium
+    if i <= 4:
         fp = (u >= FOOTPRINT["u"][0]) & (u <= FOOTPRINT["u"][1]) & (v >= FOOTPRINT["v"][0]) & (v <= FOOTPRINT["v"][1])
         img[fp] = PAVED
-    if 2 <= i <= 4:
-        ic = (u >= ICON["u"][0]) & (u <= ICON["u"][1]) & (v >= ICON["v"][0]) & (v <= ICON["v"][1])
-        img[ic] = LINE
-        inside = (np.abs(u) <= 33 + 0.5 * mpp) & (np.abs(v) <= 53.5 + 0.5 * mpp)
-        img[ic & inside] = PITCH
     # L8: the globe, and nothing round it
     if i == LEVELS:
         img[r > GLOBE_M / 2] = 0
@@ -128,7 +123,7 @@ def main():
     place = {
         "name": "_test", "title": "A made-up place", "lat": 0.0, "lon": 0.0, "bearing": 0.0,
         "pitch": {"length": 107.0, "width": 66.0}, "size": N, "levels": levels, "palette": "palette.png",
-        "footprint": FOOTPRINT, "icon": ICON, "land": 11, "life": "life.json",
+        "footprint": FOOTPRINT, "land": 11, "life": "life.json",
     }
     with open(os.path.join(OUT, "place.json"), "w") as f:
         json.dump(place, f, indent=1)

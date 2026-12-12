@@ -10,7 +10,8 @@ Checks of a painted place against the contract (place.py's header).
   to within one pixel of the coarser level;
 - every level is 2048 x 2048, 8-bit greyscale, and uses only colour numbers the palette
   defines; colour 0 (nothing) appears only in L8, and only outside the globe;
-- the middle of L2 to L4 is the painted stadium's pitch, of L5 to L8 the marker;
+- the middle of L2 to L4 is paving, under the game's 3D stadium (no painted one), of L5 to
+  L8 the marker;
 - place.json and life.json have what the contract says; life.json is under 300 kB;
 - every walk ends within 5 m of the forecourt's edge, and no polyline leaves its level's
   square by more than a metre.
@@ -83,7 +84,7 @@ def main():
         doc = json.load(f)
 
     # ---- place.json
-    for k in ('name', 'title', 'lat', 'lon', 'bearing', 'pitch', 'size', 'levels', 'palette', 'footprint', 'icon', 'life'):
+    for k in ('name', 'title', 'lat', 'lon', 'bearing', 'pitch', 'size', 'levels', 'palette', 'footprint', 'life'):
         check(k in doc, f'place.json has {k}')
     size = doc['size']
     check(size == 2048, 'size is 2048')
@@ -93,7 +94,8 @@ def main():
         check(abs(lv['mpp'] - 0.6 * 4 ** n) < 1e-6, f'L{n + 1} mpp')
         check(lv['credit'] in ('osm', 'ne'), f'L{n + 1} credit')
         check(isinstance(lv['caption'], str) and lv['caption'], f'L{n + 1} caption')
-    for k in ('footprint', 'icon'):
+    check('icon' not in doc, 'no painted stadium (no icon): the game draws its own at every zoom')
+    for k in ('footprint',):
         r = doc[k]
         check(len(r['u']) == 2 and len(r['v']) == 2 and r['u'][0] < r['u'][1] and r['v'][0] < r['v'][1], f'{k} is a rectangle')
     check(set(doc['pitch']) == {'length', 'width'}, 'pitch length and width')
@@ -151,11 +153,11 @@ def main():
     rr = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2) * doc['levels'][7]['mpp']
     check(not ((a8 == 0) & (rr < R - 2 * doc['levels'][7]['mpp'])).any(), 'L8 has nothing only outside the globe')
     check(((a8 == 0) & (rr > R + 5 * doc['levels'][7]['mpp'])).mean() > 0.3, 'L8 has space round the globe')
-    # the middle: the painted stadium's pitch in L2 to L4, the marker in L5 to L8
-    greens = [C('pitch'), C('pitch_mow'), C('paint')]
+    # the middle: paving in L2 to L4 (the game's 3D stadium stands there), the marker in L5 to L8
+    paved = [C('paving'), C('paving_dark')]
     for n in (1, 2, 3):
         mid = levels[n][1023:1025, 1023:1025]
-        check(np.isin(mid, greens).mean() >= 0.5, f'L{n + 1} has the pitch in the middle')
+        check(np.isin(mid, paved).all(), f'L{n + 1} is paved in the middle')
     for n in (4, 5, 6, 7):
         mid = levels[n][1012:1026, 1018:1032]
         check((mid == C('marker')).any(), f'L{n + 1} has the marker in the middle')

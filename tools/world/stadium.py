@@ -11,8 +11,11 @@ The little things of a match day (turnstiles, a burger van, a programme stall, t
 coaches, bollards, the club shop) stand on the forecourt outside the footprint, where the
 hole never covers them.
 
-L2 to L4 carry a small top-down stadium inside ICON: L2's drawn to its size, L3's and L4's
-by hand. L5 to L8 have the pennant (common.marker).
+The game draws its 3D stadium at every zoom where it can be seen (the owner, 12 Dec 2026:
+"can we not just keep the stadium in its normal 3d view and just have the rest be 2d around
+it?"), so no level paints a stadium of its own: in L2 the footprint is the forecourt's
+paving as in L1 (clear), and in L3 and L4 it is paved too (pave). L5 to L8 have the pennant
+(common.marker), which shows once the 3D stadium is too small to draw.
 """
 import math
 
@@ -24,7 +27,6 @@ from palette import C, SHADE
 from stories import sprite
 
 FOOTPRINT = {'u': [-78.0, 78.0], 'v': [-108.0, 92.0]}
-ICON = {'u': [-70.0, 70.0], 'v': [-90.0, 90.0]}
 PLAZA = 12.0       # metres of soft ground round the cut that become forecourt too
 SOFT = ('grass', 'grass_mow', 'grass_shade', 'paving', 'paving_dark', 'pavement', 'pavement_shade', 'kerb', 'path',
         'gravel', 'rough', 'rough_dark', 'shadow', 'hedge', 'tree', 'tree_dark', 'tree_light', 'mud', 'reed')
@@ -226,130 +228,8 @@ def matchday(near, jokes):
             cv.set_px(x, y, C('black'))
 
 
-# ------------------------------------------------------------------ the painted stadium (L2 to L4)
-CROWD = ['home', 'home', 'home', 'white', 'skin', 'away', 'black', 'home', 'skin', 'slate']
-
-
-def icon_l2(cv):
-    """A stadium from above drawn to L2's size: stands as a ring of light roofs and
-    terraces with a speckled crowd, a striped pitch with white lines, a hard shadow."""
-    x0, y0 = cv.pt(ICON['u'][0], ICON['v'][1])
-    x1, y1 = cv.pt(ICON['u'][1], ICON['v'][0])
-    x0, y0, x1, y1 = int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))
-    W, H = x1 - x0, y1 - y0
-    pw, ph = int(round(66 / cv.mpp)), int(round(107 / cv.mpp))
-    px0 = x0 + (W - pw) // 2
-    py0 = y0 + (H - ph) // 2
-    # shadow
-    for j in range(H + 3):
-        for i in range(W + 3):
-            if i >= W or j >= H:
-                if i >= 3 and j >= 3:
-                    c = cv.get_px(x0 + i, y0 + j)
-                    if c > 0:
-                        cv.set_px(x0 + i, y0 + j, int(SHADE[c]))
-    yy, xx = np.mgrid[y0:y1, x0:x1]
-    # distance from the pitch rectangle, in pixels (square corners round off a little)
-    dx = np.maximum(np.maximum(px0 - xx, xx - (px0 + pw - 1)), 0)
-    dy = np.maximum(np.maximum(py0 - yy, yy - (py0 + ph - 1)), 0)
-    d = np.maximum(dx, dy)
-    ring = min(px0 - x0, py0 - y0)
-    # from the pitch out: a pixel of track, the front wall, four rows of crowd, then the
-    # roof over the back of the stands, lit on the two sides towards the light
-    out = np.zeros(xx.shape, dtype=np.uint8)
-    crowd = (d >= 2) & (d < 6)
-    k = hash2(xx, yy, 401)
-    cc = np.array([C(c) for c in CROWD], dtype=np.uint8)[(k * len(CROWD)).astype(int)]
-    out = np.where(crowd, np.where(hash2(xx, yy, 402) < 0.4, cc, C('slate_dark')), out)
-    out = np.where(d == 1, C('kerb'), out)
-    roof = d >= 6
-    upper_left = ((dy >= dx) & (yy < py0)) | ((dx > dy) & (xx < px0))
-    out = np.where(roof, np.where(upper_left, C('flat_light'), C('flat')), out)
-    # the roof's front edge throws a line of shadow onto the back rows; its outer edge a
-    # darker line; the open corners between the stands are paving
-    out = np.where(d == 6, C('flat_dark'), out)
-    out = np.where(crowd & (d == 5), C('slate_dark'), out)
-    corner = (dx >= 6) & (dy >= 6) & (np.minimum(dx, dy) >= 4)
-    out = np.where(corner & roof & ((dx - 6) + (dy - 6) > ring - 3), C('paving'), out)
-    # the pitch: stripes across it, then the lines
-    stripe = ((yy - py0) // 3) % 2 == 0
-    pitch = np.where(stripe, C('pitch'), C('pitch_mow'))
-    out = np.where(d == 0, pitch, out)
-    sub = cv.a[y0:y1, x0:x1]
-    sub[...] = out
-    a = cv.a
-    white = C('paint')
-    a[py0, px0:px0 + pw] = white
-    a[py0 + ph - 1, px0:px0 + pw] = white
-    a[py0:py0 + ph, px0] = white
-    a[py0:py0 + ph, px0 + pw - 1] = white
-    a[py0 + ph // 2, px0:px0 + pw] = white
-    cx, cy = px0 + pw // 2, py0 + ph // 2
-    r = max(2, int(round(9.15 / cv.mpp)))
-    for t in np.linspace(0, 2 * math.pi, 48):
-        a[int(round(cy + r * math.sin(t))), int(round(cx - 0.5 + r * math.cos(t)))] = white
-    bw, bd = int(round(20 / cv.mpp)), int(round(16.5 / cv.mpp))
-    for yb, sgn in ((py0, 1), (py0 + ph - 1, -1)):
-        a[yb + sgn * bd, cx - bw:cx + bw] = white
-        for j in range(bd):
-            a[yb + sgn * j, cx - bw] = white
-            a[yb + sgn * j, cx + bw - 1] = white
-
-
-# hand-drawn at L3 (15 x 19) and L4 (4 x 5): r lit roof, R shaded roof, c crowd, g/h pitch, w line
-ICON_L3 = [
-    '.rrrrrrrrrrrrr.',
-    'rrrrrrrrrrrrrrR',
-    'rrcccccccccccRR',
-    'rrcccccccccccRR',
-    'rrccwwwwwwwccRR',
-    'rrccwgggggwccRR',
-    'rrccwhhhhhwccRR',
-    'rrccwgggggwccRR',
-    'rrccwhhhhhwccRR',
-    'rrccwwwwwwwccRR',
-    'rrccwhhhhhwccRR',
-    'rrccwgggggwccRR',
-    'rrccwhhhhhwccRR',
-    'rrccwgggggwccRR',
-    'rrccwwwwwwwccRR',
-    'rrcccccccccccRR',
-    'rRcccccccccccRR',
-    'RRRRRRRRRRRRRRR',
-    '.RRRRRRRRRRRRR.',
-]
-ICON_L3_PITCH = (7.5, 9.5)    # the pitch's centre in the drawing, pixels from its top left
-ICON_L4 = [
-    'rrrR',
-    'rggR',
-    'rwwR',
-    'rhhR',
-    'rRRR',
-]
-ICON_L4_PITCH = (2.0, 2.5)
-
-
-def icon_small(cv, rows, centre, seed):
-    """A hand-drawn stadium, its pitch's centre on the pitch centre of the level."""
-    h, w = len(rows), len(rows[0])
-    x0 = int(math.floor(1024 - centre[0] + 0.5))
-    y0 = int(math.floor(1024 - centre[1] + 0.5))
-    leg = {'r': C('flat_light'), 'R': C('flat'), 'g': C('pitch'), 'h': C('pitch_mow'), 'w': C('paint'), 'k': C('slate_dark')}
-    for j in range(h + 1):
-        for i in range(w + 1):
-            if (i == w or j == h) and i >= 1 and j >= 1:
-                ch = rows[min(j - 1, h - 1)][min(i - 1, w - 1)] if j - 1 < h and i - 1 < w else '.'
-                if ch != '.':
-                    c = cv.get_px(x0 + i, y0 + j)
-                    if c > 0:
-                        cv.set_px(x0 + i, y0 + j, int(SHADE[c]))
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch == '.':
-                continue
-            if ch == 'c':
-                k = hash2(i, j, seed)
-                c = C(CROWD[int(k * len(CROWD))]) if hash2(i, j, seed + 1) < 0.6 else C('slate_dark')
-            else:
-                c = leg[ch]
-            cv.set_px(x0 + i, y0 + j, c)
+# ------------------------------------------------------------------ the footprint paved (L3 and L4)
+def pave(cv):
+    """The footprint as paving in a far level (L3, L4), where clear's cut is a few pixels:
+    under the game's 3D stadium, the forecourt round it, as L1 and L2 have it."""
+    cv.fill(rect_mask(cv, FOOTPRINT), C('paving'))

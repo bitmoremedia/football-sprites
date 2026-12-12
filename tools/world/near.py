@@ -64,8 +64,6 @@ class Near:
             stadium.matchday(self, self.jokes)
             from stories import tell
             tell(self, self.jokes)
-        else:
-            stadium.icon_l2(self.cv)
         return self.cv
 
     # ------------------------------------------------------------------ the ground

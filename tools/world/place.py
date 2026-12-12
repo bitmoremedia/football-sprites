@@ -11,8 +11,8 @@ THE CONTRACT (the game is built against exactly this; change it only with the ga
     place.json        name, title, lat, lon (the pitch centre), bearing (compass bearing of
                       picture-up), pitch {length, width} (real metres), size (2048), levels
                       [{file, mpp, caption, credit: "osm" | "ne"}] L1 first, palette,
-                      footprint {u, v} (cleared in L1 and L2), icon {u, v} (the painted
-                      stadium in L2 to L4), life ("life.json").
+                      footprint {u, v} (cleared in L1 and L2, paved in L3 and L4: the
+                      game's 3D stadium stands on it at every zoom), life ("life.json").
     life.json         polylines in pitch axes, flat [u, v, u, v, ...] rounded to 0.1 m:
                       roads [{class, level, width, oneway, pts}], rail [{pts}],
                       river [{width, pts}], walks [{pts}].
@@ -34,7 +34,7 @@ from PIL import Image
 import geo
 import osm
 from palette import COLOURS, palette_image
-from stadium import FOOTPRINT, ICON
+from stadium import FOOTPRINT
 
 CREDITS = ['osm', 'osm', 'osm', 'osm', 'osm', 'ne', 'ne', 'ne']
 
@@ -148,7 +148,6 @@ def build(frame, out, name, title, captions, pitch, levels, log, county_source='
         'levels': [{'file': f'L{n + 1}.png', 'mpp': round(geo.MPP[n], 4), 'caption': captions[n], 'credit': credits[n]} for n in range(8)],
         'palette': 'palette.png',
         'footprint': FOOTPRINT,
-        'icon': ICON,
         'life': 'life.json',
     }
     with open(os.path.join(out, 'place.json'), 'w') as f:

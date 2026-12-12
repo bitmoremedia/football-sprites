@@ -176,7 +176,7 @@ def paint_l3(frame, data, log, scene=None):
                             'secondary_link': 1, 'tertiary_link': 1, 'pedestrian': 1}, water)
     _rail(cv, data, half, water)
     _runways(cv, data, half)
-    stadium.icon_small(cv, stadium.ICON_L3, stadium.ICON_L3_PITCH, 431)
+    stadium.pave(cv)
     log('L3: OpenStreetMap')
     return cv
 
@@ -329,7 +329,7 @@ def paint_l4(frame, data, log):
     _roads(cv, data, half, {'motorway': 2, 'trunk': 2, 'primary': 1}, water)
     _rail(cv, data, half, water)
     _runways(cv, data, half)
-    stadium.icon_small(cv, stadium.ICON_L4, stadium.ICON_L4_PITCH, 433)
+    stadium.pave(cv)
     return cv
 
 
