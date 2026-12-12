@@ -1115,8 +1115,12 @@ defender who had been a stride from the tackle. Three things now:
   it, not the one who would have met the ball had he not been there
   (`perceive.placed`, THEIR MAN GETS IT FIRST).
 
-Over four matches with a scripted person chasing the ball, two automatic
-switches came within a second of each other 21 times, against 42 before.
+Over six matches with a scripted person chasing the ball, two automatic
+switches came within 60 ticks of each other 8 times, against 19 before, and
+control went to a man and straight back never, against 4 times. (The
+scripted person comes away from a keeper who has the ball: stood on their
+keeper he keeps him from letting it go, and the match stands still. Not
+looked into: whether a person can hold a match up that way.)
 Not looked into: with their man on the ball and every defender near him
 beaten, control can still go to a goal-side man a long way off (seen once,
 26 m, in that replay played on with the fix).
@@ -1183,7 +1187,7 @@ luajit test/perf_spec.lua                          # what a frame costs, counted
 luajit test/stadium_spec.lua                       # the fans stand for a goal: every fan of every ground, where each corner of him goes when he stands, when he gets up and whose he is, read back as the shader reads it
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
-luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through four matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)
+luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through six matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)
 luajit test/spread_spec.lua                        # the low through balls judged a search a tick: never two on one, every round to its end, the same seed the same match, and all at once again with the spread off
 luajit test/gamepad_spec.lua                       # a controller: what the page says of one, read as the pad's stick and buttons
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
