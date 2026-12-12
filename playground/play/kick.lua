@@ -1231,34 +1231,44 @@ end
 -- No boot under the grass: a leg whose boot would be is bent that much more, its foot
 -- tilted as it was. (Not the leg a kick has, by as much as it has it: that boot is where
 -- the ball is.)
+-- (Every running man of a match is put through this every frame, so it makes nothing and
+-- asks no more than it must: his legs' bones are written into FEET, and only his legs',
+-- and the leg as it was into WAS; a boot is only asked whether it is under the grass
+-- (rig.low_of's `below`); and the second time round, only a leg that was bent the first
+-- is looked at: the other is as it was.)
+local FEET, WAS = {}, {}
 local function ground_feet(p, kicking, share)
+	local look_l, look_r = true, true
 	for _ = 1, 2 do -- (and again: raising the ankle does not raise the boot's lowest point by quite as much)
-		local Tr, B = rig.transforms(p, false), nil
-		for _, s in ipairs({ 1, -1 }) do
-			local i, part = s == 1 and 13 or 14, s == 1 and "leg_l" or "leg_r"
-			local t, pts = Tr[i], data.probes[data.BONES[i]]
-			local m, low = t.m, math.huge
-			for j = 1, #pts do
-				local q = pts[j]
-				low = min(low, m[7] * q[1] + m[8] * q[2] + m[9] * q[3] + t.z)
+		local B = rig.bones(p, FEET, true)
+		for i = 13, 14 do
+			local part = i == 13 and "leg_l" or "leg_r"
+			local bent = false
+			if i == 13 and look_l or i == 14 and look_r then
+				local under = (-GRASS - rig.low_of(B, i, -GRASS)) * (part == kicking and 1 - share or 1)
+				if under > 1e-5 then
+					bent = true
+					local a, leg = B[i], p[part]
+					for k, x in pairs(leg) do
+						WAS[k] = x
+					end
+					rig.reach(p, part, a.x, a.y, a.z, 0, 0)
+					local toe = WAS.ankle - leg.ankle
+					rig.reach(p, part, a.x, a.y, a.z + under, toe, 0)
+					local w = min(1, under / 0.006) -- (eased in: the two ways of bending a leg differ a little)
+					for k, now in pairs(leg) do
+						local x = WAS[k]
+						leg[k] = x + ((now - x + 180) % 360 - 180) * w
+					end
+				end
 			end
-			local under = (-GRASS - low) * (part == kicking and 1 - share or 1)
-			if under > 1e-5 then
-				B = B or rig.bones(p)
-				local a, leg, was = B[i], p[part], {}
-				for k, x in pairs(leg) do
-					was[k] = x
-				end
-				rig.reach(p, part, a.x, a.y, a.z, 0, 0)
-				local toe = was.ankle - leg.ankle
-				rig.reach(p, part, a.x, a.y, a.z + under, toe, 0)
-				local w = min(1, under / 0.006) -- (eased in: the two ways of bending a leg differ a little)
-				for k, x in pairs(was) do
-					leg[k] = x + ((leg[k] - x + 180) % 360 - 180) * w
-				end
+			if i == 13 then
+				look_l = bent
+			else
+				look_r = bent
 			end
 		end
-		if not B then
+		if not (look_l or look_r) then
 			break
 		end
 	end

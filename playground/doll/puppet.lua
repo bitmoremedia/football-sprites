@@ -10,6 +10,14 @@ local M = {}
 
 local V4 = vmath.vector4
 
+-- A FIGURE'S BONES GO TO ITS SHADERS ALL AT ONCE. bone_q and bone_t are arrays, one
+-- vector4 a bone, and go.set takes a list of them: so a figure is posed with a call for
+-- each array of each of its two models (4), not one for each bone of each (56). A match
+-- poses 22 figures every frame, and in a browser every such call is dear. The lists and
+-- their vector4s are the figure's own, made once (M.new).
+local BONE_Q, BONE_T = hash("bone_q"), hash("bone_t")
+local STAND, SHAPE = hash("stand"), hash("shape")
+
 -- A footballer's shadow is thrown by a low sun: this far along the ground (x, y here: in
 -- the game's view, to the screen's right and down it) for each metre a point of him is up.
 -- The ball's shadow is not thrown: it is straight under the ball.
@@ -22,7 +30,10 @@ M.SMEAR_MOST = 2.0
 
 --- A puppet of the model component at `model`, with its shadow's at `shadow` (or nil)
 function M.new(model, shadow)
-	local c = { model = model, urls = { model, shadow }, q = V4(), t = V4() }
+	local c = { model = model, urls = { model, shadow }, q = V4(), t = V4(), qs = {}, ts = {} }
+	for i = 1, #data.BONES do
+		c.qs[i], c.ts[i] = V4(0, 0, 0, 1), V4()
+	end
 	local L, len = data.look.light, 0
 	for i = 1, 3 do
 		len = len + L[i] * L[i]
@@ -80,10 +91,18 @@ function M.shape(c, x, y, z, deep, tall, tilt)
 	end
 	c.shaped = x ~= nil
 	local stand = V4(x or 0, y or 0, z or 0, 0)
-	local shape = x and V4(deep, tall, tilt[1], tilt[2]) or V4(1, 1, 1, 0)
+	-- (how it is drawn is the same from frame to frame: it is only set when it is not)
+	local s1, s2, s3, s4 = 1, 1, 1, 0
+	if x then
+		s1, s2, s3, s4 = deep, tall, tilt[1], tilt[2]
+	end
+	local shape = (c.s1 ~= s1 or c.s2 ~= s2 or c.s3 ~= s3 or c.s4 ~= s4) and V4(s1, s2, s3, s4)
+	c.s1, c.s2, c.s3, c.s4 = s1, s2, s3, s4
 	for j = 1, #c.urls do
-		go.set(c.urls[j], "stand", stand)
-		go.set(c.urls[j], "shape", shape)
+		go.set(c.urls[j], STAND, stand)
+		if shape then
+			go.set(c.urls[j], SHAPE, shape)
+		end
 	end
 end
 
@@ -148,18 +167,20 @@ function M.ball_spins(c)
 end
 
 --- Put the figure in a pose (doll/rig.lua). ground = false leaves it where the pose's root
--- says instead of resting its lowest point on the ground. Returns the bones' moves.
+-- says instead of resting its lowest point on the ground. Returns the bones' moves: they
+-- are this puppet's own list, written over the next time it is posed.
 function M.pose(c, p, ground)
-	local T = rig.transforms(p, ground)
-	local q, t = c.q, c.t
+	local T = rig.transforms(p, ground, c.moves)
+	c.moves = T
+	local qs, ts, urls = c.qs, c.ts, c.urls
 	for i = 1, #T do
-		local b = T[i]
+		local b, q, t = T[i], qs[i], ts[i]
 		q.x, q.y, q.z, q.w = rig.quat(b.m)
 		t.x, t.y, t.z = b.x, b.y, b.z
-		for j = 1, #c.urls do
-			go.set(c.urls[j], "bone_q", q, { index = i })
-			go.set(c.urls[j], "bone_t", t, { index = i })
-		end
+	end
+	for j = 1, #urls do
+		go.set(urls[j], BONE_Q, qs)
+		go.set(urls[j], BONE_T, ts)
 	end
 	return T
 end

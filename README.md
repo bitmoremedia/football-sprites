@@ -900,6 +900,12 @@ How it works:
 - `playground/doll/rig.lua` is `rig.py`'s kinematics in plain Lua: a pose in,
   each bone's turn and move out. It also rests the lowest point of any pose on
   the ground. `doll/anim.lua` makes the in-betweens and the run cycle.
+  A match poses 22 of them every frame, so posing makes nothing new: bones and
+  moves are written into lists kept from the frame before (`rig.bones` and
+  `rig.transforms` take the list to write into), a boot is only asked whether
+  it is under the grass (`rig.low_of`, which does not ask every point of it),
+  and a figure's bones go to its shaders in one `go.set` an array
+  (`doll/puppet.lua`), not one a bone.
 - `doll/doll.vp` moves each vertex by its bone; `doll/doll.fp` is
   `tools/sprite.py`'s two flat tones with the light fixed to the camera.
   `doll/shadow.*` draws the same figure flattened onto the ground.
