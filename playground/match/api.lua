@@ -1483,6 +1483,13 @@ local M = {}
 --      gains sp (absent in a snapshot from before: 0, which control.check
 --      takes), and cand, cand_n (absent: 0). A CPU v CPU match's config
 --      and hashes are unchanged.
+--      He keeps his defender (12 Dec 2026, team match with a person only,
+--      no new state): config fixture.switch_new_sure_ticks (a join-in
+--      knob); with switch_best the wait between two switches is
+--      fixture.switch_min_defend_ticks while the other side has the ball,
+--      and a free ball their man gets to first is their pass to him
+--      (fixture.switch_their_first; perceive.placed). A CPU v CPU match's
+--      config and hashes are unchanged.
 --      Not on the receiver until he has it (1 Dec 2026, team match with a
 --      person only): config fixture.switch_at_pass is 0 again (plan 79's
 --      ON THE RECEIVER AT THE PASS is off: after any pass to a man he
@@ -1759,7 +1766,7 @@ local team_defaults = util.deep_merge(defaults, fixture_defaults)
 -- with it every one of its hashes, is what it was before they existed.
 M.JOIN_KEYS = { "auto_switch", "switch_min_ticks", "switch_margin_ticks", "switch_hand_ticks", "switch_chain_ticks", "switch_goal_side",
 	"switch_goal_side_ticks", "press_keep_ticks", "switch_closer", "switch_keep", "switch_at_pass", "switch_hold_ticks", "switch_tri_best",
-	"switch_tri", "switch_best", "switch_behind_ticks", "switch_better_ticks", "switch_closing_ticks", "switch_sure_ticks", "switch_new_ticks", "mates_clear" }
+	"switch_tri", "switch_best", "switch_behind_ticks", "switch_better_ticks", "switch_closing_ticks", "switch_sure_ticks", "switch_new_ticks", "switch_new_sure_ticks", "mates_clear" }
 
 -- The schema of a team match nobody plays in: the team schema without them.
 local team_cpu_defaults = util.deep_copy(team_defaults)

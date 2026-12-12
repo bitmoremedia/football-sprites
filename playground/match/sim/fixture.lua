@@ -293,7 +293,9 @@
 --            (percept.meet of an owned ball); their pass on its way to a
 --            man: the soonest to where that man gets it, from its strike; a
 --            keeper holding it: nobody new.
---          In the two challenges a man who would come at the meeting point
+--          A free ball that one of theirs gets to before any of ours is
+--          their pass to him (THEIR MAN GETS IT FIRST, perceive.placed).
+--          In the challenges a man who would come at the meeting point
 --          from behind (further from his own goal line than it is) is
 --          counted fixture.switch_behind_ticks later. A man who cannot
 --          move yet (on the floor, getting up, watching his kick) is not
@@ -301,12 +303,20 @@
 --          So it does not flick: a NEW STATE OF PLAY (ctl.sp: who has it
 --          changes, a pass to a man is struck, it runs free, a keeper lets
 --          it go) gives the best placed man at once, unless the man he has
---          is within fixture.switch_new_ticks of him. Within one state of
+--          is within fixture.switch_new_ticks of him: at once, but only a
+--          man who has been the best placed fixture.switch_new_sure_ticks
+--          ticks running (the tick a ball is struck the sums are of a
+--          picture a tick old: a shot that comes back off a post). Within one state of
 --          play he is moved only to a man better placed than his by
 --          fixture.switch_better_ticks, for fixture.switch_sure_ticks
 --          ticks in a row (ctl.cand, cand_n: a sum that jumps as their man
 --          turns does not move him), and not within
---          fixture.switch_hold_ticks of his last switch; while his man is
+--          fixture.switch_hold_ticks of his last switch, or while the
+--          other side has the ball (perception's poss: at a man's feet, on
+--          its way to one, or loose and theirs last) within
+--          fixture.switch_min_defend_ticks of it if that is more (the
+--          owner, 12 Dec 2026, asked whether to hold a switch 90 ticks, not
+--          30, while the other side has it: yes); while his man is
 --          running toward the point he does it at (perceive.closing: within
 --          45 degrees of it, at a run) the margin is
 --          fixture.switch_closing_ticks more. A man not placed at all is
@@ -2517,21 +2527,50 @@ function best_placed(state, ctl, raw, me, team, P, fc)
 	if b.at_ticks > 0 and b.at_player == me.id then
 		return 0 -- his stick is still bending his kick
 	end
-	ctl.sp = sp
 	if changed then
 		-- a new state of play: the best placed man at once, unless his own
 		-- is within switch_new_ticks of him (as good as the best)
-		ctl.cand, ctl.cand_n = 0, 0
 		local mt = perceive.placed(state, team, me)
 		if mt < perceive.NONE and mt - bt <= whole(fc.switch_new_ticks or 0, 0) then
+			ctl.sp, ctl.cand, ctl.cand_n = sp, 0, 0
 			return 0
 		end
+		-- ... ONCE IT IS SURE (fixture.switch_new_sure_ticks; the owner's
+		-- replay note of 12 Dec 2026): the same man the best placed this
+		-- many ticks running. Their man's shot came back off the post on
+		-- the tick after he struck it; on the tick between, the sums had a
+		-- centre-back 20 m off as the first man to it, and control left the
+		-- defender who was a stride from the tackle. Until then the state of
+		-- play is still new (ctl.sp is left as it was).
+		if ctl.cand == best then
+			ctl.cand_n = ctl.cand_n + 1
+		else
+			ctl.cand, ctl.cand_n = best, 1
+		end
+		if ctl.cand_n < whole(fc.switch_new_sure_ticks or 0, 0) then
+			return 0
+		end
+		ctl.sp, ctl.cand, ctl.cand_n = sp, 0, 0
 		return best, control.AUTO
 	end
+	ctl.sp = sp
 	if ctl.how == control.HAND and ctl.since < whole(fc.switch_hand_ticks, 0) then
 		return 0 -- (his own pick, with switch_tri 1)
 	end
-	if ctl.since < whole(fc.switch_hold_ticks, 0) then
+	local hold = whole(fc.switch_hold_ticks, 0)
+	if P.poss ~= 0 and P.poss ~= team then
+		-- DEFENDING, HE KEEPS HIS MAN LONGER (fixture.switch_min_defend_ticks;
+		-- the owner's replay note of 12 Dec 2026: moved to one centre-back
+		-- and 46 ticks later back to the other, "it keeps switching between
+		-- my two defenders making it impossible to tackle the opposing
+		-- player"; and 26 Nov 2026: "a player I'm trying to move in to
+		-- position and jumps to some other player loses me precious time")
+		local slow = whole(fc.switch_min_defend_ticks or 0, 0)
+		if slow > hold then
+			hold = slow
+		end
+	end
+	if ctl.since < hold then
 		return 0 -- THE HOLD AFTER A SWITCH
 	end
 	local mt, mx, my = perceive.placed(state, team, me)

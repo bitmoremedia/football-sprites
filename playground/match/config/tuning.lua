@@ -296,6 +296,7 @@ return {
 		["fixture.switch_closing_ticks"] = { 0, 120, 1 }, -- team match: ticks more while your man is running toward his challenge
 		["fixture.switch_sure_ticks"] = { 0, 60, 1 }, -- team match: ticks in a row another man must be clearly better placed before you are moved to him
 		["fixture.switch_new_ticks"] = { 0, 60, 1 }, -- team match: ticks within which your man counts as the best placed at a new state of play
+		["fixture.switch_new_sure_ticks"] = { 0, 30, 1 }, -- team match: ticks running a man must be the best placed at a new state of play before you are moved to him
 		["fixture.loose_speed"] = { 0, 30, 0.5 }, -- team match, with no_cut_out: m/s, a pass on the grass slower than this is a loose ball
 		["fixture.celebrate_spread_ticks"] = { 0, 120, 1 }, -- team match: ticks over which the scorer's team-mates start their cheer after a goal (plan 79)
 		["fixture.shot_through"] = { 0, 1, 1 }, -- team match: 1 = a shot runs through the shooter's own men (match/sim/dribble.lua A SHOT RUNS THROUGH HIS OWN SIDE, plan 79)

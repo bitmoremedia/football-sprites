@@ -448,9 +448,11 @@ end
 --     running on the way he is going at his carrying pace).
 --   * Their pass on its way to a man: his time to where that man gets it
 --     (the receiver's own meet point; standing, where he stands).
---   * Otherwise (a free ball): his meet.
+--   * Otherwise (a free ball): his meet; but one that a man of theirs gets
+--     to before any of ours (fixture.switch_their_first > 0) is as their
+--     pass to that man: his time to where that man gets it.
 --   * A keeper holding it: NONE for everybody.
--- In the two challenges a man who would come at the meeting point from
+-- In the challenges a man who would come at the meeting point from
 -- behind (further from his own goal line than it is) is charged
 -- fixture.switch_behind_ticks. A man who cannot move yet (perception's
 -- wait: on the floor, getting up from a slide, watching his kick) or who is
@@ -493,6 +495,28 @@ function M.placed(state, team, p)
 		if P.meet[q.id] < NONE then
 			x, y = P.mx[q.id], P.my[q.id]
 		end
+		local t = M.time_to(P, p, x, y, M.contact_reach(state))
+		if t >= NONE then
+			return NONE, 0, 0
+		end
+		if own * (p.x - x) < 0 then
+			t = t + behind
+		end
+		return t, x, y
+	end
+	-- THEIR MAN GETS IT FIRST (fixture.switch_their_first > 0, as rule 6's THE
+	-- NEARER MAN has it; the owner's replay note of 12 Dec 2026, "it keeps
+	-- switching between my two defenders making it impossible to tackle the
+	-- opposing player": their man on the byline knocked it on past the
+	-- defender closing on him, and for the half second it ran free the best
+	-- placed man was one 20 m off who would have met it had nobody of theirs
+	-- been there; then their second man had it and it was the first
+	-- defender again). A free ball one of theirs gets to before any of ours
+	-- is as good as their pass to him: his time to where that man gets it.
+	local o = P.first[3 - team]
+	local w = fc and fc.switch_their_first
+	if type(w) == "number" and w > 0 and o ~= 0 and P.first_t[3 - team] < P.first_t[team] then
+		local x, y = P.mx[o], P.my[o]
 		local t = M.time_to(P, p, x, y, M.contact_reach(state))
 		if t >= NONE then
 			return NONE, 0, 0
