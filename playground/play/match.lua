@@ -288,6 +288,12 @@ end
 -- match/sim/sandbox.lua): he shoots at the far goal, the top of the screen, or with down at
 -- the near one, the bottom, seen from behind. The keeper is in the goal he shoots at, and
 -- where he and the ball begin is turned half a turn about the centre spot.
+-- Shooting at the near goal he is the AWAY side's man (M.side: his shirt is theirs, the
+-- keeper is the home side's, and his goals are the away fans' to stand for): the away
+-- fans are the ones behind that goal. The owner, 12 Dec 2026: "when i flip control him to
+-- BOTTOM goal can we swap the players shirt to blue and make the away crowd (blue) cheer
+-- when he scores". (The match's kick-about has a side that shoots and a side that keeps
+-- goal, and no home or away: which is which is said here.)
 M.ABOUT_OUT = 3
 M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
@@ -719,10 +725,15 @@ function M.nearest(S, reach)
 	return at
 end
 
---- 1 or 2: man i's side; and whether he is its keeper
+--- 1 or 2 (home or away): man i's side; and whether he is its keeper. (In the kick-about,
+-- shooting at the near goal, the man who shoots is the away side's: WHICH GOAL.)
 function M.side(S, i)
 	local p = S.st.players[i]
-	return p.team, p.role == "keeper"
+	local side = p.team
+	if M.down(S) then
+		side = 3 - side
+	end
+	return side, p.role == "keeper"
 end
 
 --- The pitch's half length and half width, and each goal's frame, here: { y = its line,

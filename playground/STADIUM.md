@@ -98,7 +98,10 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   where a goal's side is taken. (How they sit, their neutral state, is what the owner
   wants to change next.)
 - In CONTROL HIM too (the owner, 12 Dec 2026: "they need to to help me test it"): his
-  goals are the home side's. They are on their feet 320 ticks (about 3 s) at the least,
+  goals are the home side's, or with `GOAL: BOTTOM` the away side's, whose fans are
+  behind that goal and whose shirt he then wears ("when i flip control him to BOTTOM goal
+  can we swap the players shirt to blue and make the away crowd (blue) cheer when he
+  scores"). They are on their feet 320 ticks (about 3 s) at the least,
   however soon the match goes on: the kick-about's wait can be shorter than it takes them
   all to get up and put their arms up.
 - Nothing is built again. Every corner of a fan carries one more number (`stand`): where it

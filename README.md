@@ -188,7 +188,10 @@ takes the team match's (`match.AS_MATCH`).
   still behind a goal line is fetched back to where he began.
 - `GOAL: TOP` / `GOAL: BOTTOM` under `MENU` is which goal he shoots at: the
   far one, or the near one seen from behind. The keeper is in that goal and he
-  and the ball begin at that end (the match's own swap of ends).
+  and the ball begin at that end (the match's own swap of ends). Shooting at
+  the near goal he is the away side's man, in their shirt, and it is the away
+  fans behind that goal who stand when he scores (the owner, 12 Dec 2026;
+  `play/match.lua` WHICH GOAL).
 - `KEEPER: ON` / `KEEPER: OFF` under `MENU` stands the keeper down, to see
   the ball go into the net: the match's own shooting practice
   (`keeper.active` 0: he stands still and its ball passes through him), and

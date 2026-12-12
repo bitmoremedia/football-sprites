@@ -400,7 +400,8 @@ local cheer_v = vmath.vector4(0, 0, 0, 1)
 -- CONTROL HIM has them too (the owner, 12 Dec 2026: "do they cheer in the CONTROL HIM mode?
 -- ... they need to to help me test it"): the match's kick-about has no kick-off, but from a
 -- goal until the ball is set down again it has sandbox.reset_timer running, down to 1,
--- where it waits for him to be back at halfway. His goals are the home side's.
+-- where it waits for him to be back at halfway. His goals are the home side's, or the
+-- away side's when he shoots at the near goal, where their fans are (play/match.lua WHICH GOAL).
 local function cheer_kept(self, S)
 	local st = S.st
 	local fx, sx, c = st.fixture, st.sandbox, self.stadium_cheer
@@ -409,7 +410,7 @@ local function cheer_kept(self, S)
 	if fx and (fx.goal_timer or 0) > 0 then
 		since, team = (st.cfg.fixture.goal_reset_ticks or 0) - fx.goal_timer + (fx.goal_wait or 0), 3 - (fx.kickoff_team or 1)
 	elseif sx and (sx.reset_timer or 0) > 0 then
-		since, team = math.floor(st.cfg.sandbox.goal_reset_ticks or 0) - sx.reset_timer, 1
+		since, team = math.floor(st.cfg.sandbox.goal_reset_ticks or 0) - sx.reset_timer, match.down(S) and 2 or 1
 	end
 	if since then
 		local from = tick - math.max(0, since)
@@ -506,6 +507,18 @@ function M.zoom_out()
 	return ZOOM_OUT_M / kick.game.view.landscape_span_m
 end
 
+-- Every man in his side's kit, its keeper in his own. (Again whenever CONTROL HIM's man
+-- changes ends: shooting at the near goal he is the away side's, play/match.lua WHICH GOAL.)
+local function kits(self, S)
+	self.kits_down = match.down(S)
+	for i, c in ipairs(self.match_dolls) do
+		if i <= #S.men then
+			local side, keeper = match.side(S, i)
+			puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
+		end
+	end
+end
+
 --- Begin a match: opts as play/match.lua's new (seed, human, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
@@ -522,11 +535,8 @@ function M.start(self, opts)
 	end
 	for i, c in ipairs(D) do
 		show(c, i <= #S.men)
-		if i <= #S.men then
-			local side, keeper = match.side(S, i)
-			puppet.colours(c, keeper and KEEPERS[side] or KITS[side])
-		end
 	end
+	kits(self, S)
 	puppet.ball_size(self.ball, S.size)
 	-- (the viewer's own footballer is not in it)
 	self.puppet.on = self.puppet.on ~= false
@@ -840,6 +850,9 @@ function M.update(self, dt, tools)
 		end
 	else
 		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
+	end
+	if match.down(S) ~= self.kits_down then
+		kits(self, S)
 	end
 	stadium_cheer(self, S)
 	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
