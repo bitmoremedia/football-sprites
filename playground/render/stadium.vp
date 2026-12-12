@@ -49,12 +49,12 @@ const float ARMS = 18.0;     // ticks his arms are going up
 const float SPREAD_DOWN = 200.0;
 const float JUMP = 0.16;     // a match's metres: how high a jumper jumps
 const float SWAY = 0.13;     // and how far his body sways over his feet
-const float IDLE_EVERY = 900.0; // ticks: about how often a sat fan shifts in his seat (each his own, from 0.6 to 1.4 of it: 5 to 12 s as it is played)
-const float IDLE_LONG = 0.14;   // of that: how long he is at it, there and back (about 1 to 1.7 s; so about one in seven is at it at any moment)
-const float IDLE_IN = 0.05;     // of that: leaning, and coming back
-const float IDLE_LEAN = 0.05;   // a match's metres: how far his head and shoulders go
-const float IDLE_HANDS = 0.2;   // how many of them lift their hands a little as they do
-const float IDLE_LIFT = 0.06;   // and how far: this share of the way his hands go up when he stands (about 9 cm)
+const float IDLE_EVERY = 600.0; // ticks: about how often a sat fan shifts in his seat (each his own, from 0.6 to 1.4 of it: 3.5 to 8 s as it is played)
+const float IDLE_LONG = 0.25;   // of that: how long he is at it, there and back (about 1.4 to 2.3 s; so about one in four is at it at any moment)
+const float IDLE_IN = 0.07;     // of that: leaning, and coming back
+const float IDLE_LEAN = 0.12;   // a match's metres: how far his head and shoulders go (0.05 at first, and the owner, 12 Dec 2026: "it's too subtle right now")
+const float IDLE_HANDS = 0.35;  // how many of them lift their hands a little as they do
+const float IDLE_LIFT = 0.12;   // and how far: this share of the way his hands go up when he stands (about 18 cm)
 
 void main()
 {

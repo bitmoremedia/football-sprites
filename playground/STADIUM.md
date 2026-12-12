@@ -60,12 +60,13 @@ On the branch `crowd-alive` until the owner has tried it on a phone and the iPad
 - The owner, 12 Dec 2026: "i want to work on the 'neutral' crowd state now. can we have
   some basic movement at random across the crowd, to make them look alive. need to be
   very very subtle tho. also, will this have performance impact?"
-- Every sat fan now and then shifts in his seat: his head and shoulders lean about 5 cm
-  one way from his hips and come back, over about 1 to 1.7 s, every 5 to 12 s, each fan
-  at his own moments and his own way. About one in seven is at it at any moment; one in
-  five of them also lifts his hands about 9 cm off his knees. Nothing else moves. (In a
-  picture of the stand behind a goal, 4 to 5 in a hundred of the crowd's pixels change
-  from one half second to the next.) `render/stadium.vp` SAT, HE IS ALIVE has the numbers.
+- Every sat fan now and then shifts in his seat: his head and shoulders lean about 12 cm
+  one way from his hips and come back, over about 1.4 to 2.3 s, every 3.5 to 8 s, each
+  fan at his own moments and his own way. About one in four is at it at any moment; about
+  a third of them also lift their hands about 18 cm off their knees. Nothing else moves.
+  (In a picture of the stand behind a goal, 8 in a hundred of the crowd's pixels change
+  from one half second to the next.) The first go was half that, and the owner: "it's too
+  subtle right now". `render/stadium.vp` SAT, HE IS ALIVE has the numbers.
 - It is the match's clock (`idle` in the shader, the match's tick): it stops when the
   match is paused, and a replay has it as it was.
 - What it costs: nothing is built again and nothing more is kept. Each frame the page
