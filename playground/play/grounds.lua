@@ -25,9 +25,9 @@
 --   A corner can be round only where both its stands are, the whole of their sides.
 --
 --   THE SHELL (a ground's shell): what it looks like from outside, round the backs of its
---   stands. "concourse": a wide flat concourse behind the back rows, right round the
---   ground and round its corners, round or open, with one wall down to the ground
---   (play/stadium.lua THE SHELL). Left out: each stand's back is a clad wall. Only a ground
+--   stands. "concourse": a wide flat concourse behind each stand's back rows, with one
+--   wall down to the ground. It goes on round a round corner; at an open corner it is cut
+--   in, each stand's ending where the stand does (play/stadium.lua THE SHELL). Left out: each stand's back is a clad wall. Only a ground
 --   with a stand the whole of every side has one.
 --
 -- Sizes are the match's metres (a man is 2.69 tall), as play/stadium.lua's are.

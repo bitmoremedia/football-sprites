@@ -710,10 +710,13 @@ end
 -- Dec 2026): "Lose the different height steps here please. Needs to be a simple shape.
 -- Maybe rounded off if we don't want a sharp edge".
 --
--- It is ONE RING, right round the ground. Round a round corner it follows the corner
--- stand's back. Round an open corner it goes round the open square between the two stands'
--- ends, from one's back to the other's (a quarter of an oval, as the two stands are not
--- as deep as each other), with a wall down to the ground on its inside.
+-- It is behind every stand. Round a ROUND corner it follows the corner stand's back, so a
+-- ground whose corners are all round has one ring right round it. At an OPEN corner it is
+-- CUT IN: each stand's shell ends where that stand does, in one upright face, and the
+-- corner between the two is open ground right in to the corner of the two stands' fronts.
+-- (It went round an open corner, a quarter of an oval about the open square, and the
+-- owner, 12 Dec 2026: "can we have four 'cut in' stadium corners instead? rather than a
+-- rounded stadium outer and empty space".)
 --
 -- IT IS LEVEL behind each stand, as high as that stand's back wall, and round a corner
 -- as high as the higher of the two stands the corner joins, all the way round. So where two
@@ -730,9 +733,10 @@ end
 local function shell_at(st, o)
 	return st.x + o * st.nx, st.y + o * st.ny
 end
--- (pit: an open corner's, with a wall on its inside; ends: its two ends are closed, as a
--- corner's are, which may stand higher than the stands it joins)
-local function shell(frame, sts, k, pit, ends)
+-- (corner: a corner's, all of it as high as the higher of the two stands it joins. Its
+-- two ends are closed: a stand's so that an open corner is cut in, a corner's as it may
+-- stand higher than the stands it joins.)
+local function shell(frame, sts, k, corner)
 	local o1 = M.DECK * k
 	local up = 0.03 * k -- (a seam lies this much proud of what it is on)
 	-- its rounded edge: a quarter of a circle in two flat pieces, from (o0, the top) by
@@ -750,8 +754,7 @@ local function shell(frame, sts, k, pit, ends)
 		of[i] = n
 		high[n] = math.max(high[n], sts[i].h, sts[i + 1].h)
 	end
-	if ends then
-		-- (a corner: all of it as high as the higher of the two stands it joins)
+	if corner then
 		local most = 0
 		for p = 1, n do
 			most = math.max(most, high[p])
@@ -779,9 +782,7 @@ local function shell(frame, sts, k, pit, ends)
 		piece(S.deck, o0, om, h, h - zm * e / r, nx * 0.38, ny * 0.38, 0.92)      -- its edge, rounded off
 		piece(S.shell, om, o1, h - zm * e / r, h - e, nx * 0.92, ny * 0.92, 0.38)
 		piece(S.shell, o1, o1, h - e, 0, nx, ny, 0)                               -- and its wall, down to the ground
-		if pit then
-			piece(S.wall, 0, 0, 0, h, -nx, -ny, 0)   -- (an open corner: its inside, down to the ground)
-		elseif h - A.h > 1e-6 or h - B.h > 1e-6 then
+		if h - A.h > 1e-6 or h - B.h > 1e-6 then
 			-- (where the back wall is lower than the panel: the panel's inside, above the wall)
 			quad(frame, S.wall, A.x, A.y, A.h, B.x, B.y, B.h, B.x, B.y, h, A.x, A.y, h, -nx, -ny, 0)
 		end
@@ -814,10 +815,8 @@ local function shell(frame, sts, k, pit, ends)
 		local A, B = sts[math.min(i, #sts - 1)], sts[math.min(i, #sts - 1) + 1]
 		return ((B.x - A.x) * -A.ny + (B.y - A.y) * A.nx) >= 0 and 1 or -1
 	end
-	if ends then
-		cap(sts[1], high[1], -way_on(1))
-		cap(sts[#sts], high[n], way_on(#sts))
-	end
+	cap(sts[1], high[1], -way_on(1))
+	cap(sts[#sts], high[n], way_on(#sts))
 	local w = M.SEAM * k * 0.5
 	for i, st in ipairs(sts) do
 		local h, level = nil, true
@@ -870,24 +869,6 @@ local function shell_round(c, k)
 		local co, si, r = math.cos(th), math.sin(th), c.r0 + E.D + 0.3 * k
 		sts[#sts + 1] = { x = c.x + r * co, y = c.y + r * si, nx = co, ny = si, h = E.top + M.BACK * k,
 			seam = j > 0 and j < N and j % M.SHELL_SEAMS == 0 }
-	end
-	return sts
-end
-
--- ... and round an open corner, from the back of its side's stand (by) to the back of its
--- end's (at_end): a quarter of an oval about the corner of the two stands' fronts (x, y),
--- which is (cx, cy) from the middle of the pitch
-local function shell_open(by, at_end, x, y, cx, cy, k)
-	local sts, N = {}, M.SHELL_CUTS
-	local a, b = by.L.depth, at_end.L.depth
-	local ha, hb = by.L.top + M.BACK * k, at_end.L.top + M.BACK * k
-	for j = 0, N do
-		local ph = math.pi / 2 * j / N
-		local co, si = math.cos(ph), math.sin(ph)
-		local nx, ny = cx * co / a, cy * si / b
-		local len = math.sqrt(nx * nx + ny * ny)
-		sts[#sts + 1] = { x = x + cx * a * co, y = y + cy * b * si, nx = nx / len, ny = ny / len,
-			h = ha + (hb - ha) * smooth(j / N), seam = j > 0 and j < N and j % M.SHELL_SEAMS == 0 }
 	end
 	return sts
 end
@@ -1130,18 +1111,16 @@ function M.build(geom, k, opts)
 			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L, ring)
 		end
 	end
-	-- the shell, round the backs of all four stands
+	-- the shell: behind each of the four stands, and round each round corner (an open
+	-- corner has none: it is cut in)
 	if ring then
 		if frame then
 			for _, name in ipairs(SIDES) do
 				shell(frame, shell_side(secs[name], k), k)
 			end
 			for _, c in ipairs(CORNERS) do
-				local round = secs[c[1]]
-				if round then
-					shell(frame, shell_round(round, k), k, false, true)
-				else
-					shell(frame, shell_open(secs[c[2]], secs[c[3]], c[4] * sx, c[5] * sy, c[4], c[5], k), k, true, true)
+				if secs[c[1]] then
+					shell(frame, shell_round(secs[c[1]], k), k, true)
 				end
 			end
 		end
