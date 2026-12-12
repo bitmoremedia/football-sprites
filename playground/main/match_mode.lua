@@ -45,15 +45,21 @@ local LOOK_AHEAD_S, LOOK_AHEAD_M, FOLLOW_RATE, SNAP_M = 0.35, 4.5, 5.0, 20.0
 local RING_M, RING_REACH_M = 0.66, 0.2
 -- m here: a man this far outside the picture's edge is not drawn (he is 1 m long, lying down, and his shadow is thrown further)
 local OFF_M = 1.5 + math.sqrt(puppet.CAST[1] ^ 2 + puppet.CAST[2] ^ 2)
+local FREE_SPAN = 3 -- the free camera shows this many times what the viewer's span says: a match is bigger than a man
 local LAID = 0.3 -- a man laid on the grass throws his shadow this much of the way a standing man does
-local ZOOM_OUT_M = 160 -- the furthest the match is seen from (its camera.zoom_max_team_m)
+-- The furthest the match is seen from, in its metres up a window on its side: the whole
+-- ground small in the middle of the picture, whichever end the ball is at. (It was 160,
+-- football-game's camera.zoom_max_team_m, set when the pitch was 90 m long and nothing
+-- stood round it. At 180 m, with stands, an iPad's picture stopped short of the far goal:
+-- the owner, 12 Dec 2026, "I want to be able to zoom quite far out still".)
+local ZOOM_OUT_M = 480
 -- CONTROL HIM's CROSSES (this repo's camera; football-game's goes after the ball there too,
 -- on a pitch two thirds as wide): the ball is put down 41 to 47 m from him, far outside a
 -- picture that follows it, and is on him two thirds of a second after it is struck. So with
 -- crosses on the picture holds both: it is aimed half way between him and the ball, and
 -- drawn back as far as keeps them both in it with this much of the match's to spare round
--- them (quickly out, at OUT a second, and in again at IN), never further than ZOOM goes.
-local CROSS_SPARE_M, CROSS_OUT, CROSS_IN = 5, 6.0, 2.0
+-- them (quickly out, at OUT a second, and in again at IN), by itself never further than MOST.
+local CROSS_SPARE_M, CROSS_OUT, CROSS_IN, CROSS_MOST_M = 5, 6.0, 2.0, 160
 
 local KITS = {
 	data.colours, -- the home side: as he is
@@ -422,6 +428,11 @@ function M.zoom_out()
 	return ZOOM_OUT_M / kick.game.view.landscape_span_m
 end
 
+--- ... and the free camera (a replay's too), as the viewer's span: as far as the game's view
+function M.free_out()
+	return ZOOM_OUT_M * kick.scale() / FREE_SPAN
+end
+
 --- Begin a match: opts as play/match.lua's new (seed, human, ratings, ...)
 function M.start(self, opts)
 	local S = match.new(opts)
@@ -736,7 +747,7 @@ function M.update(self, dt, tools)
 			local spare = CROSS_SPARE_M * S.k
 			-- (a ball in the air is drawn up the picture by its height)
 			wide = math.max(1, (math.abs(hx - bx) / 2 + spare) / w0, (math.abs(hy - by) / 2 + bz / deep + spare) / h0)
-			wide = math.min(wide, math.max(1, M.zoom_out() / (self.game_zoom or 1)))
+			wide = math.min(wide, math.max(1, CROSS_MOST_M / v.landscape_span_m / (self.game_zoom or 1)))
 		end
 		local was = self.cross_wide or wide
 		local rate = self.fixed_t and 1 or 1 - math.exp(-(wide > was and CROSS_OUT or CROSS_IN) * dt)
@@ -754,7 +765,7 @@ function M.update(self, dt, tools)
 			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = stretch })
 		end
 	else
-		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
+		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * FREE_SPAN })
 	end
 	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
 

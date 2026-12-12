@@ -213,7 +213,7 @@ takes the team match's (`match.AS_MATCH`).
   `Z -` and `Z +`, and `LIVE` back to the match. Touching any of the first
   five in a goal's own replay keeps it until `LIVE`. For pictures:
   `rp=0.5&rp_cam=3` stands a replay half a second from its end, seen from its
-  third camera.
+  third camera (and `rp_span=40` draws that camera back: 59 is its furthest).
 - REPLAY NOTES: a comment on a moment of a replay, sent with the replay
   itself. `NOTE`, among a replay's buttons, stops it there, asks for the
   comment and posts both to whoever serves the page (`tools/serve_web.py`),
@@ -524,8 +524,10 @@ played by these footballers.
   free behind them. Its numbers are at the top of `play/net.lua`. For
   pictures: `about=1&demo=1&shot=30` has him shoot with the keeper stood
   down, and `net_panel=1&net_depth=0.6` poses a net with a dent in it.
-- The game's view follows the ball as that game's camera does. `ZOOM` goes
-  out until the whole pitch shows. A ring on the grass marks the man the pad
+- The game's view follows the ball as that game's camera does. `ZOOM`
+  (or a pinch) goes out until the whole ground is small in the middle of the
+  picture, and a replay's free cameras go as far (`ZOOM_OUT_M` in
+  `main/match_mode.lua`; the owner, 12 Dec 2026). A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
 - The pad has that game's second button, `THRU` (the through ball; `C` on a
   keyboard), in the match only: kicking has no through ball.

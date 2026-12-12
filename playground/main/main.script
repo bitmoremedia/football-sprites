@@ -104,6 +104,7 @@ local GROUND = "/ground#model"
 -- chosen is kept between visits.
 local GRASSES = { "stripes", "bands", "diamonds", "checks", "diagonal", "circles", "tartan", "plain" } -- (the last three: asked for after the drawings)
 local GRASS = "checks"
+local SPAN_MOST = 6 -- the furthest the viewer's own camera is drawn back from him (its span, m)
 local KICK_CAMERA = { 180, -42 } -- kicking's free camera opens from behind him: up the pitch is up the screen
 -- The game's view (play/gameview.lua): the grass as football-game's map of its pitch, as
 -- long up the screen as it is wide across it, and him stood on it unstretched, as seen
@@ -400,6 +401,7 @@ local function leave(self)
 		match_mode.stop(self)
 	end
 	if self.kick or was then
+		self.span = math.min(self.span, SPAN_MOST) -- (a match is seen from further than he is)
 		msg.post(GROUND, "disable")
 		if self.game then -- (the poses are not seen in the game's view: as the pose sheet has them)
 			local c = CAMERAS[2]
@@ -761,7 +763,8 @@ local function zoom(self, k)
 		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(out, (self.game_zoom or 1) * k))
 		return
 	end
-	self.span = math.max(0.5, math.min(6, self.span * k))
+	-- (the free camera: round a match, as far out as the game's view goes)
+	self.span = math.max(0.5, math.min(self.match and match_mode.free_out() or SPAN_MOST, self.span * k))
 end
 
 -- what a button or a key asks for
@@ -1179,7 +1182,8 @@ function init(self)
 		match_mode.skip(self, math.floor((self.fixed_t or 0) * 60 + 0.5))
 	end
 	if cfg("rp", -1) >= 0 and self.match then
-		-- (for pictures of a replay: the last 5 s, stood rp seconds from its end, from its rp_cam-th camera)
+		-- (for pictures of a replay: the last 5 s, stood rp seconds from its end, from its rp_cam-th camera,
+		-- zoomed to rp_span if that is given)
 		if match_mode.replay_begin(self, 5, false, false) then
 			replay_began(self)
 			self.replay.paused = true
@@ -1190,6 +1194,7 @@ function init(self)
 			for _ = 2, cfg("rp_cam", 1) do
 				replay_camera(self)
 			end
+			self.span = cfg("rp_span", self.span)
 		end
 	end
 	if self.still then

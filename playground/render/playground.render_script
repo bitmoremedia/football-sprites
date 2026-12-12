@@ -65,8 +65,9 @@ function update(self)
 	-- (the grass runs a long way off under a low camera: it is not cut off where the figures would be)
 	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -500, 500))
 	render.draw(self.ground)
-	-- (the figures: as far either way as the far end of the longest pitch is, seen whole from its middle)
-	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -64, 64))
+	-- (the figures and the stands: as far either way as the far corner of the biggest ground is
+	-- from a ball at the other end, seen low from a free camera drawn right back)
+	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -120, 120))
 	-- The shadows are shade laid over the grass. A figure's is all his pieces flattened, and
 	-- they lie over one another and over other men's: the stencil lets each bit of grass be
 	-- shaded once, so a shadow is one evenness of dark and two that meet are one shadow.
