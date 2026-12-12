@@ -25,7 +25,8 @@
 -- glides the zoom back to the default (main/main.script, zoom_default: to be a setting).
 --
 -- THE WORLD beyond the stadium (main/match_mode.lua, world/world.lua): WORLD under MENU in a
--- match has it on or off. While the picture is zoomed out past the whole ground, a caption at the top left, under
+-- match has it on or off. Far out a football marks the ground, and a tap on it, or on the
+-- stadium, is RESET ZOOM's (world/home.lua). While the picture is zoomed out past the whole ground, a caption at the top left, under
 -- the name, names what is on the screen (the place's level's caption: THE STREETS ... EARTH),
 -- fading from one name to the next, with "(c) OpenStreetMap contributors" under it while
 -- a level made from OpenStreetMap is on the screen (its licence asks for that).
@@ -55,6 +56,7 @@
 local pad_config = require("pad.config")
 local touch = require("pad.touch")
 local touch_view = require("pad.touch_view")
+local home = require("world.home")
 
 local MAIN = "/main#main"
 local MULTI_FRAMES = 20 -- fingers heard of this lately: the mouse is then the first of them again, and is left out
@@ -459,6 +461,14 @@ function init(self)
 	gui.set_font(self.credit, "default")
 	gui.set_pivot(self.credit, gui.PIVOT_W)
 	self.cap = { shown = nil, a = 0, osm = 0 }
+	-- THE WAY HOME: the football over the ground, far out (world/home.lua)
+	local art, across = home.picture(6)
+	gui.new_texture("home_ball", across, across, "rgba", art, false)
+	self.ball = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0))
+	gui.set_texture(self.ball, "home_ball")
+	gui.move_below(self.ball, nil) -- (under the buttons)
+	gui.set_enabled(self.ball, false)
+	self.home_tap = home.new()
 	layout(self, true)
 	style(self)
 end
@@ -583,9 +593,28 @@ local function caption_frame(self, dt)
 	end
 end
 
+-- the football over the ground (self.home: where it is, from the viewer)
+local BALL_INK = vmath.vector4(1, 1, 1, 1)
+local function ball_frame(self)
+	local at, u = self.home, self.caption_at and self.caption_at.u or 1
+	local a = at and not self.hidden and home.shows(at.w, u) or 0
+	if a ~= self.ball_a or (a > 0 and (at.x ~= self.ball_x or at.y ~= self.ball_y or u ~= self.ball_u)) then
+		self.ball_a = a
+		gui.set_enabled(self.ball, a > 0)
+		if a > 0 then
+			self.ball_x, self.ball_y, self.ball_u = at.x, at.y, u
+			gui.set_position(self.ball, vmath.vector3(at.x, at.y, 0))
+			gui.set_size(self.ball, vmath.vector3(home.SIZE * u, home.SIZE * u, 0))
+			BALL_INK.w = a
+			gui.set_color(self.ball, BALL_INK)
+		end
+	end
+end
+
 function update(self, dt)
 	self.frame = self.frame + 1
 	caption_frame(self, dt)
+	ball_frame(self)
 	self.touch_view:draw(self.touch, self.state.pad_on == true and not self.hidden)
 	stick(self)
 	if self.frame % POLL_FRAMES == 0 then
@@ -658,6 +687,8 @@ function on_message(self, message_id, message)
 		self.page = message.page
 		layout(self)
 		style(self)
+	elseif message_id == hash("home") then
+		self.home = message.x and message or nil
 	elseif message_id == hash("hide") then
 		self.hidden = true
 		style(self)
@@ -673,10 +704,31 @@ local function hit(self, x, y)
 	end
 end
 
+-- a tap on the football, or on the stadium, out past the streets (world/home.lua): RESET
+-- ZOOM's. Only listened to: the pad and the pinch have the same fingers as ever.
+local function home_press(self, action_id, action)
+	local T, u = self.home_tap, self.caption_at and self.caption_at.u or 1
+	if action_id == hash("multi") and action.touch and #action.touch >= 2 then
+		home.stop(T)
+	elseif action_id == hash("touch") then
+		local x, y, t = action.screen_x, action.screen_y, socket.gettime()
+		if action.pressed then
+			if self.open or hit(self, x, y) then
+				home.stop(T)
+			else
+				home.down(T, self.home, x, y, u, t)
+			end
+		elseif action.released and home.up(T, self.home, x, y, u, t) then
+			msg.post(MAIN, "cmd", { id = "to_match" })
+		end
+	end
+end
+
 function on_input(self, action_id, action)
 	if self.hidden then
 		return false
 	end
+	home_press(self, action_id, action)
 	local T = self.state.pad_on and self.touch or nil -- the game's pad, while he is kicking or in a match (a replay has none, nor has a controller in use)
 	if action_id == hash("touch") then
 		local fingers = self.frame - self.multi_frame <= MULTI_FRAMES

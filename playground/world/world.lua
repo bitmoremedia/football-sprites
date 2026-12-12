@@ -332,6 +332,11 @@ function M.caption()
 	return V.caption, V.osm == true
 end
 
+--- Is the picture past the streets (more of it a level after L1 than L1)?
+function M.far()
+	return M.active() and LIFE.drawn and (V.top or 1) > 1
+end
+
 --- The levels held now, as "1,2,3" (for play/perf.lua's report)
 function M.held()
 	if not M.active() then

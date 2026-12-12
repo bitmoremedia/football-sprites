@@ -1,7 +1,7 @@
 """
 What the levels share: Natural Earth shapes cut to a level, the coast from OpenStreetMap,
-noise that is the same wherever it is looked at from, the sea, towns as clusters of roofs,
-and the marker over the ground far out.
+noise that is the same wherever it is looked at from, the sea, and towns as clusters of
+roofs.
 """
 import math
 
@@ -312,48 +312,3 @@ def town_texture(cv, mask, seed=11):
     sh = shift(mask, 1, 1) & ~mask
     cv.shade(sh)
     cv.fill(mask, tex)
-
-
-# ------------------------------------------------------------------ the marker over the ground
-PENNANT = [
-    '.k.....',
-    '.wyyy..',
-    '.wyyyyy',
-    '.wrrr..',
-    '.w.....',
-    '.w.....',
-    'kwk....',
-]
-
-
-def marker(cv, big=False):
-    """A small bright pennant on a pole, its foot at the pitch centre."""
-    leg = {'w': C('white'), 'y': C('marker'), 'r': C('marker_red'), 'k': C('black')}
-    rows = PENNANT
-    if big:
-        rows = [
-            '..k.......',
-            '.kwk......',
-            '..wyyyy...',
-            '..wyyyyyy.',
-            '..wyyyyyyy',
-            '..wrrrr...',
-            '..wrr.....',
-            '..w.......',
-            '..w.......',
-            '..w.......',
-            '.kwk......',
-        ]
-    h = len(rows)
-    foot = 1 if not big else 2
-    x0 = int(HALF) - foot
-    y0 = int(HALF) - h + 1
-    # its shadow first, one pixel down and right, then the marker
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch in leg and ch != 'k':
-                c = cv.get_px(x0 + i + 1, y0 + j + 1)
-                if c > 0:
-                    from palette import SHADE
-                    cv.set_px(x0 + i + 1, y0 + j + 1, int(SHADE[c]))
-    cv.sprite(x0, y0, rows, leg)

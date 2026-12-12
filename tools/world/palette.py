@@ -114,8 +114,6 @@ COLOURS = [
     ('sea_night', (30, 52, 80)),
     ('air', (150, 192, 232)),
     ('air_dark', (88, 130, 190)),
-    ('marker', (255, 216, 60)),         # the pennant over the ground, far out
-    ('marker_red', (226, 48, 40)),
 ]
 
 INDEX = {name: i for i, (name, _) in enumerate(COLOURS)}

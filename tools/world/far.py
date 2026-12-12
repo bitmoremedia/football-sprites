@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from canvas import Canvas, dilate, distance, hash2, shift, BAYER4, BAYER8, edge
-from common import (coast_land, fbm, geom_lines, geom_rings, join_lines, marker, ne_lines_uv, ne_rings_uv, paint_sea,
+from common import (coast_land, fbm, geom_lines, geom_rings, join_lines, ne_lines_uv, ne_rings_uv, paint_sea,
                     town_cluster, town_texture, value_noise)
 from fetch import natural_earth
 from geo import HALF, MPP, SIZE, R, pixel_centres_uv
@@ -208,7 +208,6 @@ def paint_l5(frame, coast, county, log):
     urban = cv.arr(cv.mask_rings(ne_rings_uv(frame, natural_earth('ne_10m_urban_areas'), half, 0.01), evenodd=False))
     town_texture(cv, urban & land)
     _places(cv, frame, natural_earth('ne_10m_populated_places_simple'), half, 20000, lambda p: 0.8 + math.sqrt(p / 1e5) * 1.2, urban)
-    marker(cv, big=True)
     return cv
 
 
@@ -286,7 +285,6 @@ def paint_lonlat_level(frame, level, log):
         _places(cv, frame, natural_earth(places_f), half, 60000, lambda p: 0.6 + math.sqrt(p / 1e6) * 2.4, urban)
     else:
         _places(cv, frame, natural_earth(places_f), half, 900000, lambda p: 0.5 + math.sqrt(p / 1e7) * 2.0)
-    marker(cv, big=True)
     log(f'L{level}: Natural Earth {"10m" if level == 6 else "50m"}')
     return cv
 
@@ -343,15 +341,14 @@ def paint_l8(frame, log):
     cv.fill(rim1 & ~lit, C('air_dark'))
     cv.fill(rim2 & ((cv.xx + cv.yy) % 2 == 0) & lit, C('air_dark'))
     cv.fill(disc & (rp > r0 - 1.0) & lit & ~cloud, C('air'))
-    marker(cv, big=True)
     log('L8: Natural Earth 110m')
     return cv
 
 
 def _clouds(cv, frame, disc, lon, lat):
     """Fair-weather clouds over the globe: clusters of round puffs, more on the storm tracks
-    and the tropics, few enough for the land to read, none over the middle where the marker
-    is. Each has a shaded underside and a shadow on the ground. Returns the cloud mask."""
+    and the tropics, few enough for the land to read, none over the middle where the game's
+    football is. Each has a shaded underside and a shadow on the ground. Returns the cloud mask."""
     rng = np.random.default_rng(8800)
     m = np.zeros(cv.a.shape, dtype=bool)
     tries = 0

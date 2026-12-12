@@ -532,7 +532,9 @@ played by these footballers.
   past the stands, over the town round the ground, out to the planet
   (`playground/WORLD.md`). `RESET ZOOM`, under `REPLAY` while the
   zoom is anything but the default, glides it back to the default (`zoom_default` in
-  `main/main.script`: 1 for now; the owner wants it to be a setting players choose). What
+  `main/main.script`: 1 for now; the owner wants it to be a setting players choose). Past
+  the streets a tap on the football over the ground, or on the stadium, does the same
+  (`world/home.lua`). What
   two fingers ask of the zoom, and why a new pinch never zooms at once: `play/pinch.lua`.
   A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
@@ -1211,6 +1213,7 @@ luajit test/view_spec.lua                          # the game's view: the grass 
 luajit test/pinch_spec.lua                         # a pinch: fingers settling zoom nothing, a new pinch never jumps, no event zooms by more than half again
 luajit test/world_spec.lua                         # the world beyond the stadium's zoom, play to the globe on phone and iPad windows in both VIEWs: the camera never tips, the map true-shaped, no jumps, at most four levels held, every ground inside the forecourt
 luajit test/life_spec.lua                          # the world's moving things over Carrow Road's life.json: on their roads, rails, river and walks, on whole pixels, the same seed the same picture, no memory used up
+luajit test/home_spec.lua                          # the football over the ground, far out: how it comes in, and what is a tap on it (or the stadium) and what is not
 .venv/bin/python tools/world/test_world.py         # a painted place against the contract (tools/world/place.py): turned the right way, levels lining up, colours, paving and marker in the middle (real places only: it fails on _test)
 tools/world_shots.sh OUT                           # stills of the world from play to the globe, to look at (PLACE=carrow_road for the real place)
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log

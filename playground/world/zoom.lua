@@ -26,7 +26,7 @@
 --         on the ground, in 3D;
 --       - the 3D stadium is drawn, whole, with its fans, its goals and its grass, for as long
 --         as it can be seen: until the whole ground is under STADIUM_PX screen pixels across.
---         Past that only the map's own marker for it shows (L5 to L8).
+--         A football marks the ground from there on out, and a little before (world/home.lua).
 --   - "About half as chunky" as the reference, a texel 1 to 3 screen pixels: two levels are read
 --     for a pixel, the one that covers the screen and the finer one inside it, which shows
 --     whole while its pixels are a screen pixel or more (FULL) and fades out by GONE of one,
@@ -221,6 +221,7 @@ end
 --   p        where the zoom is on the ladder, as a level (b = ceil(p) but 2 to 8): the
 --            levels held are counted from it (plan)
 --   gm       map metres a screen pixel (the same both ways: the map is true-shaped)
+--   top      the level most of the picture is
 --   caption, osm   what is on the screen, and whether it is OpenStreetMap's
 -- The base is the coarser of (a) the one that covers the screen (c) and (b) the one after
 -- the finest whose pixels are GONE of a screen pixel or more; so the finer is shown from
@@ -248,6 +249,7 @@ function M.view(V, P, r, W, H)
 	V.cover = cover
 	local shown = alpha * cover
 	local top = shown >= 0.5 and f or b
+	V.top = top
 	V.caption = P.levels[top].caption
 	V.osm = (shown > 0.01 and P.levels[f].osm) or (shown < 0.99 and P.levels[b].osm) or false
 	return V
