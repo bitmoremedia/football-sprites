@@ -33,7 +33,7 @@ uniform vs_uniforms
     highp mat4 view;
     highp vec4 cheer;   // x: ticks since the goal, from 1 (0: no goal, nobody moves); y: ticks since they began to sit down, from 1 (0: not yet);
                         // z: whose fans stand (0 the home side's, 1 the away side's, 2 everybody); w: this world's size of a match's metre
-    highp vec4 idle;    // x: the match's tick; y: 1 for the fans to be alive sat (0: they sit still)
+    highp vec4 idle;    // x: the match's tick; y: 1 for the fans to be alive sat (0: they sit still); w: this world's size of a match's metre
 };
 
 out highp vec3 var_eye;      // where it is, in camera space (stadium.fp works out its face's turn from it)
@@ -52,9 +52,9 @@ const float SWAY = 0.13;     // and how far his body sways over his feet
 const float IDLE_EVERY = 600.0; // ticks: about how often a sat fan shifts in his seat (each his own, from 0.6 to 1.4 of it: 3.5 to 8 s as it is played)
 const float IDLE_LONG = 0.25;   // of that: how long he is at it, there and back (about 1.4 to 2.3 s; so about one in four is at it at any moment)
 const float IDLE_IN = 0.07;     // of that: leaning, and coming back
-const float IDLE_LEAN = 0.12;   // a match's metres: how far his head and shoulders go (0.05 at first, and the owner, 12 Dec 2026: "it's too subtle right now")
+const float IDLE_LEAN = 0.22;   // a match's metres: how far his head and shoulders go (the owner, 12 Dec 2026, of 0.13: "it's too subtle right now"; of 0.32: "a little bit too exaggerated maybe tone the actual movement down by a third")
 const float IDLE_HANDS = 0.35;  // how many of them lift their hands a little as they do
-const float IDLE_LIFT = 0.12;   // and how far: this share of the way his hands go up when he stands (about 18 cm)
+const float IDLE_LIFT = 0.22;   // and how far: this share of the way his hands go up when he stands (about a third of a metre)
 
 void main()
 {
@@ -100,7 +100,7 @@ void main()
             vec2 sway = vec2(sin(cheer.x * (0.04 + 0.0007 * k) + k * 0.7 + order), sin(cheer.x * (0.033 + 0.0005 * order) + k * 1.3)) * SWAY * share * up * sways;
             // (and one in ten jumps)
             float jump = k < 2.5 ? JUMP * abs(sin(cheer.x * (0.055 + 0.003 * order) + order * 2.4)) * up : 0.0;
-            move = on * vec3(to.xy * up + sway, body * up + (to.z - body) * arms + jump);
+            move = cheer.w * on * vec3(to.xy * up + sway, body * up + (to.z - body) * arms + jump);
             stood = on * up;
         }
         if (idle.y > 0.0) {
@@ -116,9 +116,14 @@ void main()
             float a = smoothstep(0.0, IDLE_IN, ph) * (1.0 - smoothstep(IDLE_LONG - IDLE_IN, IDLE_LONG, ph));
             vec2 lean = vec2(cos(6.2832 * h3), sin(6.2832 * h3)) * IDLE_LEAN * share;
             float lift = h1 < IDLE_HANDS ? (to.z - body) * IDLE_LIFT : 0.0;   // (his arms' corners rise beyond his body's)
-            move += (1.0 - stood) * fan * a * vec3(lean, lift);
+            move += idle.w * (1.0 - stood) * fan * a * vec3(lean, lift);
         }
-        p += cheer.w * move;
+        // (each in this world's size of a match's metre: its own constant's, `cheer` being
+        // set only from a goal on. Read from `cheer` alone, the fans moved 2.7 times as far
+        // until the first goal, as the material has 1 for it, and then as far as they should:
+        // the owner, 12 Dec 2026, "after i score, the crowd doesn't seem to be back to neutral,
+        // they are then just stationary forever more, also in replays")
+        p += move;
     }
     var_eye = (view * vec4(p, 1.0)).xyz;
     var_slot = slot - kind * 1000.0;

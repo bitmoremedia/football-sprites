@@ -447,7 +447,7 @@ local function stadium_idle(self, S)
 	if M.idle_off or not s then
 		return
 	end
-	idle_v.x = S.st.tick
+	idle_v.x, idle_v.w = S.st.tick, S.k
 	for i = 1, stadium.CHUNKS do
 		if s[CROWD[i]] then
 			go.set(CROWD[i], "idle", idle_v)
