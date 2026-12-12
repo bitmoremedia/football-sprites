@@ -25,43 +25,79 @@ M.REACH = 28    -- a press this near the middle is on it, however small the stad
 M.TAP_S = 0.45
 M.MOVED = 12
 
--- the ball: k its black, w its white, g its shaded side
-M.ART = {
-	"......kkkkkkk......",
-	"....kkwkkkkkwkk....",
-	"...kwwwwwkwwwwwk...",
-	"..kwwwwwwkwwwwwwk..",
-	".kkwwwwwwkwwwwwwkk.",
-	".kkwwwwwwkwwwwwwkk.",
-	"kkkwwwwwwkwwwwwwkkk",
-	"kkkkkwwwkkkwwwkkkkk",
-	"kkwwwkkkkkkkkkwwwkk",
-	"kwwwwwwkkkkkwwwwwwk",
-	"kwwwwwwkkkkkwwwwwgk",
-	"kwwwwwwkkkkkwwwwggk",
-	"kwwwwwwkwwwkwwwgggk",
-	".kwwwwkwwwwwkwgggk.",
-	".kkwwkwwwwwwwkggkk.",
-	"..kkkkwwwwwwgkkkk..",
-	"...kkkwwwwwggkkk...",
-	"....kkkwwwggkkk....",
-	"......kkkkkkk......",
-}
-local INK = { k = { 24, 26, 30 }, w = { 250, 250, 246 }, g = { 196, 200, 206 } }
+-- THE BALL'S PICTURE, worked out at the very size it is shown, so that its edges are smooth
+-- on any screen (the owner, of the first, 19 big pixels across: "works great but that ball is
+-- too pixelated"). Flat, as the rest is: a white and one shaded side, black panels and seams.
+-- The panels are a real ball's: twelve black ones, each facing a corner of an icosahedron,
+-- with a seam from each of a panel's points to the next panel's. One faces us, a point up.
+local BLACK, WHITE, SHADED = { 26, 28, 32 }, { 250, 250, 247 }, { 206, 210, 216 }
+local PANEL = math.rad(20.5) -- a panel's middle to its points
+local SEAM = 0.028           -- half a seam's width, of the ball's half
+local RIM = 0.05             -- the dark line round the ball, of its half
+local STEP = math.rad(72)
+local BETWEEN = math.atan(2) -- one panel's middle to the next one's, round the ball
 
---- The ball's picture, each of its pixels k x k: bytes of RGBA from the top row down, and how
--- many pixels across it is
-function M.picture(k)
-	local rows = {}
-	for _, row in ipairs(M.ART) do
-		local line = {}
-		for c in row:gmatch(".") do
-			local ink = INK[c]
-			line[#line + 1] = (ink and string.char(ink[1], ink[2], ink[3], 255) or "\0\0\0\0"):rep(k)
+-- each panel that can be seen: where it faces (x right, y up, z to us), and, square to that,
+-- the way to a neighbour (a) and the way round from it (b)
+local PANELS = { { 0, 0, 1, 0, 1, 0, -1, 0, 0 } }
+for i = 0, 4 do
+	local t = math.pi / 2 + i * STEP
+	local c, s = math.cos(BETWEEN), math.sin(BETWEEN)
+	local x, y = math.cos(t), math.sin(t)
+	PANELS[#PANELS + 1] = { s * x, s * y, c, -c * x, -c * y, s, y, -x, 0 } -- (its neighbour: the one facing us)
+end
+
+local function part(d) -- (how much of a pixel is inside an edge d pixels away)
+	return math.max(0, math.min(1, 0.5 - d))
+end
+
+--- The ball's picture n x n pixels: bytes of RGBA, from the top row down
+function M.picture(n)
+	local out, k = {}, 0
+	local R = n / 2 - 0.5 -- (half a pixel over for its smooth edge)
+	local floor, abs = math.floor, math.abs
+	for j = 1, n do
+		for i = 1, n do
+			local px, py = i - 0.5 - n / 2, n / 2 - j + 0.5
+			local d = math.sqrt(px * px + py * py)
+			k = k + 1
+			local all = part(d - R)
+			if all <= 0 then
+				out[k] = "\0\0\0\0"
+			else
+				local x, y = px / R, py / R
+				local z = math.sqrt(math.max(0, 1 - x * x - y * y))
+				local best, P = -1, nil
+				for q = 1, #PANELS do
+					local p = PANELS[q]
+					local dot = p[1] * x + p[2] * y + p[3] * z
+					if dot > best then
+						best, P = dot, p
+					end
+				end
+				-- how far round the ball from the panel's middle, and which way: folded to its
+				-- nearest point, f either side of it
+				local far = math.acos(math.min(1, best))
+				local f = math.atan2(P[7] * x + P[8] * y + P[9] * z, P[4] * x + P[5] * y + P[6] * z)
+				f = abs(f - STEP * floor(f / STEP + 0.5))
+				-- (near the ball's edge a pixel covers more of it)
+				local s = R * math.max(z, 0.25)
+				local black = math.max(
+					part((far * math.cos(STEP / 2 - f) - PANEL * math.cos(STEP / 2)) * s),
+					part((far * math.sin(f) - SEAM) * s),
+					part(R * (1 - RIM) - d))
+				-- the shaded side: past a round edge, away from a light up and to the left
+				local lit = part((math.sqrt((x + 0.22) ^ 2 + (y - 0.22) ^ 2) - 0.92) * R)
+				local c = {}
+				for q = 1, 3 do
+					local w = SHADED[q] + (WHITE[q] - SHADED[q]) * lit
+					c[q] = floor(w + (BLACK[q] - w) * black + 0.5)
+				end
+				out[k] = string.char(c[1], c[2], c[3], floor(255 * all + 0.5))
+			end
 		end
-		rows[#rows + 1] = table.concat(line):rep(k)
 	end
-	return table.concat(rows), #M.ART * k
+	return table.concat(out)
 end
 
 --- How much of the ball shows (0 to 1) over a stadium w window pixels wide

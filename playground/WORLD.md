@@ -64,6 +64,8 @@ birds and an airship move in the streets.
   pixels across. The match plays on either way (`zoom.leave`).
 - **The way home.** A football marks the ground once the stadium under it is too small to
   make out. It is one of the buttons' things, not the map's: the same size at every zoom.
+  It is drawn smooth, at the screen's own pixels, unlike the map (the owner, of a pixel
+  one: "works great but that ball is too pixelated").
   A tap on it, or on the stadium, once the picture is past THE STREETS, does what
   `RESET ZOOM` does. A pinch, a drag or a held finger there does not. The owner, 12 Dec
   2026: "rather than a flag when zoomed out can we show a football. and pressing it (or the
