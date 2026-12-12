@@ -479,12 +479,13 @@ return {
 		leap_speed_10 = 12.0, -- the same at speed 10 (12 since 28 Nov 2026, was 8.5: see react_ticks_10)
 		feet_speed_1 = 3.0, -- m/s on his feet (positioning, stepping across), speed 1. UP: he gets across sooner
 		feet_speed_10 = 5.0, -- the same at speed 10
-		hold_sure_1 = 16.0, -- m/s, ball against his body: this soft or softer he always holds it, handling 1. A struck shot meets him at about 30 m/s, and the four speeds are set round that: unstretched, a 1 holds about three in ten of them, a 5 seven in ten, a 10 all of them (between sure and never the odds of holding fall in a straight line; one seeded draw). UP: he holds more
-		hold_sure_10 = 34.0, -- the same at handling 10
-		hold_never_1 = 36.0, -- m/s: this hard or harder he never holds it, it is parried, handling 1. UP: he holds harder shots now and then
-		hold_never_10 = 54.0, -- the same at handling 10
+		hold_sure_1 = 22.0, -- [22.0 since the owner, 12 Dec 2026: "they should be catching more often"; was 16.0] m/s, ball against his body: this soft or softer he always holds it, handling 1. A struck shot meets him at about 30 m/s, and the four speeds are set round that: unstretched, a 1 holds about three in ten of them, a 5 seven in ten, a 10 all of them (between sure and never the odds of holding fall in a straight line; one seeded draw). UP: he holds more
+		hold_sure_10 = 40.0, -- [40.0 since the owner, 12 Dec 2026: "they should be catching more often"; was 34.0] the same at handling 10
+		hold_never_1 = 42.0, -- [42.0 since the owner, 12 Dec 2026: "they should be catching more often"; was 36.0] m/s: this hard or harder he never holds it, it is parried, handling 1. UP: he holds harder shots now and then
+		hold_never_10 = 60.0, -- [60.0 since the owner, 12 Dec 2026: "they should be catching more often"; was 54.0] the same at handling 10
 		back_hold_speed = 8.0, -- m/s: a ball that meets the back of him (coming out from his own goal, off a post or the bar) slower than this, while he stands on his feet, he turns and picks up. Faster, or while he is diving, jumping or on the grass, it comes off him and is never caught. UP: he gathers harder rebounds behind him. 0 = everything that meets his back comes off him
-		hold_stretch_cut = 0.68, -- 0..1: at full stretch both of those speeds are cut to this share (0.68: at full stretch a 10 holds about half of the struck shots he gets to, a 5 none). DOWN: a full-length save is held less often. 1 = stretch makes no difference
+		-- (HE CATCHES MORE: with these five as they were, keepers in 12 of the computer's matches held 26 in a hundred of the shots they got to, nearly all struck at 30 m/s and stretching for; with the four speeds 6 m/s up and this 0.74, 64)
+		hold_stretch_cut = 0.74, -- [0.74 since the owner, 12 Dec 2026: "they should be catching more often"; was 0.68] 0..1: at full stretch both of those speeds are cut to this share (0.68: at full stretch a 10 holds about half of the struck shots he gets to, a 5 none). DOWN: a full-length save is held less often. 1 = stretch makes no difference
 		hold_stretch_full = 3.5, -- m his hands are from where he took off, sideways, at which he counts as at full stretch (in proportion nearer). UP: stretch costs him less
 		-- the dive and the jump: a thrown body (plan 64)
 		spring_min_ticks = 0, -- ticks: the least he gathers himself when a shot leaves no time for all of spring_ticks (he takes only what his quickest flight to the ball can spare). 0 = a point-blank shot gets a dive at once. Set it to spring_ticks and he always gathers in full, as before 28 Nov 2026. UP: slower off the grass at close-range shots
@@ -515,6 +516,13 @@ return {
 		parry_hand_share = 0.3, -- 0..1, the share of his hands' (or body's) UPWARD movement that goes into a parried ball (plan 06); his movement along the ground always counts in full, so a diving parry is still palmed on to that side. UP: a jumping keeper lifts parries higher (1 = all of it, which pops shots met by rising hands straight up). DOWN: his jump adds nothing to the rebound.
 		parry_max_loft = 0.5, -- 0..1, the steepest a parried ball may leave, as the upward share of its speed (0.5 = 30 degrees); a steeper one is turned down to it: a shot faster than he could ever hold there (his hold_never speed) keeps its speed and comes back out (a line that runs on into his goal is turned back out first), a softer ball just rises less (plan 06). UP: more parries loop up high. DOWN: they come back out flatter. 1 = no limit.
 		parry_max_speed = 14.0, -- m/s, the fastest a ball can come off him (a parry, or one off the back of him); a faster one is slowed to this, on the same line. Slower ones are untouched. UP: hard shots fly further off him. 0 = no limit
+		parry_wide_1 = 0.6, -- (this repo's) 0..1, PUSHED WIDE (match/sim/keeper.lua; the owner, 12 Dec 2026: "real keepers either catch or try and push the ball wide and out of danger"): the share of the way a keeper of handling 1 turns a ball he does not hold toward the side of his goal it is on. 0 = it comes off him as off a wall
+		parry_wide_10 = 0.95, -- the same at handling 10
+		parry_wide_angle = 80, -- degrees off straight out of his goal that he pushes it (90: along his goal line). In 300 shots at the CONTROL HIM keeper, of those he pushed away the share that came to rest in front of his goal (the six-yard box's width, in the box): 75 in a hundred off him as off a wall, 52 at 60 degrees and 11 m/s, 23 at 80 and 14
+		parry_wide_speed = 14, -- m/s along the ground, the least a ball he pushes wide goes at (never more than parry_max_speed)
+		parry_wide_from = 10, -- m/s: a ball softer than this against him is not pushed wide (it comes off him as it would)
+		parry_round_angle = 112, -- degrees off straight out: ROUND THE POST, one he meets near a post goes back over his line outside it, for a corner. 0 = never
+		parry_round_room = 0.3, -- m to spare outside the post, at the least, for him to push it round
 		parry_scatter = 0.12, -- sideways fraction: largest seeded turn of a parried ball
 		contact_cooldown_ticks = 8, -- ticks after a parry in which he cannot catch that same ball (his body always blocks it; a ball someone else has played since is a new ball)
 		sweep_step = 0.08, -- m, longest gap between contact checks along the ball's path

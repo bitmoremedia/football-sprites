@@ -326,7 +326,10 @@
 --     never holds (hold_never), both cut toward keeper.hold_stretch_cut of
 --     themselves at full stretch. The odds of holding fall in a straight
 --     line from 1 at sure to 0 at never; between the two ONE number is drawn
---     from state.rng, and none at all when the odds are 0 or 1. One rule for
+--     from state.rng, and none at all when the odds are 0 or 1 (all four
+--     speeds 6 m/s higher, and stretch costing less, since the owner, 12 Dec
+--     2026: "they should be catching more often": in the computer's matches
+--     keepers held 26 in a hundred of the shots they got to, now 64). One rule for
 --     the kick-about and the team match. When held, ball.held_by
 --     becomes his id: from then until the throw the ball's position is
 --     written from the keeper each tick and its velocity is zero. This is the
@@ -338,7 +341,15 @@
 --     picks up the velocity of the hands, and its direction is nudged by a
 --     small seeded scatter (keeper.parry_scatter). Where it goes follows from
 --     where it struck him: off his chest it comes back out, off his
---     fingertips it may still creep in.
+--     fingertips it may still creep in. Then, a shot (keeper.parry_wide_from
+--     and harder) is PUSHED WIDE (the owner, 12 Dec 2026: "real keepers either
+--     catch or try and push the ball wide and out of danger"): turned his
+--     handling's share (parry_wide_1 to _10) of the way toward
+--     parry_wide_angle off straight out, to the side of his goal it is on,
+--     at parry_wide_speed at least; met near a post, ROUND THE POST
+--     (parry_round_angle) for a corner. Of 300 shots at the CONTROL HIM
+--     keeper, the share of those he pushed away that came to rest in front
+--     of his goal fell from 75 in a hundred to 24.
 --   * touch_cooldown (keeper.contact_cooldown_ticks after a parry,
 --     throw_cooldown_ticks after a throw) covers only the ball he has just
 --     parried or thrown himself (ball.last_touch is him and ball.rebound is
@@ -515,6 +526,7 @@ local sqrt = math.sqrt
 local floor = math.floor
 local ceil = math.ceil
 local huge = math.huge
+local abs = math.abs
 
 local MAX_SAMPLES = 64 -- hard cap on sweep samples per tick
 local BROAD_PAD = 1 -- m of slack on the "too far away to matter" early-out
@@ -2799,7 +2811,7 @@ end
 -- that runs on into his goal, which is turned back out: a ball skimming up
 -- off the top of his hands must not be flattened into the net behind him
 -- (plan 18; a glancing touch that is not too steep still carries on).
-local function parry(state, p, kc, b, speed_in, nx, ny, nz, ux, uy, uz, wx, wy, wz, wn, ox, oy, limit)
+local function parry(state, p, kc, b, speed_in, nx, ny, nz, ux, uy, uz, wx, wy, wz, wn, ox, oy, limit, back, g)
 	p.k_beat, p.k_beat_y, p.k_beat_z = nil, nil, nil -- (he got to it: plan 79's BEATEN is over)
 	local keep = 1 - clamp(kc.parry_friction, 0, 1)
 	local bounce = clamp(kc.parry_restitution, 0, 1)
@@ -2847,6 +2859,57 @@ local function parry(state, p, kc, b, speed_in, nx, ny, nz, ux, uy, uz, wx, wy, 
 	vx, vy = vx * c - vy * sn, vx * sn + vy * c
 	if not (finite(vx) and finite(vy) and finite(vz)) then
 		vx, vy, vz = 0, 0, 0
+	end
+	-- PUSHED WIDE (the owner, 12 Dec 2026: "they need to push more of the saves they don't
+	-- hold away from goal. too many just drop in the centre of the goal and give the
+	-- opposition a tap in. real keepers either catch or try and push the ball wide and out of
+	-- danger"; off him as off a wall, 88 in a hundred of them came to rest in front of his
+	-- goal). He pushes it toward the side of his goal it is on (in the middle, the way it
+	-- was going across, or the way he dived), parry_wide_angle off straight out: his share
+	-- of the way there is his handling's (parry_wide_1 to _10), and it goes at least
+	-- parry_wide_speed along the ground. ROUND THE POST: one he meets so near a post that,
+	-- pushed parry_round_angle off straight out (back over his line), it passes outside
+	-- the post with room to spare, goes round it, for a corner. Not a ball that came off
+	-- the back of him, nor a soft one (under parry_wide_from: one dropping back onto him
+	-- as he lies there is no shot to push away).
+	local wide = (back or speed_in < (kc.parry_wide_from or 0)) and 0 or clamp(attrs.rated(state.cfg, p.attrs, "handling", kc.parry_wide_1 or 0, kc.parry_wide_10 or 0), 0, 1)
+	if wide > 0 then
+		local s = b.y > 0.25 and 1 or (b.y < -0.25 and -1 or 0)
+		if s == 0 then
+			s = (b.vy > 0.5 and 1) or (b.vy < -0.5 and -1) or ((p.k_vy or 0) < 0 and -1) or 1
+		end
+		local ax, ay = -oy, ox -- (across his goal, toward that side)
+		if ay * s < 0 then
+			ax, ay = -ax, -ay
+		end
+		local angle = kc.parry_wide_angle or 60
+		local round = kc.parry_round_angle or 0
+		if round > 90 and g then
+			local geom = state.geom
+			local ahead = (b.x - g.line_x) * ox + b.y * oy -- (how far in front of his line it is)
+			local rs, rc = trig.sincos_deg(round)
+			local over = abs(b.y) + (ahead > 0 and ahead or 0) * rs / -rc -- (how far across it is as it crosses his line)
+			if rc < 0 and over > geom.post_y + geom.post_radius + state.cfg.ball.radius + (kc.parry_round_room or 0) then
+				angle = round
+			end
+		end
+		local sn, cs = trig.sincos_deg(angle)
+		local dx, dy = ox * cs + ax * sn, oy * cs + ay * sn
+		local level = sqrt(vx * vx + vy * vy)
+		local hx, hy = dx, dy
+		if level > 1e-9 then
+			hx, hy = (1 - wide) * vx / level + wide * dx, (1 - wide) * vy / level + wide * dy
+		end
+		local hl = sqrt(hx * hx + hy * hy)
+		if hl < 1e-9 then
+			hx, hy, hl = dx, dy, 1
+		end
+		hx, hy = hx / hl, hy / hl
+		if angle <= 90 and hx * ox + hy * oy < 0.1 then
+			hx, hy = dx, dy -- (never back toward his goal, but round the post)
+		end
+		local pace = math.max(level, kc.parry_wide_speed or 0)
+		vx, vy = hx * pace, hy * pace
 	end
 	-- A SPEED LIMIT on what comes off him, the way it was going: he takes
 	-- the sting out of the hard ones, and the rest are as they were (the
@@ -3134,7 +3197,7 @@ local function contact(state, p, kc, g, ax0, ay0, fz0, hx0, hy0, hz0, body_only)
 				if held then
 					catch(state, p, kc, b, speed_in)
 				else
-					local e = parry(state, p, kc, b, speed_in, nx, ny, nz, ux, uy, uz, wx, wy, wz, wn, -g.side, 0, never)
+					local e = parry(state, p, kc, b, speed_in, nx, ny, nz, ux, uy, uz, wx, wy, wz, wn, -g.side, 0, never, back, g)
 					if back then
 						e.back = true -- (it came off the back of him: not a save he made)
 					end
