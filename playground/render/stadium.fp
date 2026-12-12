@@ -18,13 +18,18 @@ uniform fs_uniforms
     mediump vec4 colours[44];  // per slot (play/stadium.lua SLOTS): the lit tone
 };
 
+const float UNDER = 0.11;     // how much darker each step of the concourse's shade is (play/stadium.lua SHADE_STEPS of them at most)
+
 void main()
 {
     highp vec3 n = normalize(cross(dFdx(var_eye), dFdy(var_eye)));
     n = n.z < 0.0 ? -n : n;    // (the side of it that is seen)
     float lit = step(light.w, dot(n, light.xyz));
     // (a ramp's slot has its place between it and the next as its fraction: play/stadium.lua SLOTS)
-    int i = int(floor(var_slot + 0.0005));
-    vec3 c = mix(colours[i].rgb, colours[min(i + 1, 43)].rgb, clamp(var_slot - float(i), 0.0, 1.0));
-    out_fragColor = vec4(c * mix(shade.rgb, vec3(1.0), lit), 1.0);
+    // (and how deep under the concourse it is, in hundreds: 0 to SHADE_STEPS. play/stadium.lua UNDER THE CONCOURSE)
+    float under = floor((var_slot + 0.0005) / 100.0);
+    float slot = var_slot - under * 100.0;
+    int i = int(floor(slot + 0.0005));
+    vec3 c = mix(colours[i].rgb, colours[min(i + 1, 43)].rgb, clamp(slot - float(i), 0.0, 1.0));
+    out_fragColor = vec4(c * mix(shade.rgb, vec3(1.0), lit) * (1.0 - UNDER * under), 1.0);
 }

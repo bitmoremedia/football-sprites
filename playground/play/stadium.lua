@@ -70,6 +70,9 @@ M.SHELL_PANEL = 9.0     -- how long one panel of it is, seam to seam,
 M.SEAM = 0.14           -- how wide a seam is,
 M.SHELL_CUTS = 12       -- how many flat pieces it is in round a corner,
 M.SHELL_SEAMS = 3       -- and a seam at every so many of them
+M.SHADE_ROWS = 8        -- under the concourse: its shade reaches this many rows down from the back of a stand,
+M.SHADE_PART = 0.6      -- but no more than this much of the stand's rows
+M.SHADE_STEPS = 4       -- and is this many steps deep at the back row (render/stadium.fp UNDER: how dark a step is)
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.CHUNKS = 32           -- the fans are in this many blocks, shared among the sections by how many fans each has (only those in the picture are drawn)
 
@@ -143,6 +146,20 @@ local function mesh(keep, P, C)
 	return { P = P, C = C, n = 0, keep = keep }
 end
 
+-- UNDER THE CONCOURSE (a ground with a shell): the back rows of a stand are in its shade,
+-- the fans and the steps they sit on, deepest at the back row and less row by row down
+-- the stand (the owner's picture has the crowd darker towards the back; the owner, 12 Dec
+-- 2026: "add a shadow to the crowd to those in the upper tiers"). Of a stand with more
+-- tiers than one it is the top tier's rows. A mesh's `dark` says so for what is made into
+-- it: a hundred for each step of shade, which is added to the colour slot of every corner
+-- (render/stadium.fp takes it off again and darkens by it).
+-- back: how many rows are behind this one; rows: how many its tier has.
+local function shade_of(back, rows)
+	local reach = math.min(M.SHADE_ROWS, rows * M.SHADE_PART)
+	return 100 * math.max(0, math.floor(M.SHADE_STEPS * (1 - back / reach) + 0.5))
+end
+local DEEP = 100 * M.SHADE_STEPS -- (the back wall's inside: all of it)
+
 -- Whether the match's camera ever sees a face turned that way (ny, nz of its outward
 -- normal): it looks along -y, from 41 degrees down (ONE CAMERA) to 53 (MAP)
 local function seen_way(ny, nz)
@@ -175,6 +192,7 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
 	P[i + 4], P[i + 5], P[i + 6] = bx, by, bz
 	P[i + 7], P[i + 8], P[i + 9] = cx, cy, cz
+	slot = slot + (m.dark or 0)
 	C[n + 1], C[n + 2], C[n + 3] = slot, slot, slot
 end
 
@@ -203,6 +221,7 @@ local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx,
 	P[i + 10], P[i + 11], P[i + 12] = ax, ay, az
 	P[i + 13], P[i + 14], P[i + 15] = cx, cy, cz
 	P[i + 16], P[i + 17], P[i + 18] = dx, dy, dz
+	slot = slot + (m.dark or 0)
 	for j = n + 1, n + 6 do
 		C[j] = slot
 	end
@@ -399,12 +418,13 @@ end
 -- away from the pitch one behind another, full of fans (`who`: whose). The fans go in
 -- `crowd` (its nb blocks, first to last along it; a block not asked for is nil) and the
 -- rest in `frame`. n is its number: its fans' seeds.
-local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
+-- (shaded: its back rows are in the concourse's shade)
+local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L, shaded)
 	local wt = M.TIER_WALL * k
 	local band = S[whose(who, 0.5)]
 	local seats = math.floor((a1 - a0) / (M.SEAT * k))
 	local pitch = (a1 - a0) / seats
-	for _, T in ipairs(L.tiers) do
+	for ti, T in ipairs(L.tiers) do
 		local run, rise = T.run, T.rise
 		if frame then
 			local w0 = T.d - wt
@@ -424,10 +444,14 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
 		for i = 0, T.rows - 1 do
 			local d0, d1, z = T.d + i * run, T.d + (i + 1) * run, T.z + i * rise
 			local z0 = i == 0 and T.base or z - rise
+			local dark = shaded and ti == #L.tiers and shade_of(T.rows - 1 - i, T.rows) or 0
 			if frame then
 				-- a row's step: its riser and its tread, and its two ends
-				box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser, a0 = S.wall, a1 = S.wall })
+				box(frame, f, a0, a1, d0, d1, z0, z, { a0 = S.wall, a1 = S.wall })
+				frame.dark = dark
+				box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser })
 				box(frame, f, a0, a1, d0, d1, z, z, { top = S.tread })
+				frame.dark = 0
 				-- (and the stand under it, down to the ground at its ends)
 				box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
 			end
@@ -438,6 +462,7 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
 				local block = crowd[math.min(nb, math.floor(u * nb) + 1)]
 				if block then
 					seat_seed(n, T.row0 + i, j)
+					block.dark = dark
 					fan(block, f, a, d0, z, k, rnd, whose(who, u), run)
 					if pause then
 						pause()
@@ -453,7 +478,10 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L)
 	local d = L.depth - 0.3 * k
 	-- (clad outside, with a band of its fans' colour along the top)
 	local h = L.top + M.BACK * k
-	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h, { top = S.wall, inside = S.wall, a0 = S.wall, a1 = S.wall })
+	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h, { top = S.wall, a0 = S.wall, a1 = S.wall })
+	frame.dark = shaded and DEEP or 0
+	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h, { inside = S.wall })
+	frame.dark = 0
 	box(frame, f, a0, a1, d, d + 0.3 * k, 0, h - 1.6 * k, { out = S.clad })
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 1.6 * k, h - 0.4 * k, { out = band })
 	box(frame, f, a0, a1, d, d + 0.3 * k, h - 0.4 * k, h, { out = S.home2 })
@@ -561,7 +589,19 @@ end
 -- first to last round it)
 local F = { front = 0, ux = 0, uy = 0, ox = 0, oy = 0, x = 0, y = 0 }
 local HERE = { tiers = {} }
-local function corner(frame, crowd, nb, c, k, pause)
+-- (how deep in the concourse's shade row i of tier t is at a place in a corner, E its
+-- shape there: none if a tier behind it has rows there, so that it is not the top tier)
+local function shade_at(E, t, i)
+	for u = t + 1, #E.tiers do
+		if E.tiers[u].n >= 0.5 then
+			return 0
+		end
+	end
+	local rows = math.max(1, math.ceil(E.tiers[t].n - 1e-6))
+	return shade_of(math.max(0, rows - 1 - i), rows)
+end
+
+local function corner(frame, crowd, nb, c, k, pause, shaded)
 	local P, r0, cx, cy = c.P, c.r0, c.x, c.y
 	local band = S[c.who]
 	if frame then
@@ -609,15 +649,19 @@ local function corner(frame, crowd, nb, c, k, pause)
 						p1, p2 = step_of(e1, i - 1), step_of(e2, i - 1)
 					end
 					local y1, y2 = step_of(e1, i), step_of(e2, i)
+					frame.dark = shaded and shade_at(E1, t, i) or 0
 					wall(S.riser, front_of(e1, i), front_of(e2, i), p1, p2, y1, y2, -1)
 					flat(S.tread, front_of(e1, i), front_of(e2, i), front_of(e1, i + 1), front_of(e2, i + 1), y1, y2)
+					frame.dark = 0
 				end
 			end
 			-- the back wall, clad outside as a stand's is
 			local D1, D2 = E1.D, E2.D
 			local h1, h2 = E1.top + M.BACK * k, E2.top + M.BACK * k
 			local o1, o2 = D1 + 0.3 * k, D2 + 0.3 * k
+			frame.dark = shaded and DEEP or 0
 			wall(S.wall, D1, D2, E1.top, E2.top, h1, h2, -1)
+			frame.dark = 0
 			flat(S.wall, D1, D2, o1, o2, h1, h2)
 			wall(S.clad, o1, o2, 0, 0, h1 - 1.6 * k, h2 - 1.6 * k, 1)
 			wall(band, o1, o2, h1 - 1.6 * k, h2 - 1.6 * k, h1 - 0.4 * k, h2 - 0.4 * k, 1)
@@ -644,6 +688,7 @@ local function corner(frame, crowd, nb, c, k, pause)
 					F.ox, F.oy, F.ux, F.uy = co, si, -si, co
 					local e = shape_at(P, smooth(u), HERE).tiers[t]
 					local d0 = front_of(e, i)
+					block.dark = shaded and shade_at(HERE, t, i) or 0
 					seat_seed(c.n, T.row0 + i, j)
 					fan(block, F, 0, d0, step_of(e, i), k, rnd, c.who, front_of(e, i + 1) - d0)
 					if pause then
@@ -668,9 +713,14 @@ end
 -- ends, from one's back to the other's (a quarter of an oval, as the two stands are not
 -- as deep as each other), with a wall down to the ground on its inside.
 --
--- EVERY PANEL IS LEVEL, as high as the highest of the stand behind it. So where two stands
--- of different heights meet round a corner it goes down in STEPS, a panel at a time, and
--- does not slope (a sloping top is neither one flat face nor one tone of the light).
+-- IT IS LEVEL behind each stand, as high as that stand's back wall, and round a corner
+-- as high as the higher of the two stands the corner joins, all the way round. So where two
+-- stands of different heights meet it goes STRAIGHT DOWN from one height to the other at
+-- the end of the lower stand, in one upright face: it neither slopes (a sloping top is
+-- neither one flat face nor one tone of the light) nor goes down in steps round the corner
+-- (the owner, 12 Dec 2026: "looks odd from the wide views, like a mistake. straight up
+-- and down"). Where it stands higher than the corner stand's back wall, it is walled
+-- above that wall on its inside.
 --
 -- It is made of STATIONS: places along the inside edge of the concourse's top, each with
 -- which way is out from there (nx, ny), how high the back wall is there (h) and whether a
@@ -702,6 +752,16 @@ local function shell(frame, sts, k, pit, ends)
 		end
 		of[i] = n
 		high[n] = math.max(high[n], sts[i].h, sts[i + 1].h)
+	end
+	if ends then
+		-- (a corner: all of it as high as the higher of the two stands it joins)
+		local most = 0
+		for p = 1, n do
+			most = math.max(most, high[p])
+		end
+		for p = 1, n do
+			high[p] = most
+		end
 	end
 	for i = 1, #sts - 1 do
 		local A, B = sts[i], sts[i + 1]
@@ -1013,6 +1073,12 @@ function M.build(geom, k, opts)
 	local secs, sx, sy = M.sections(ground, X, Y, k)
 	local chunks = {}
 	local out_x, out_y = 0, 0
+	-- (has it a shell: round the backs of all four stands, on a ground that has them all,
+	-- the whole of each side. A ring is not begun round less.)
+	local ring = ground.shell == "concourse"
+	for _, name in ipairs(SIDES) do
+		ring = ring and secs[name] ~= nil and secs[name].whole
+	end
 	for _, s in ipairs(secs) do
 		local blocks, any = {}, false
 		for g = 1, s.blocks do
@@ -1035,7 +1101,7 @@ function M.build(geom, k, opts)
 			end
 			out_x, out_y = math.max(out_x, back), math.max(out_y, back)
 			if frame or any then
-				corner(frame, blocks, s.blocks, s, k, pause)
+				corner(frame, blocks, s.blocks, s, k, pause, ring)
 			end
 		end
 	end
@@ -1066,15 +1132,10 @@ function M.build(geom, k, opts)
 			out_y = math.max(out_y, L.depth)
 		end
 		if frame or any then
-			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L)
+			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L, ring)
 		end
 	end
-	-- the shell, round the backs of all four stands (a ground that has them all, the whole
-	-- of each side: a ring is not begun round less)
-	local ring = ground.shell == "concourse"
-	for _, name in ipairs(SIDES) do
-		ring = ring and secs[name] ~= nil and secs[name].whole
-	end
+	-- the shell, round the backs of all four stands
 	if ring then
 		if frame then
 			for _, name in ipairs(SIDES) do
