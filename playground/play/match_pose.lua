@@ -498,10 +498,14 @@ local function clamp(v, lo, hi)
 	return v < lo and lo or (v > hi and hi or v)
 end
 
+-- (A match's men are posed every frame, so what is worked out of a pose on the way is
+-- written into these, which are kept, and nothing is made: his bones, and how they move.)
+local BONES, MOVES = {}, {}
+
 --- Where an end of a posed man is: his feet (between his ankles), or the far end of him
 -- (far: his head, or with hands his hands, between the wrists)
 function M.end_of(p, far, hands)
-	local B = rig.bones(p)
+	local B = rig.bones(p, BONES, not far)
 	if not far then
 		return (B[13].x + B[14].x) / 2, (B[13].y + B[14].y) / 2, (B[13].z + B[14].z) / 2
 	elseif hands then
@@ -589,7 +593,7 @@ function M.pose(S, i, u)
 			local big = S.r * (1 - 1 / S.size) -- (how much more the match's ball's radius is than the model's own)
 			r.pitch = r.pitch + 3 * on
 			p.head.nod = p.head.nod + 18 * on
-			local A = rig.bones(p)[14] -- (his right ankle, as the pose has it)
+			local A = rig.bones(p, BONES, true)[14] -- (his right ankle, as the pose has it)
 			local lx, ly = cos(yaw), sin(yaw)
 			local a, l = bx * fx + by * fy, bx * lx + by * ly
 			local over, up = on * on, 1 - (1 - on) * (1 - on)
@@ -618,7 +622,7 @@ function M.pose(S, i, u)
 				r.lift = r.lift - T.drag_sink * q
 				p.head.nod = p.head.nod + 10 * q
 				arm.abd = arm.abd + T.drag_arm * q
-				local An = rig.bones(p)[D.foot == 1 and 14 or 13] -- (that ankle, as the pose has it)
+				local An = rig.bones(p, BONES, true)[D.foot == 1 and 14 or 13] -- (that ankle, as the pose has it)
 				local big = S.r * (1 - 1 / S.size)
 				local tx, ty = x + bx - lx * s * T.drag_near, y + by - ly * s * T.drag_near
 				local tz = K.trap_up + big * T.trap_up_k
@@ -659,7 +663,7 @@ function M.pose(S, i, u)
 			for _, arm in ipairs({ p.arm_l, p.arm_r }) do
 				arm.abd, arm.bend = arm.abd + (T.jug_arms + 10 * head) * at, arm.bend + T.jug_bend * at
 			end
-			local B13 = rig.bones(p)
+			local B13 = rig.bones(p, BONES, true)
 			local done = {}
 			for s = 2, 1, -1 do -- (the touch he is going to first: it has the leg, if both would)
 				local X, w = s == 1 and A or B, s == 1 and wa or wb
@@ -719,7 +723,7 @@ function M.pose(S, i, u)
 		local ex, ey, ez = b.pex + (b.ex - b.pex) * u, b.pey + (b.ey - b.pey) * u, b.pez + (b.ez - b.pez) * u
 		r.x, r.y, r.lift = x + (ex - dx) * lie, y + (ey - dy) * lie, lift + (ez - dz) * lie
 	end
-	local low = rig.lowest(rig.transforms(p, false))
+	local low = rig.lowest(rig.transforms(p, false, MOVES))
 	if b.grounded or low < 0 then
 		r.lift = r.lift - low
 	end
