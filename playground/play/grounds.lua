@@ -24,6 +24,12 @@
 --   the same, or each by name: corners = { far_left = "round", near_right = "open", ... }.
 --   A corner can be round only where both its stands are, the whole of their sides.
 --
+--   THE SHELL (a ground's shell): what it looks like from outside, round the backs of its
+--   stands. "concourse": a wide flat concourse behind the back rows, right round the
+--   ground and round its corners, round or open, over a dark service ring and a base
+--   (play/stadium.lua THE SHELL). Left out: each stand's back is a clad wall. Only a ground
+--   with a stand the whole of every side has one.
+--
 -- Sizes are the match's metres (a man is 2.69 tall), as play/stadium.lua's are.
 local M = {}
 
@@ -55,6 +61,7 @@ M.GROUNDS = {
 		left = { stand = "terrace", fans = "home", away = 0.2 },
 		right = { stand = "terrace", fans = "home", away = 0.2 },
 		corners = "open",
+		shell = "concourse",
 	},
 	-- the same four stands, joined round every corner
 	bowl = {
@@ -63,6 +70,7 @@ M.GROUNDS = {
 		left = { stand = "terrace", fans = "home", away = 0.2 },
 		right = { stand = "terrace", fans = "home", away = 0.2 },
 		corners = "round",
+		shell = "concourse",
 	},
 	-- TWO TO TRY THE BUILDING WITH (no one's ground: for pictures, tools/shot.mjs stadium=).
 	-- A small club's: one short stand at the halfway line, a few rows behind one goal,
@@ -79,6 +87,7 @@ M.GROUNDS = {
 		left = { stand = "two_tier", fans = "home", away = 0.15 },
 		right = { stand = "two_tier", fans = "home" },
 		corners = "round",
+		shell = "concourse",
 	},
 }
 

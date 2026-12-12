@@ -1,5 +1,6 @@
 -- The stadium round the match's pitch (a spike, branch stadium-spike): advertising boards,
--- and stands full of fans in the two sides' colours. (No floodlights: no ground has them.) Pure Lua, no
+-- stands full of fans in the two sides' colours, and round the backs of the stands the
+-- ground's shell (see THE SHELL). (No floodlights: no ground has them.) Pure Lua, no
 -- engine: main/match_mode.lua puts what this makes into the stadium's meshes
 -- (render/stadium.*), and luajit can run it for a count.
 --
@@ -57,6 +58,18 @@ M.BACK = 2.4            -- the wall above the back row
 M.CORNER = 5            -- a round corner: its front's radius, if the ground does not say (corner_radius),
 M.CORNER_CUTS = 12      -- how many flat pieces its steps and walls are in round it,
 M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit there
+-- THE SHELL (a ground's shell = "concourse": see shell, below), from a stand's back wall out
+M.DECK = 7.0            -- the concourse's flat top: how wide,
+M.LEDGE = 2.6           -- the lower step round its outside: how wide,
+M.LEDGE_DROP = 0.7      -- and how much lower;
+M.FASCIA = 1.5          -- the face under the ledge's edge: how tall;
+M.RING = 1.7            -- the service ring under that, a dark band: how tall,
+M.RECESS = 1.2          -- and how far back under the ledge it is;
+M.PLINTH = 1.8          -- the base it all stands on: this much further out than the ledge
+M.SHELL_PANEL = 9.0     -- how long one panel of it is, seam to seam,
+M.SEAM = 0.14           -- how wide a seam is,
+M.SHELL_CUTS = 12       -- how many flat pieces it is in round a corner,
+M.SHELL_SEAMS = 3       -- and a seam at every so many of them
 M.SEAT = 1.35           -- one place in a row to the next (a fan is built as a footballer is: as wide across his arms)
 M.CHUNKS = 32           -- the fans are in this many blocks, shared among the sections by how many fans each has (only those in the picture are drawn)
 
@@ -75,7 +88,8 @@ M.SLOTS = {
 	"tread", "nose", "riser", "seat", "wall", "clad", -- the terraces, and the cladding on their backs
 	"steel",                                   -- the boards' tops and backs
 	"ad1", "ad2", "ad3",                       -- the boards' adverts besides the sides' colours
-}
+	"deck", "face", "shell", "foot", "slit",   -- the shell: its concourse's tops and its upright faces, its base's top and its face, its service ring
+} -- (render/stadium.fp and stadium.material have room for 44)
 local S = {}
 for i, name in ipairs(M.SLOTS) do
 	S[name] = i - 1
@@ -94,6 +108,7 @@ M.COLOURS = {
 	tread = { 0.30, 0.31, 0.33 }, nose = { 0.30, 0.31, 0.33 }, riser = { 0.26, 0.27, 0.29 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
 	steel = { 0.30, 0.32, 0.34 },
 	ad1 = { 0.98, 0.80, 0.18 }, ad2 = { 0.12, 0.14, 0.16 }, ad3 = { 0.15, 0.62, 0.42 },
+	deck = { 0.74, 0.73, 0.71 }, face = { 0.60, 0.60, 0.59 }, shell = { 0.52, 0.52, 0.52 }, foot = { 0.40, 0.40, 0.42 }, slit = { 0.17, 0.18, 0.20 },
 }
 
 -- An advert: its board's colour, and the band across its middle
@@ -640,6 +655,188 @@ local function corner(frame, crowd, nb, c, k, pause)
 	end
 end
 
+-- THE SHELL: what the ground looks like from outside, round the backs of its stands (the
+-- owner's picture of 12 Dec 2026, "wrapped concourse"). From a stand's back wall out: the
+-- concourse's flat top, level with the top of that wall; a lower ledge round its edge; the
+-- face under the ledge; a dark band set back under that (the service ring); and a base
+-- that stands further out than all of it, down to the ground. Pale concrete, in panels: a
+-- seam across it every so often. Its tops are one colour and its upright faces darker
+-- ones of their own, whichever way the light is, so that its steps are always plain.
+--
+-- It is ONE RING, right round the ground. Round a round corner it follows the corner
+-- stand's back. Round an open corner it goes round the open square between the two stands'
+-- ends, from one's back to the other's (a quarter of an oval, as the two stands are not
+-- as deep as each other), with a wall down to the ground on its inside.
+--
+-- EVERY PANEL IS LEVEL, as high as the highest of the stand behind it. So where two stands
+-- of different heights meet round a corner it goes down in STEPS, a panel at a time, and
+-- does not slope (a sloping top is neither one flat face nor one tone of the light).
+--
+-- It is made of STATIONS: places along the inside edge of the concourse's top, each with
+-- which way is out from there (nx, ny), how high the back wall is there (h) and whether a
+-- seam is there: a panel is from one seam to the next.
+local function shell_at(st, o)
+	return st.x + o * st.nx, st.y + o * st.ny
+end
+-- (the heights of its lines for a top at h, from the top down: the ledge, the foot of its
+-- face, the base's top. A low stand's are closed up, the base never under a metre.)
+local function shell_lines(h, k)
+	local ledge = h - M.LEDGE_DROP * k
+	local base = math.max(math.min(1.0 * k, 0.3 * h), ledge - (M.FASCIA + M.RING) * k)
+	local foot = math.max(base, ledge - M.FASCIA * k)
+	return ledge, foot, base
+end
+-- (pit: an open corner's, with a wall on its inside; ends: its two ends are closed, as a
+-- corner's are, which may stand higher than the stands it joins)
+local function shell(frame, sts, k, pit, ends)
+	local o1, o2 = M.DECK * k, (M.DECK + M.LEDGE) * k
+	local o3, o4 = o2 - M.RECESS * k, o2 + M.PLINTH * k
+	local up = 0.03 * k -- (a seam lies this much proud of what it is on)
+	-- the panels: which each piece (station i to i + 1) is in, and how high each is
+	local of, high = {}, {}
+	local n = 0
+	for i = 1, #sts - 1 do
+		if i == 1 or sts[i].seam then
+			n = n + 1
+			high[n] = 0
+		end
+		of[i] = n
+		high[n] = math.max(high[n], sts[i].h, sts[i + 1].h)
+	end
+	for i = 1, #sts - 1 do
+		local A, B = sts[i], sts[i + 1]
+		local nx, ny = A.nx + B.nx, A.ny + B.ny
+		local h = high[of[i]]
+		local z2, z3, z4 = shell_lines(h, k)
+		-- a piece of it from (oa, za) to (ob, zb) of its cut; w: the way it faces
+		local function piece(slot, oa, ob, za, zb, wx, wy, wz)
+			local x1, y1 = shell_at(A, oa)
+			local x2, y2 = shell_at(B, oa)
+			local x3, y3 = shell_at(B, ob)
+			local x4, y4 = shell_at(A, ob)
+			quad(frame, slot, x1, y1, za, x2, y2, za, x3, y3, zb, x4, y4, zb, wx, wy, wz)
+		end
+		piece(S.deck, 0, o1, h, h, 0, 0, 1)          -- the concourse's top
+		piece(S.face, o1, o1, h, z2, nx, ny, 0)      -- down to the ledge
+		piece(S.deck, o1, o2, z2, z2, 0, 0, 1)       -- the ledge
+		piece(S.face, o2, o2, z2, z3, nx, ny, 0)     -- the face under its edge
+		piece(S.slit, o3, o2, z3, z3, 0, 0, -1)      -- (the underside of the ledge)
+		piece(S.slit, o3, o3, z3, z4, nx, ny, 0)     -- the service ring
+		piece(S.shell, o3, o4, z4, z4, 0, 0, 1)      -- the base's top
+		piece(S.foot, o4, o4, z4, 0, nx, ny, 0)      -- and its face, down to the ground
+		if pit then
+			piece(S.wall, 0, 0, 0, h, -nx, -ny, 0)   -- (an open corner: its inside, down to the ground)
+		elseif h - A.h > 1e-6 or h - B.h > 1e-6 then
+			-- (where the back wall is lower than the panel: the panel's inside, above the wall)
+			quad(frame, S.wall, A.x, A.y, A.h, B.x, B.y, B.h, B.x, B.y, h, A.x, A.y, h, -nx, -ny, 0)
+		end
+	end
+	-- an end of a panel h high, at a station, facing `way` along the ring (1: on, towards
+	-- the next station; -1: back): the whole of its cut. What of it the next panel does
+	-- not hide is the step from one to the other.
+	local function cap(st, h, way)
+		local wx, wy = -st.ny * way, st.nx * way
+		local z2, z3, z4 = shell_lines(h, k)
+		local function rect(slot, oa, ob, za, zb)
+			if ob - oa < 1e-6 or zb - za < 1e-6 then
+				return
+			end
+			local x1, y1 = shell_at(st, oa)
+			local x2, y2 = shell_at(st, ob)
+			quad(frame, slot, x1, y1, za, x2, y2, za, x2, y2, zb, x1, y1, zb, wx, wy, 0)
+		end
+		rect(S.face, 0, o1, 0, h)
+		rect(S.face, o1, o3, 0, z2)
+		rect(S.face, o3, o2, z3, z2)
+		rect(S.foot, o3, o4, 0, z4)
+	end
+	-- (which way is on along the ring at each station: the stations may go round either way)
+	local function way_on(i)
+		local A, B = sts[math.min(i, #sts - 1)], sts[math.min(i, #sts - 1) + 1]
+		return ((B.x - A.x) * -A.ny + (B.y - A.y) * A.nx) >= 0 and 1 or -1
+	end
+	if ends then
+		cap(sts[1], high[1], -way_on(1))
+		cap(sts[#sts], high[n], way_on(#sts))
+	end
+	local w = M.SEAM * k * 0.5
+	for i, st in ipairs(sts) do
+		local h, level = nil, true
+		if i > 1 and i < #sts and of[i - 1] ~= of[i] then
+			-- between two panels: the higher one's end, where they are not level
+			local ha, hb = high[of[i - 1]], high[of[i]]
+			level = math.abs(ha - hb) < 1e-6
+			h = math.max(ha, hb)
+			if not level then
+				cap(st, h, (ha > hb and 1 or -1) * way_on(i))
+			end
+		elseif st.seam and i == 1 then
+			h = high[1]
+		elseif st.seam and i == #sts then
+			h = high[n]
+		end
+		-- a seam, where it is level: a thin dark strip across the tops and down the faces
+		if h and level then
+			local tx, ty = -st.ny * w, st.nx * w
+			local z2, z3, z4 = shell_lines(h, k)
+			local function strip(oa, ob, za, zb, wx, wy, wz)
+				local x1, y1 = shell_at(st, oa)
+				local x2, y2 = shell_at(st, ob)
+				quad(frame, S.riser, x1 - tx, y1 - ty, za, x1 + tx, y1 + ty, za, x2 + tx, y2 + ty, zb, x2 - tx, y2 - ty, zb, wx, wy, wz)
+			end
+			strip(0, o1, h + up, h + up, 0, 0, 1)
+			strip(o1, o2, z2 + up, z2 + up, 0, 0, 1)
+			strip(o2 + up, o2 + up, z2, z3, st.nx, st.ny, 0)
+			strip(o3, o4, z4 + up, z4 + up, 0, 0, 1)
+			strip(o4 + up, o4 + up, z4, 0, st.nx, st.ny, 0)
+		end
+	end
+end
+
+-- The stations of a ground's shell behind one straight stand (s: M.sections')
+local function shell_side(s, k)
+	local f, L = s.f, s.L
+	local n = math.max(1, math.floor((s.a1 - s.a0) / (M.SHELL_PANEL * k) + 0.5))
+	local sts = {}
+	for i = 0, n do
+		local a = s.a0 + (s.a1 - s.a0) * i / n
+		sts[#sts + 1] = { x = f.x + a * f.ux + (f.front + L.depth) * f.ox, y = f.y + a * f.uy + (f.front + L.depth) * f.oy,
+			nx = f.ox, ny = f.oy, h = L.top + M.BACK * k, seam = true }
+	end
+	return sts
+end
+
+-- ... round a round corner (c: M.sections'): along the corner stand's back wall, cut where it is
+local function shell_round(c, k)
+	local sts, N = {}, M.CORNER_CUTS
+	for j = 0, N do
+		local E = shape_at(c.P, smooth(j / N))
+		local th = c.th0 + c.dth * j / N
+		local co, si, r = math.cos(th), math.sin(th), c.r0 + E.D + 0.3 * k
+		sts[#sts + 1] = { x = c.x + r * co, y = c.y + r * si, nx = co, ny = si, h = E.top + M.BACK * k,
+			seam = j > 0 and j < N and j % M.SHELL_SEAMS == 0 }
+	end
+	return sts
+end
+
+-- ... and round an open corner, from the back of its side's stand (by) to the back of its
+-- end's (at_end): a quarter of an oval about the corner of the two stands' fronts (x, y),
+-- which is (cx, cy) from the middle of the pitch
+local function shell_open(by, at_end, x, y, cx, cy, k)
+	local sts, N = {}, M.SHELL_CUTS
+	local a, b = by.L.depth, at_end.L.depth
+	local ha, hb = by.L.top + M.BACK * k, at_end.L.top + M.BACK * k
+	for j = 0, N do
+		local ph = math.pi / 2 * j / N
+		local co, si = math.cos(ph), math.sin(ph)
+		local nx, ny = cx * co / a, cy * si / b
+		local len = math.sqrt(nx * nx + ny * ny)
+		sts[#sts + 1] = { x = x + cx * a * co, y = y + cy * b * si, nx = nx / len, ny = ny / len,
+			h = ha + (hb - ha) * smooth(j / N), seam = j > 0 and j < N and j % M.SHELL_SEAMS == 0 }
+	end
+	return sts
+end
+
 -- THE SECTIONS OF A GROUND (play/grounds.lua) round a pitch whose boards are X to either
 -- side and Y to either end: every stretch of stand it has, in the order they are
 -- numbered. Each is { n (its number: its fans' seeds), name, f (its frame: see side), a0,
@@ -871,6 +1068,29 @@ function M.build(geom, k, opts)
 		if frame or any then
 			stand(frame, blocks, s.blocks, f, a0, a1, k, s.who, s.n, pause, L)
 		end
+	end
+	-- the shell, round the backs of all four stands (a ground that has them all, the whole
+	-- of each side: a ring is not begun round less)
+	local ring = ground.shell == "concourse"
+	for _, name in ipairs(SIDES) do
+		ring = ring and secs[name] ~= nil and secs[name].whole
+	end
+	if ring then
+		if frame then
+			for _, name in ipairs(SIDES) do
+				shell(frame, shell_side(secs[name], k), k)
+			end
+			for _, c in ipairs(CORNERS) do
+				local round = secs[c[1]]
+				if round then
+					shell(frame, shell_round(round, k), k, false, true)
+				else
+					shell(frame, shell_open(secs[c[2]], secs[c[3]], c[4] * sx, c[5] * sy, c[4], c[5], k), k, true, true)
+				end
+			end
+		end
+		local wide = (M.DECK + M.LEDGE + M.PLINTH) * k
+		out_x, out_y = out_x + wide, out_y + wide
 	end
 	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }
 end

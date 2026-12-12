@@ -15,7 +15,7 @@ uniform fs_uniforms
 {
     mediump vec4 light;        // xyz: towards the light, camera space; w: below this, shade
     mediump vec4 shade;        // what the shade tone is of the lit
-    mediump vec4 colours[40];  // per slot (play/stadium.lua SLOTS): the lit tone
+    mediump vec4 colours[44];  // per slot (play/stadium.lua SLOTS): the lit tone
 };
 
 void main()
@@ -25,6 +25,6 @@ void main()
     float lit = step(light.w, dot(n, light.xyz));
     // (a ramp's slot has its place between it and the next as its fraction: play/stadium.lua SLOTS)
     int i = int(floor(var_slot + 0.0005));
-    vec3 c = mix(colours[i].rgb, colours[min(i + 1, 39)].rgb, clamp(var_slot - float(i), 0.0, 1.0));
+    vec3 c = mix(colours[i].rgb, colours[min(i + 1, 43)].rgb, clamp(var_slot - float(i), 0.0, 1.0));
     out_fragColor = vec4(c * mix(shade.rgb, vec3(1.0), lit), 1.0);
 }
