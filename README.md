@@ -563,8 +563,11 @@ played by these footballers.
     to goal that also means `FIRE` is a shot unless a team-mate is in the
     funnel (it used to be a pass whenever one was anywhere in front of him).
   - `FUNNEL` under `MENU` (on as it opens, while this is on trial) draws
-    your man's funnel on the grass, and a blue ring round the man a tap
-    would go to now. `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
+    your man's funnel on the grass, a blue ring round the man a tap
+    would go to now, and an orange ring (outside the blue, when it is the
+    same man) round the man `THRU` would go to now, who may stand outside
+    the funnel (below; looked for a few times a second, as it is the
+    strike's own search). `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
     `40 DEG` (what a 5 has, the computer's men too) or `AS IT WAS` (for
     everybody).
   - His through ball is played ahead of the ringed man (the owner, 11 Dec
@@ -650,6 +653,29 @@ played by these footballers.
     point of his run it reaches, he pulls up there and has it
     (`match/sim/through.lua` HE CANNOT BE CAUGHT). In the replay: aimed 39
     m off, 1.3 m ahead of him, and his 74 ticks on.
+  - His through ball is the one that leaves nearest the way he faces (the
+    owner, 12 Dec 2026, of a replay note: "Throughball player selection
+    should be based on the direction of pass straight ahead rather than
+    standard player in funnel logic ... We should try and play the ball
+    along the line they are facing if we can. In this case the throughball
+    should have been played to the player on the right of funnel not the
+    guy on the left"; and of the short pass: "they should be based on the
+    direction directly ahead of the player first and foremost and only
+    then take in to account the funnel"). A tap goes to where its man
+    stands (`pass.lead` 0), so the man who stands nearest his line IS the
+    man whose ball leaves nearest it. A through ball goes into its man's
+    run, so it is not: in the replay the man on the left stood 25 degrees
+    off his line, inside the funnel, and the ball into his run left 37
+    off; the man on the right stood 34 off, outside it, and the ball into
+    HIS run leaves 10 off. Now every team-mate within `through.line_look`
+    (75) degrees of the way he faces is given his own ball, and the ball
+    played is the one that leaves nearest his line, of those that leave
+    inside his funnel; scored as a tap's man is (the degrees off, the
+    metres away, and `through.line_off`, 12, for a man no ball passes
+    for). None leaves inside his funnel: the man his tap would find, as it
+    was. So a through ball may also find a man where nobody stands in the
+    funnel. Through a match it is another man in about 1 moment in 14
+    (`match/sim/through.lua` THE BALL ALONG HIS LINE; a person's man only).
   - Not changed: a throw-in, which is always for somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside

@@ -173,6 +173,30 @@
 --     pitch, else the least bad of them: attempted anyway). With less room
 --     than that ahead of him the cut-backs are his as anybody's (the owner,
 --     30 Nov 2026, above). pass.aim 0, a computer's man: as it was.
+--   * HIS AIM: THE BALL ALONG HIS LINE (through.line_look; a person's man
+--     only; the owner, 12 Dec 2026, of a replay note: "Throughball player
+--     selection should be based on the direction of pass straight ahead
+--     rather than standard player in funnel logic ... We should try and play
+--     the ball along the line they are facing if we can. In this case the
+--     throughball should have been played to the player on the right of
+--     funnel not the guy on the left"). In that replay the man on the left
+--     stood 25 degrees off the way he faced, inside his funnel, and the ball
+--     into that man's run left 37 degrees off it; the man on the right
+--     stood 34 degrees off, outside the funnel, and a ball into HIS run
+--     would have left about 15 off. A through ball is not played to where
+--     its man stands, so where he stands is not what the stick is pointing
+--     at. For the man a person has: every team-mate within pass.aim_range
+--     of the ball who stands within through.line_look degrees of the way he
+--     faces is given his own ball (M.aim_for, as above), and the ball is
+--     the one that leaves nearest the way he faces, of those that leave
+--     inside his funnel (funnel.aim_half: as wide as his passing says).
+--     Scored as HIS AIM scores a tap: the degrees its way is off his, plus
+--     pass.aim_far for every metre its man is from the ball, plus
+--     through.line_off when no ball to that man passes (it is a last
+--     resort: attempted anyway, but a ball that is on is worth that much
+--     of the line). None leaves inside his funnel: the man his tap would
+--     find, as it was. line_look 0 or absent, a computer's man, a throw-in:
+--     as it was.
 --   * THE RUN ONTO IT. He runs for the point it is aimed at and has it where
 --     it first comes within his reach (race.run_meet): going past him in
 --     his stride as he gets there, or after it from there. The event
@@ -690,6 +714,7 @@ local function run_of(state, q)
 end
 
 local NONE = race.NONE
+local LINE_DEG = 180 / trig.PI -- (a chord of the unit circle, as degrees: funnel.lua's own measure)
 local hide_squad = hide.squad
 -- The race at the strike: the outfield players have moved this tick and
 -- the ball rolls its first tick of the table on it, so at table tick k they
@@ -1508,6 +1533,56 @@ function M.aim_for(state, kick, p, q, bx, by, lead, slack, s, v, n, B)
 	return c_ux[i], c_uy[i], c_px[i], c_py[i], v[c_base[i]], c_base[i]
 end
 
+--- HIS AIM: THE BALL ALONG HIS LINE (see the header): the team-mate whose
+-- own ball (M.aim_for) leaves nearest the way (fx, fy) a person's man p
+-- faces, inside his funnel, or nil: none does, the key is off, or p is not
+-- a person's man. Arguments as M.aim. M.got is left as the last man looked
+-- at left it: M.aim_for is called again for the man that is returned.
+function M.line_man(state, kick, p, fx, fy, bx, by, lead, slack, s, v, n, B)
+	local cfg = state.cfg
+	local tc, pc = cfg.through, cfg.pass
+	local look = tc.line_look or 0
+	if not (look > 0) or not funnel.aimed(state, p) then
+		return nil
+	end
+	local inside = trig.cos_deg(funnel.aim_half(cfg, p))
+	local ahead = trig.cos_deg(look)
+	local range = pc.aim_range or pc.range
+	local far, off = pc.aim_far or 0, tc.line_off or 0
+	local players = state.players
+	local best, who = 1e18, nil
+	for i = 1, #players do
+		local o = players[i]
+		if o.team == p.team and o.id ~= p.id and o.role == "outfield" and not o.out and (o.floored or 0) <= 0 and o.slide == nil then
+			local dx, dy = o.x - bx, o.y - by
+			local d2 = dx * dx + dy * dy
+			if d2 > 0 and d2 <= range * range then
+				local d = sqrt(d2)
+				if dx * fx + dy * fy >= ahead * d then
+					local ux, uy = M.aim_for(state, kick, p, o, bx, by, lead, slack, s, v, n, B)
+					if ux ~= nil then
+						local dot = ux * fx + uy * fy
+						if dot >= inside then
+							local c2 = 2 - 2 * dot
+							if c2 < 0 then
+								c2 = 0
+							end
+							local score = sqrt(c2) * LINE_DEG + d * far
+							if not got.ok then
+								score = score + off
+							end
+							if score < best then
+								best, who = score, o
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return who
+end
+
 --- Where a low through ball by player p facing (fx, fy) is played, struck
 -- from (bx, by): the unit way it leaves on (ux, uy), the team-mate it is
 -- for (nil: nobody in the arc, straight along the facing at
@@ -1517,7 +1592,10 @@ end
 -- the finish: straight along the facing (the strike then sees the finish
 -- and does not play it). lead, slack, s, v, n, B, kick: as M.aim_for.
 function M.aim(state, kick, p, fx, fy, bx, by, lead, slack, s, v, n, B)
-	local q = M.low_target(state, p, fx, fy)
+	local q = M.line_man(state, kick, p, fx, fy, bx, by, lead, slack, s, v, n, B)
+	if q == nil then
+		q = M.low_target(state, p, fx, fy)
+	end
 	if q == nil then
 		return fx, fy, nil, bx, by, state.cfg.through.speed, -1
 	end
@@ -2178,6 +2256,23 @@ end
 local function can_strike(state, p, kick)
 	local b = state.ball
 	return b.owner == p.id and p.swing_ticks == 0 and kick.can_reach(state, p)
+end
+
+--- For whoever draws the match (Match:through_look): the team-mate a low
+-- through ball by p would be for if he let it go now, the way he faces,
+-- from the ball when it is his (else from where he stands), or nil; and
+-- the unit way it would leave on. Exactly the strike's own look (low,
+-- below). Changes only this module's scratch and race.lua's scan.
+function M.look(state, p, kick)
+	local b = state.ball
+	local bx, by = p.x, p.y
+	if b.owner == p.id then
+		bx, by = b.x, b.y
+	end
+	local n = M.pace_table(state, ps, pv)
+	race.bodies(state, body)
+	local ux, uy, q = M.aim(state, kick, p, p.fx, p.fy, bx, by, STRIKE_LEAD, 0, ps, pv, n, body)
+	return q, ux, uy
 end
 
 -- The low ball, on the release (see the header).
