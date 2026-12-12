@@ -104,6 +104,17 @@ the page asks for the latest build's stamp when it opens and whenever it is
 brought back, and loads itself again if its own is older. Rebuild with
 `tools/playground.sh web --no-serve` while it is being served.
 
+**Over https, for iOS 27.** From iOS 27 Safari runs a page that came over plain
+`http://` without its fast engine ("Enhanced Security", WebKit bug 324968, and
+meant): the match is then some thirty times slower on an iPad. Over `https://`
+it is as it was. `tools/https_cert.sh` makes this Mac a certificate authority
+of its own (held to private networks; its key stays in `~/.football-sprites/https`
+and is never copied anywhere) and a server certificate for this Mac's addresses;
+`tools/serve_web.py PORT FOLDER server.crt server.key` then serves over https.
+Each device is told to trust the authority once: open `ca.crt` on it, install
+the profile, and switch it on under Settings, General, About, Certificate Trust
+Settings. If this Mac's address changes: `tools/https_cert.sh --again`.
+
 The viewer has its own buttons, kept clear of a phone's notch and home bar:
 `<` and `>` step through the poses, and `MENU` opens `CONTROL HIM` (the pad: run him about and kick, in the
 match's own kick-about, below), `KEEPIE-UPPIES`, `SHOW POSES` (through every

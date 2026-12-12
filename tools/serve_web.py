@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Serve a folder to the local network, telling browsers never to keep a copy of it.
 
-    tools/serve_web.py PORT FOLDER
+    tools/serve_web.py PORT FOLDER                 over http
+    tools/serve_web.py PORT FOLDER CERT KEY        over https (tools/https_cert.sh makes them)
 
 python -m http.server sends no caching rules, and a browser may then go on showing a
 page it has for the best part of an hour without asking for it again. Every answer
@@ -20,6 +21,11 @@ seconds: { "report": what its frames cost (playground/play/perf.lua), "device": 
 device says it is (with the first) }. Each is added to notes/perf.log as one line of JSON,
 with the time, who sent it, the port and the build: no more than PERF_MOST bytes of one,
 and nothing more once the log is PERF_LOG_MOST.   tail notes/perf.log
+
+HTTPS. From iOS 27 Safari runs a page that came over plain http without its fast engine,
+some thirty times slower (tools/https_cert.sh has the story). Given a certificate and its
+key, this serves over https, to devices that have been told to trust the authority that
+signed it.
 """
 
 import functools
@@ -27,6 +33,7 @@ import http.server
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import time
@@ -171,6 +178,11 @@ def main():
     port, folder = int(sys.argv[1]), sys.argv[2]
     handler = functools.partial(Handler, directory=folder)
     with http.server.ThreadingHTTPServer(("", port), handler) as server:
+        if len(sys.argv) >= 5:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.load_cert_chain(sys.argv[3], sys.argv[4])
+            server.socket = context.wrap_socket(server.socket, server_side=True)
         server.serve_forever()
 
 
