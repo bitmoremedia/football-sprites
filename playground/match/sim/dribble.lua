@@ -184,6 +184,22 @@
 --   A MAN): it flies on to above his feet and drops there.
 --   A ball ahead of his carry spot, or one that comes across him: the
 --   gather as it was. 0 or absent: none of it.
+-- HE DOES NOT LET IT BY (dribble.stretch = 1, with THE COMPUTER'S MEN TOO;
+--   this repo's. The owner, 12 Dec 2026, of a replay note: "This was an easy
+--   through ball it should not have been missed by the player"). In that
+--   replay nobody was near: the ball crossed a yard in front of the man it
+--   was for, going twice as fast as he runs, and rolled on out of play with
+--   him after it. Its pace and its point are chosen for a man who has it
+--   from gather_radius (through.lua, race.lua), as he did until he had to
+--   have it at his feet; it was 1.02 m from him at its nearest, for six
+--   ticks within the one and never within the other. So the man a pass is
+--   for (fixture.pass_to), and only he, also has it out to gather_radius,
+--   on the tick it is as near him as it will come, when it is going faster
+--   than he runs (one he can run down he runs down). HIS FOOT BRINGS IT
+--   ROUND from there, as ever, but over longer the further off it was (twice
+--   steer_touch_ticks from the edge of his feet's reach, three times from
+--   gather_radius), so that it bends to him and is not snatched. 0 or
+--   absent: none of it.
 -- KEEPIE-UPPIES (dribble.juggle = 1, sticky only; this repo's. The owner, 10
 --   Dec 2026: "if a player has the ball at their feet without moving in a
 --   direction, and while the ball is in play (not a kick off etc) can they
@@ -393,7 +409,7 @@ local player = require("match.sim.player")
 local M = {}
 
 local sqrt = math.sqrt
-local floor = math.floor
+local floor, ceil = math.floor, math.ceil
 local whole = vec.whole
 local clamp = vec.clamp
 
@@ -754,8 +770,13 @@ local function pin(state, p, b, dist)
 end
 
 -- HIS FOOT BRINGS IT ROUND (see the header): he has it, where it lies, with what it had.
-local function drag_begin(state, p, b, vx, vy)
+-- (far: how far off it was, as so many times the reach of his feet; from further than
+-- that it is as many times longer coming: HE DOES NOT LET IT BY)
+local function drag_begin(state, p, b, vx, vy, far)
 	local n = whole(state.cfg.dribble.steer_touch_ticks or 0, 1)
+	if far ~= nil and far > 1 then
+		n = ceil(n * far)
+	end
 	p.drag, p.drag_n = n, n
 	p.drag_tick = state.tick
 	p.drag_x, p.drag_y = b.x, b.y
@@ -1614,6 +1635,27 @@ local function catch_up(dc, p, b, zone, rx, ry, wx, wy, t, dt)
 	return 2, t -- passing wide of him, or too slow past his heels: his where it lies
 end
 
+-- HE DOES NOT LET IT BY (see the header): the time into this tick a free ball
+-- at (rx, ry) from player p, going (wx, wy) to him, is as near him as it will
+-- come, within `wide` of him and too quick for him to run down; else -1.
+local function going_by(state, p, b, wide, rx, ry, wx, wy, ww, dt)
+	local top = player.pace(state, p)
+	if not (ww > 0) or not (b.vx * b.vx + b.vy * b.vy > top * top) then
+		return -1 -- (he catches it up)
+	end
+	local t = -(rx * wx + ry * wy) / ww
+	if t > dt then
+		return -1 -- still coming nearer
+	elseif t < 0 then
+		t = 0
+	end
+	local cx, cy = rx + wx * t, ry + wy * t
+	if cx * cx + cy * cy <= wide * wide then
+		return t
+	end
+	return -1
+end
+
 --- HE IS RUN ONTO IT (see the header): the way player p, whose pad pushes
 -- him way `dir`, is run this tick instead: the nearest of the 8 ways and the
 -- unit vector (as player.move takes them), or nil for his pad's own.
@@ -1745,9 +1787,18 @@ function M.step(state, p, swinging)
 	if run_on then
 		reach = feet_reach(dc, body)
 	end
+	-- (HE DOES NOT LET IT BY: the man it is for, out to gather_radius)
+	local wide = 0
+	if cpu and (dc.stretch or 0) >= 1 and state.fixture.pass_to == p.id and state.fixture.pass_team == p.team then
+		wide = length(dc.gather_radius)
+	end
 	local range = reach + closing * dt
-	if not (rx * rx + ry * ry <= range * range) then
-		return false
+	local near = rx * rx + ry * ry <= range * range
+	if not near then
+		range = wide + closing * dt
+		if not (wide > reach) or not (rx * rx + ry * ry <= range * range) then
+			return false
+		end
 	end
 	if M.cut_off(state, p) then
 		return false -- A PASS IS NEVER CUT OUT: their pass runs on through him
@@ -1768,8 +1819,8 @@ function M.step(state, p, swinging)
 		else
 			zone = cut_zone(state, p, b, reach, body) -- A PASS RUNS ON PAST HIM
 		end
-		local t = entry_time(rx, ry, wx, wy, zone, dt)
-		if t < 0 and run_on and zone == reach then
+		local t = near and entry_time(rx, ry, wx, wy, zone, dt) or -1
+		if near and t < 0 and run_on and zone == reach then
 			-- (HE IS RUN ONTO IT: a ball that lay at his feet as the tick began is his,
 			-- though his first step was away from it. He is put back on the ball with
 			-- it loose on his carry spot, the very edge of his feet: pushed across or
@@ -1779,7 +1830,7 @@ function M.step(state, p, swinging)
 				t = 0
 			end
 		end
-		local caught = false
+		local caught, far = false, nil
 		if t >= 0 and nd and not person and (zone == reach or by_body) and p.role == "outfield" then
 			-- IT CATCHES HIM UP: it rolls on, or it is his at his feet
 			local how, at = catch_up(dc, p, b, zone, rx, ry, wx, wy, t, dt)
@@ -1787,6 +1838,15 @@ function M.step(state, p, swinging)
 				return false
 			elseif how == 2 then
 				t, caught = at, true
+			end
+		end
+		if t < 0 and wide > reach and low and not by_body and zone == reach then
+			-- HE DOES NOT LET IT BY: it is as near him as it will come
+			t = going_by(state, p, b, wide, rx, ry, wx, wy, ww, dt)
+			caught = t >= 0
+			if caught then
+				local cx, cy = rx + wx * t, ry + wy * t
+				far = 2 * sqrt(cx * cx + cy * cy) / reach -- (it has to come across him, and his run, as well)
 			end
 		end
 		if t >= 0 then
@@ -1807,7 +1867,7 @@ function M.step(state, p, swinging)
 				if caught or (run_on and (cpu or not by_body)) then
 					-- HIS FOOT BRINGS IT ROUND (the computer's man's from his body too: one
 					-- taken out of the air drops to his feet, it is not put there)
-					drag_begin(state, p, b, vx0, vy0)
+					drag_begin(state, p, b, vx0, vy0, far)
 				end
 				if by_body then
 					e.body = true
