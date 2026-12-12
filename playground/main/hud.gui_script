@@ -16,7 +16,8 @@
 -- match on it changes there and then, and otherwise the next match is played there),
 -- and SHARP, how sharp the picture is drawn (FULL, 2/3 or HALF of what the screen has: each
 -- press the next, and the page loads again to draw that way; fewer pixels is less work for
--- a phone, which gets hot drawing every one: main/main.script's SHARP).
+-- a phone, which gets hot drawing every one: main/main.script's SHARP), and FRAMES, how
+-- many frames a second are drawn at most (60 or 30).
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
 -- While he is KICKING the bottom of the screen is football-game's own touch pad instead
@@ -288,6 +289,7 @@ local function layout(self, force)
 	end
 	ids[#ids + 1] = "ground" -- (always: with no match on, it is the next match's)
 	ids[#ids + 1] = "sharp" -- (always: how sharp the picture is drawn)
+	ids[#ids + 1] = "frames" -- (always: how many frames a second, at most)
 	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
 		ids[#ids + 1] = id
 	end
@@ -379,6 +381,7 @@ function init(self)
 	button(self, "grass", "GRASS: CHECKS", { menu = true, kicking = true, matching = true, about = true })
 	button(self, "ground", "GROUND: 4 STANDS", { menu = true })
 	button(self, "sharp", "SHARP: FULL", { menu = true })
+	button(self, "frames", "FRAMES: 60", { menu = true })
 	button(self, "zones", "ZONES: OFF", { menu = true, matching = true, about = true })
 	button(self, "funnel", "FUNNEL: ON", { menu = true, matching = true })
 	button(self, "aim", "AIM: 30 DEG", { menu = true, matching = true })
@@ -509,6 +512,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.grass.text, "GRASS: " .. tostring(message.grass or ""):upper())
 		gui.set_text(self.by_id.ground.text, "GROUND: " .. tostring(message.ground or ""))
 		gui.set_text(self.by_id.sharp.text, "SHARP: " .. tostring(message.sharp or "FULL"))
+		gui.set_text(self.by_id.frames.text, "FRAMES: " .. tostring(message.frames or 60))
 		gui.set_text(self.by_id.zones.text, message.zones and "ZONES: ON" or "ZONES: OFF")
 		gui.set_text(self.by_id.funnel.text, message.funnel and "FUNNEL: ON" or "FUNNEL: OFF")
 		gui.set_text(self.by_id.aim.text, "AIM: " .. tostring(message.aim or ""))

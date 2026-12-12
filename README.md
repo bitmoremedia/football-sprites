@@ -108,7 +108,8 @@ brought back, and loads itself again if its own is older. Rebuild with
 on a screen that refreshes 120 times (`cap` in the settings), and when nothing in the picture
 is moving and nothing has touched the page for a second and a half it draws 10: every frame
 is the whole page's work, and a phone or a tablet gets hot doing it for a picture that has
-not changed. A touch ends the rest at once. It is the page's own doing (`FRAME_PACE` in
+not changed. A touch ends the rest at once. FRAMES in MENU makes the 60 a 30: half the drawing
+again, less smooth, and the match still played at its own pace. It is the page's own doing (`FRAME_PACE` in
 `main/main.script`), and with COST on the page says how many frames it drew whatever is on.
 
 **How sharp the picture is.** A phone's screen has two or three pixels each way to a point,

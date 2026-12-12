@@ -271,6 +271,9 @@ end
 -- short of a frame after the last frame drawn is let go by: on a 60-a-second screen none
 -- is, on a 120 every other one.
 --
+-- FRAMES in MENU makes that 30: half the drawing again, and less smooth. The match itself
+-- is played at its own pace whatever is drawn.
+--
 -- AT REST, 10 A SECOND. When nothing in the picture is moving (still: the viewer says so,
 -- below) and nothing has touched the page for a second and a half, a frame is the same
 -- picture again. Then the wait for the next is a timer's, so that the refreshes between
@@ -642,7 +645,15 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames })
+	end
+end
+
+-- the page told how many frames a second to draw at most (FRAME_PACE)
+local function frames_to(self, most)
+	self.frames = most
+	if html5 then
+		html5.run("window.playground_pace && (window.playground_pace.cap = " .. tostring(most) .. ")")
 	end
 end
 
@@ -682,6 +693,9 @@ local function kept(self)
 	if type(was.goal_replays) == "boolean" then
 		self.goal_replays = was.goal_replays
 	end
+	if (was.frames == 30 or was.frames == 60) and self.frames == 60 then -- (not over a cap asked for in the settings)
+		frames_to(self, was.frames)
+	end
 	for who, set in pairs(self.ratings) do
 		for name in pairs(set) do
 			local n = type(was.ratings) == "table" and type(was.ratings[who]) == "table" and was.ratings[who][name]
@@ -714,7 +728,7 @@ local function hud(self)
 	local cam = camera_name(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
-		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground)
+		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground) .. tostring(self.frames)
 		.. tostring(self.zones) .. tostring(self.funnel) .. tostring(self.aim) .. tostring(self.pass_time)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
@@ -722,7 +736,7 @@ local function hud(self)
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground), sharp = sharp_name(self.sharp),
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground), sharp = sharp_name(self.sharp), frames = self.frames,
 			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1], pass_time = PASS_TIMES[self.pass_time][1],
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
@@ -833,6 +847,10 @@ local function command(self, id, amount, said)
 		-- (the match at the next of play/grounds.lua's grounds, and after the last, the first:
 		-- this match's stadium changed now, or the next match's)
 		match_mode.ground_to(self, (grounds.next(match_mode.ground)))
+		keep(self)
+	elseif id == "frames" then
+		-- (60 frames a second at most, or 30: half the drawing, for a phone that gets hot)
+		frames_to(self, self.frames == 30 and 60 or 30)
 		keep(self)
 	elseif id == "sharp" then
 		-- (the picture drawn at the next of SHARPS, and after the last, the first: kept by the
@@ -995,6 +1013,13 @@ function init(self)
 	-- (the match's men's ratings: play/match.lua's, or as MENU last had them)
 	self.ratings = match.ratings()
 	self.any_cpu = true
+	self.frames = tonumber(cfg("cap", 60)) or 60 -- (FRAMES in MENU: 60 or 30; kept, below)
+	if html5 then
+		html5.run(FRAME_PACE .. "(" .. tostring(self.frames) .. ")")
+		if cfg("rest", 1) == 0 then -- (rest = 0: full pace even at rest, to measure against)
+			html5.run("window.playground_pace.rest = 0")
+		end
+	end
 	mow(self, GRASS)
 	kept(self)
 	if cfg("grass", nil) then
@@ -1004,12 +1029,6 @@ function init(self)
 	self.any_cpu = cfg("any_cpu", self.any_cpu and 1 or 0) == 1
 	self.cost = cfg("cost", 0) == 1
 	self.sharp = html5 and tonumber(html5.run("window.playground_sharp ? String(window.playground_sharp.share) : '1'")) or 1
-	if html5 then
-		html5.run(FRAME_PACE .. "(" .. tostring(tonumber(cfg("cap", 60)) or 60) .. ")")
-		if cfg("rest", 1) == 0 then -- (rest = 0: full pace even at rest, to measure against)
-			html5.run("window.playground_pace.rest = 0")
-		end
-	end
 	self.one_camera = cfg("one", 1) == 1
 	-- (for pictures, tools/pitch_sizes.sh: the pitch that many times football-game's, that many
 	-- times longer again, and the view on the far end's penalty area; the goals' models are
