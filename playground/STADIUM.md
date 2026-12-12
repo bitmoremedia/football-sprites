@@ -55,7 +55,10 @@ home side's goes into `match_mode.ground`.
 
 ## The fans stand for a goal
 
-On the branch `fans-celebrate` until the owner has tried it on a phone and the iPad.
+Tried by the owner in CONTROL HIM and changed as they asked, each change below in their
+words; merged 12 Dec 2026 ("love all this please commit and merge to master"). Next, in
+their words: the fans' "neutral state (which I want to adjust next after we have nailed
+celebration)". They have not said what about it.
 
 - From a goal until the kick-off the scoring side's fans get up, each at his own moment:
   a third of them within a tenth of a second of the ball crossing the line, half within a

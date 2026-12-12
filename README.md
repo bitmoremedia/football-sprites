@@ -1085,11 +1085,14 @@ Decided by the owner on 12 Dec 2026 (asked one by one):
 - A real controller works on the owner's devices.
 - Control flicking between two defenders is to be stopped (HE KEEPS HIS
   DEFENDER, below).
-- The fans are to celebrate a goal with their arms up, not all at once,
-  until all of them are standing. Built on the branch `fans-celebrate`
-  (pushed; its `playground/STADIUM.md` has what it does and costs), not
-  merged: the owner has not yet tried it on a phone and the iPad. Only the
-  scoring side's fans stand, which the owner has not been asked about.
+- The fans celebrate a goal: the scoring side's stand, not all at once,
+  with their arms up. Tried by the owner in CONTROL HIM, changed as they
+  asked and merged ("love all this please commit and merge to master");
+  `playground/STADIUM.md`, "The fans stand for a goal", has what it does,
+  what it costs and each thing they said. A goal's replay waits 3 seconds
+  for it. Next, in their words: the fans' "neutral state (which I want to
+  adjust next after we have nailed celebration)"; they have not said what
+  about it.
 - Not for now: the freeze as a goal's replay starts, the freeze zooming
   out early in a match, perspective replay cameras, the computer being too
   good.
