@@ -20,6 +20,13 @@
 -- many frames a second are drawn at most (60 or 30).
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
+-- THE WORLD beyond the stadium (main/match_mode.lua, world/world.lua): WORLD under MENU in a
+-- match has it on or off. While the picture is zoomed out past the whole ground, TO THE MATCH
+-- (under REPLAY) glides the zoom back to where it was, and a caption at the top left, under
+-- the name, names what is on the screen (the place's level's caption: THE STREETS ... EARTH),
+-- fading from one name to the next, with "(c) OpenStreetMap contributors" under it while
+-- a level made from OpenStreetMap is on the screen (its licence asks for that).
+--
 -- While he is KICKING the bottom of the screen is football-game's own touch pad instead
 -- (pad/touch.lua and its pictures, brought over from the game): a floating stick, which
 -- starts wherever a thumb comes down in the bottom left part of the screen, and FIRE on
@@ -176,6 +183,9 @@ local function style(self)
 		if (b.replay == true) ~= (self.state.replay == true) then
 			shown = false -- (a replay has its own buttons, and none of the others)
 		end
+		if b.when and not self.state[b.when] then
+			shown = false -- (TO THE MATCH: only while the picture is out past the ground)
+		end
 		b.shown = shown
 		gui.set_enabled(b.box, shown)
 		gui.set_enabled(b.text, shown)
@@ -254,6 +264,11 @@ local function layout(self, force)
 	-- REPLAY, under those two; and a replay's own buttons, two rows along the bottom, as
 	-- wide as the window lets them be: how it runs below, how it is seen above
 	place(B.replay, W - r - m - 84 * u - gap - 46 * u, top - ih - gap, 84 * u + gap + 46 * u, ih, 1.1 * u)
+	place(B.to_match, W - r - m - 84 * u - gap - 46 * u, top - 2 * (ih + gap), 84 * u + gap + 46 * u, ih, 1.1 * u)
+	-- THE WORLD's caption: at the top left, under the name where the pad has put that there
+	local cy = (pad and ny or H - t - m - bh) - gap - 34 * u
+	self.caption_at = { x = l + m, y = cy, u = u }
+	self.caption_laid = nil
 	do
 		local rows = { { { "rp_start", 56 }, { "rp_back", 56 }, { "rp_play", 76 }, { "rp_fwd", 56 }, { "rp_speed", 76 } },
 			{ { "rp_cam", 130 }, { "rp_zoom_out", 46 }, { "rp_zoom_in", 46 }, { "rp_note", 64 }, { "rp_live", 60 } } }
@@ -276,6 +291,7 @@ local function layout(self, force)
 		ids[#ids + 1] = "human"
 		ids[#ids + 1] = "cost"
 		ids[#ids + 1] = "view"
+		ids[#ids + 1] = "world" -- (the world beyond the stadium)
 		ids[#ids + 1] = "ratings"
 		ids[#ids + 1] = "funnel" -- (for testing: your man's passing funnel, and who a tap would go to)
 	end
@@ -285,6 +301,7 @@ local function layout(self, force)
 		ids[#ids + 1] = "keeper"
 		ids[#ids + 1] = "crosses"
 		ids[#ids + 1] = "view"
+		ids[#ids + 1] = "world"
 		ids[#ids + 1] = "ratings"
 	end
 	if kicking then
@@ -375,6 +392,7 @@ function init(self)
 	button(self, "human", "PLAY: YOU v CPU", { menu = true, matching = true })
 	button(self, "cost", "COST", { menu = true, matching = true, flag = "cost" })
 	button(self, "view", "VIEW: ONE CAMERA", { menu = true, matching = true, about = true })
+	button(self, "world", "WORLD: ON", { menu = true, matching = true, about = true, flag = "world" })
 	-- (a spike: the stick any way at all, or the game's 8 ways; yours, and the computer's men's)
 	button(self, "ratings", "RATINGS", { menu = true, matching = true, about = true })
 	button(self, "who", "FOR: YOU", { menu = true, matching = true, about = true, page = "ratings" })
@@ -401,6 +419,7 @@ function init(self)
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })
+	button(self, "to_match", "TO THE MATCH", { matching = true, about = true, shut = true, when = "to_match" })
 	button(self, "replay_last", "REPLAY: LAST 10 S", { menu = true, matching = true, about = true })
 	button(self, "goal_replays", "GOAL REPLAYS: ON", { menu = true, matching = true, about = true })
 	button(self, "rp_start", "|<", { replay = true })
@@ -425,6 +444,18 @@ function init(self)
 	gui.set_font(self.name, "default")
 	gui.set_pivot(self.name, gui.PIVOT_CENTER)
 	gui.set_color(self.name, INK)
+	-- THE WORLD's caption, and OpenStreetMap's credit under it (faded in and out: caption_frame)
+	self.caption_box = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0))
+	gui.set_pivot(self.caption_box, gui.PIVOT_SW)
+	self.caption = gui.new_text_node(vmath.vector3(0), "")
+	gui.set_font(self.caption, "default")
+	gui.set_pivot(self.caption, gui.PIVOT_W)
+	self.credit_box = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0))
+	gui.set_pivot(self.credit_box, gui.PIVOT_W)
+	self.credit = gui.new_text_node(vmath.vector3(0), "(c) OpenStreetMap contributors")
+	gui.set_font(self.credit, "default")
+	gui.set_pivot(self.credit, gui.PIVOT_W)
+	self.cap = { shown = nil, a = 0, osm = 0 }
 	layout(self, true)
 	style(self)
 end
@@ -489,8 +520,69 @@ function final(self)
 	self.touch_view:destroy()
 end
 
+-- the caption's words as they are wanted (state.caption: nil while the picture is in the
+-- ground), faded out and the next faded in; the credit with them while state.osm is so
+local CAPTION_OUT, CAPTION_IN = 0.25, 0.35 -- seconds
+local CAPTION_INK, CAPTION_BOX = vmath.vector4(1, 1, 1, 1), vmath.vector4(OFF.x, OFF.y, OFF.z, OFF.w)
+local function caption_frame(self, dt)
+	local c, want = self.cap, (not self.hidden) and self.state.caption or nil
+	if c.shown ~= want then
+		c.a = math.max(0, c.a - dt / CAPTION_OUT)
+		if c.a == 0 then
+			c.shown = want
+			gui.set_text(self.caption, want or "")
+			self.caption_laid = nil
+		end
+	elseif want then
+		c.a = math.min(1, c.a + dt / CAPTION_IN)
+	end
+	local osm = (want and c.shown == want and self.state.osm) and 1 or 0
+	c.osm = osm > c.osm and math.min(osm, c.osm + dt / CAPTION_IN) or math.max(osm, c.osm - dt / CAPTION_OUT)
+	local at = self.caption_at
+	if at and not self.caption_laid then
+		self.caption_laid = true
+		local u = at.u
+		local words = gui.get_text(self.caption)
+		local ok, metrics = pcall(function()
+			return resource.get_text_metrics(gui.get_font_resource(gui.get_font(self.caption)), words)
+		end)
+		local wide = (ok and type(metrics) == "table" and metrics.width) or #words * 9.3
+		local s = 1.3 * u
+		gui.set_scale(self.caption, vmath.vector3(s, s, 1))
+		gui.set_position(self.caption, vmath.vector3(at.x + 10 * u, at.y + 17 * u, 0))
+		gui.set_position(self.caption_box, vmath.vector3(at.x, at.y, 0))
+		gui.set_size(self.caption_box, vmath.vector3(wide * s + 20 * u, 34 * u, 0))
+		gui.set_scale(self.credit, vmath.vector3(0.8 * u, 0.8 * u, 1))
+		gui.set_position(self.credit, vmath.vector3(at.x + 6 * u, at.y - 12 * u, 0))
+		local ok2, m2 = pcall(function()
+			return resource.get_text_metrics(gui.get_font_resource(gui.get_font(self.credit)), gui.get_text(self.credit))
+		end)
+		local cw = (ok2 and type(m2) == "table" and m2.width) or 30 * 9.3
+		gui.set_position(self.credit_box, vmath.vector3(at.x, at.y - 12 * u, 0))
+		gui.set_size(self.credit_box, vmath.vector3(cw * 0.8 * u + 12 * u, 18 * u, 0))
+	end
+	local on = c.a > 0 and c.shown ~= nil
+	gui.set_enabled(self.caption_box, on)
+	gui.set_enabled(self.caption, on)
+	gui.set_enabled(self.credit, c.osm > 0)
+	gui.set_enabled(self.credit_box, c.osm > 0)
+	if on then
+		CAPTION_BOX.w = OFF.w * c.a
+		gui.set_color(self.caption_box, CAPTION_BOX)
+		CAPTION_INK.w = c.a
+		gui.set_color(self.caption, CAPTION_INK)
+	end
+	if c.osm > 0 then
+		CAPTION_INK.w = 0.85 * c.osm
+		gui.set_color(self.credit, CAPTION_INK)
+		CAPTION_BOX.w = OFF.w * c.osm
+		gui.set_color(self.credit_box, CAPTION_BOX)
+	end
+end
+
 function update(self, dt)
 	self.frame = self.frame + 1
+	caption_frame(self, dt)
 	self.touch_view:draw(self.touch, self.state.pad_on == true and not self.hidden)
 	stick(self)
 	if self.frame % POLL_FRAMES == 0 then

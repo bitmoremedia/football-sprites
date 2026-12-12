@@ -5,6 +5,10 @@
 // flat, so the turn is worked out from how the place changes across the screen: no normals
 // to make or to send. light.w is where the shade begins: higher than the footballer's, so
 // that a stand's tops are lit and its fronts (and the fans' faces) are in shade.
+//
+// fade.x: how much of it is drawn (THE WORLD beyond the stadium, world/zoom.lua: as the fans
+// become smaller than a screen pixel they go a pixel at a time, a screen door, rather than
+// all at once; main/match_mode.lua sets it on the fans' meshes only). 1 is all of it.
 
 in highp vec3 var_eye;
 in highp float var_slot;
@@ -15,6 +19,7 @@ uniform fs_uniforms
 {
     mediump vec4 light;        // xyz: towards the light, camera space; w: below this, shade
     mediump vec4 shade;        // what the shade tone is of the lit
+    mediump vec4 fade;         // x: how much of it is drawn, a screen door (1: all)
     mediump vec4 colours[44];  // per slot (play/stadium.lua SLOTS): the lit tone
 };
 
@@ -22,6 +27,9 @@ const float UNDER = 0.11;     // how much darker each step of the concourse's sh
 
 void main()
 {
+    if (fade.x < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) >= fade.x) {
+        discard;
+    }
     highp vec3 n = normalize(cross(dFdx(var_eye), dFdy(var_eye)));
     n = n.z < 0.0 ? -n : n;    // (the side of it that is seen)
     float lit = step(light.w, dot(n, light.xyz));

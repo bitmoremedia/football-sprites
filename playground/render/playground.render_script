@@ -11,7 +11,10 @@
 -- "camera" with its view matrix and how many metres of the world fill the window's height
 -- (span), or its width (across, the game's view in an upright window). stretch draws it
 -- that many times taller: the game's view, whose ground is as long up the screen as it is
--- wide across it.
+-- wide across it. (How the picture is fitted to the window is world/zoom.lua's frustum:
+-- world/world.lua has to know it too.)
+
+local zoom = require("world.zoom")
 
 -- (the lighter of the grass's two greens, render/ground.material's grass: behind him where
 -- there is no grass, as in SHOW POSES; web/page.css has it too, round the picture)
@@ -29,6 +32,12 @@ function init(self)
 	self.net = render.predicate({ "net" })
 	self.world = render.predicate({ "world" })
 	self.world_k = render.constant_buffer()
+	self.world_draw = { constants = self.world_k }
+	-- (kept, and their numbers changed in place: nothing is made for the world's pass a frame)
+	self.world_m, self.world_r = {}, {}
+	self.world_rect, self.world_look = vmath.vector4(), vmath.vector4(0, -1, 0, 1)
+	self.world_hole, self.world_fine, self.world_base = vmath.vector4(), vmath.vector4(0, 0, 1, 0), vmath.vector4(0, 0, 1, 0)
+	self.world_time = 0
 	self.gui = render.predicate({ "gui" })
 	self.view = vmath.matrix4()
 	self.span = 1.7
@@ -43,50 +52,57 @@ function on_message(self, message_id, message)
 	elseif message_id == hash("backdrop") then
 		self.outside = message.outside == true
 	elseif message_id == hash("world") then
-		-- (main/match_mode.lua: the hole, and where each level is, as render/world.fp has them;
-		-- no hole: the world is off)
-		self.world_on = message.hole ~= nil
+		-- (world/world.lua, when any of it changes: whether it is drawn, the hole, the two
+		-- levels as render/world.fp has them, how much of the finer shows, what is past the
+		-- base, a star's size)
+		self.world_on = message.on == true
 		if self.world_on then
-			local k = self.world_k
-			k.hole, k.level1_at, k.level2_at = message.hole, message.level1_at, message.level2_at
-			self.world_hole, self.world_most = message.hole, message.most
+			local k, v = self.world_k, self.world_hole
+			v.x, v.y = message.hx, message.hy
+			k.hole = v
+			v = self.world_fine
+			v.x, v.y, v.z, v.w = message.f1, message.f2, message.f3, message.f4
+			k.fine_at = v
+			v = self.world_base
+			v.x, v.y, v.z, v.w = message.b1, message.b2, message.b3, message.b4
+			k.base_at = v
+			v = self.world_look
+			v.x, v.y, v.w = message.alpha, message.past, message.star
 		end
 	end
 end
 
--- THE WORLD beyond the stadium (render/world.*) is one flat piece on the ground under what
--- the camera sees, put there each frame: not one great piece for the whole world, whose far
--- corners would be thousands of metres off and drawn imprecisely. Where the camera's
--- picture meets the ground is found here, from the camera itself, and the piece is made
--- that big (but no bigger than the world: most, half as far across as the outermost level),
+-- THE WORLD beyond the stadium (render/world.*, world/world.lua) is one flat piece on the
+-- ground under what the camera sees, put there each frame: not one great piece for the whole
+-- world, whose far corners would be thousands of kilometres off and drawn imprecisely. Where
+-- the camera's picture meets the ground is found from the camera itself (world/zoom.lua's
+-- ground_rect, as world/world.lua finds it), the piece is made a little bigger than that,
 -- and given a depth range of its own that holds it, however far off its far edge is. While
--- the picture is all inside the hole (as in play) it is not drawn at all.
-local CORNERS = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
-local function world_rect(self, proj)
-	local inv = vmath.inv(proj * self.view)
-	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-	for _, c in ipairs(CORNERS) do
-		local a = inv * vmath.vector4(c[1], c[2], -1, 1)
-		local b = inv * vmath.vector4(c[1], c[2], 1, 1)
-		if math.abs(a.z - b.z) < 1e-6 then
-			return nil -- (a camera looking along the ground: not drawn)
-		end
-		local t = a.z / (a.z - b.z)
-		local x, y = a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t
-		x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
+-- the picture is all inside the hole and the stands (as in play) world/world.lua has it off,
+-- and it costs nothing here but that one test.
+local function world_pass(self, w, h, dt)
+	local v, m, r = self.view, self.world_m, self.world_r
+	m[1], m[2], m[3], m[4] = v.m00, v.m01, v.m02, v.m03
+	m[5], m[6], m[7], m[8] = v.m10, v.m11, v.m12, v.m13
+	m[9], m[10], m[11], m[12] = v.m20, v.m21, v.m22, v.m23
+	if not zoom.ground_rect(m, w, h, r) then
+		return
 	end
-	local spare = 0.02 * math.max(x1 - x0, y1 - y0)
-	local most = self.world_most
-	x0, y0 = math.max(x0 - spare, -most), math.max(y0 - spare, -most)
-	x1, y1 = math.min(x1 + spare, most), math.min(y1 + spare, most)
-	local hole = self.world_hole
-	if x1 <= x0 or y1 <= y0 or (x0 > -hole.x and x1 < hole.x and y0 > -hole.y and y1 < hole.y) then
-		return nil
-	end
-	return x0, y0, x1, y1
+	local spare = 0.02 * math.max(r.x1 - r.x0, r.y1 - r.y0)
+	local q = self.world_rect
+	q.x, q.y, q.z, q.w = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2 + spare, (r.y1 - r.y0) / 2 + spare
+	local k = self.world_k
+	k.rect = q
+	self.world_time = self.world_time + dt
+	local look = self.world_look
+	look.z = self.world_time
+	k.look = look
+	local deep = 1 + 2 * spare + 0.01 * (r.far - r.near)
+	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, r.near - deep, r.far + deep))
+	render.draw(self.world, self.world_draw)
 end
 
-function update(self)
+function update(self, dt)
 	local W, H = render.get_window_width(), render.get_window_height()
 	if W == 0 or H == 0 then
 		return
@@ -99,15 +115,7 @@ function update(self)
 		[graphics.BUFFER_TYPE_STENCIL_BIT] = 0 })
 
 	-- the world
-	local h = self.span / 2
-	local w = h * W / H
-	if self.across then
-		w = self.across / 2
-		h = w * H / W
-	elseif w < 0.8 * h then -- (an upright window: wide enough for him to lie down in)
-		w, h = 0.8 * h, 0.8 * h * H / W
-	end
-	h = h / (self.stretch or 1)
+	local w, h = zoom.frustum(W, H, self.span, self.across, self.stretch)
 	render.set_view(self.view)
 	render.disable_state(graphics.STATE_BLEND)
 	render.disable_state(graphics.STATE_CULL_FACE)
@@ -117,18 +125,7 @@ function update(self)
 	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -500, 500))
 	render.draw(self.ground)
 	if self.world_on then
-		local x0, y0, x1, y1 = world_rect(self, vmath.matrix4_orthographic(-w, w, -h, h, -500, 500))
-		if x0 then
-			self.world_k.rect = vmath.vector4((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2)
-			local near, far = math.huge, -math.huge
-			for _, c in ipairs({ { x0, y0 }, { x1, y0 }, { x1, y1 }, { x0, y1 } }) do
-				local z = -(self.view * vmath.vector4(c[1], c[2], 0, 1)).z
-				near, far = math.min(near, z), math.max(far, z)
-			end
-			local spare = 1 + 0.01 * (far - near)
-			render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, near - spare, far + spare))
-			render.draw(self.world, { constants = self.world_k })
-		end
+		world_pass(self, w, h, dt or 0)
 	end
 	-- (the figures and the stands: as far either way as the far corner of the biggest ground is
 	-- from a ball at the other end, seen low from a free camera drawn right back)

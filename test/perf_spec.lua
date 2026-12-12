@@ -51,6 +51,21 @@ perf.frame(p, 0, 0, 0, 0, 0)
 perf.frame(p, 1 / 60, 0, 0, 0, 0)
 check(perf.frame(p, 30, 0, 0, 0, 0) == nil and p.n == 0 and p.gap_most == 0, "a gap of half a minute starts it again")
 
+-- the world's own work (world/world.lua), averaged to a hundredth of a ms, and its most;
+-- left out, nothing
+p, t, r = perf.new(), 0, nil
+for i = 1, 400 do
+	r = r or perf.frame(p, t, 0.004, 0.001, 0.001, 22, i % 10 == 0 and 0.0021 or 0.0001)
+	t = t + 1 / 60
+end
+check(r and math.abs(r.world - 0.3) < 1e-9 and r.world_most == 2.1, "the world's ms: " .. tostring(r and r.world) .. ", most " .. tostring(r and r.world_most))
+p, t, r = perf.new(), 0, nil
+for _ = 1, 400 do
+	r = r or perf.frame(p, t, 0.004, 0.001, 0.001, 22)
+	t = t + 1 / 60
+end
+check(r and r.world == 0 and r.world_most == 0, "no world: none of its ms")
+
 print(("perf: %d checks, %d failed"):format(checks, failed))
 print(failed == 0 and "perf: all good" or "perf: FAILED")
 os.exit(failed == 0 and 0 or 1)

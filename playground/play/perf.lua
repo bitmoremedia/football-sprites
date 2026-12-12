@@ -12,11 +12,14 @@
 --               time), 37 (one refresh late), 54 (two), and longer
 --   gap_most    the longest
 --   lua, tick, pose   a frame's own work, the match's ticks and the posing: on average
+--   world       of that work, the world beyond the stadium's own (world/world.lua)
 --   *_most      and the most of each
 --   lua_late    the share of the late frames whose own work was over half a refresh: the
 --               ones the work itself could have made late (the rest, the drawing did)
 -- main.script adds the window's size (w, h), the ground, the match's tick (at) and whether
--- a replay is on. (A browser's clock may only tell whole ms: the averages are still good.)
+-- a replay is on; and of the world, whether it is on and drawn, the camera's zoom and span,
+-- the levels held, and each level that has arrived since the last report (bytes, and the ms
+-- to decode it and to make it a texture). (A browser's clock may only tell whole ms: the averages are still good.)
 local M = {}
 
 M.EVERY = 5                    -- seconds a report covers
@@ -29,6 +32,7 @@ local function fresh(p, t)
 	p.gaps = { 0, 0, 0, 0, 0 }
 	p.gap_most, p.late, p.lua_late = 0, 0, 0
 	p.lua, p.lua_most, p.tick, p.tick_most, p.pose, p.pose_most, p.men = 0, 0, 0, 0, 0, 0, 0
+	p.world, p.world_most = 0, 0
 end
 
 function M.new()
@@ -36,9 +40,11 @@ function M.new()
 end
 
 --- A frame that began at `t` (seconds), of which the frame's own work took `lua`, the
--- match's ticks `tick` and the posing `pose` (seconds), with `men` drawn. Every EVERY
--- seconds it returns a report, a table of plain numbers; otherwise nothing.
-function M.frame(p, t, lua, tick, pose, men)
+-- match's ticks `tick`, the posing `pose` and the world `world` (seconds; may be left
+-- out), with `men` drawn. Every EVERY seconds it returns a report, a table of plain
+-- numbers; otherwise nothing.
+function M.frame(p, t, lua, tick, pose, men, world)
+	world = world or 0
 	if not p.last or t - p.last > 1 or t < p.last then
 		-- (the first frame, or the page was away: nothing is counted across that)
 		fresh(p, t)
@@ -67,6 +73,7 @@ function M.frame(p, t, lua, tick, pose, men)
 	p.n = p.n + 1
 	p.lua, p.tick, p.pose, p.men = p.lua + lua, p.tick + tick, p.pose + pose, p.men + men
 	p.lua_most, p.tick_most, p.pose_most = math.max(p.lua_most, lua), math.max(p.tick_most, tick), math.max(p.pose_most, pose)
+	p.world, p.world_most = p.world + world, math.max(p.world_most, world)
 	if t - p.from < M.EVERY then
 		return nil
 	end
@@ -81,6 +88,7 @@ function M.frame(p, t, lua, tick, pose, men)
 		lua = ms(p.lua / p.n), lua_most = ms(p.lua_most),
 		tick = ms(p.tick / p.n), tick_most = ms(p.tick_most),
 		pose = ms(p.pose / p.n), pose_most = ms(p.pose_most),
+		world = math.floor(p.world / p.n * 100000 + 0.5) / 100, world_most = ms(p.world_most),
 		men = math.floor(p.men / p.n * 10 + 0.5) / 10,
 	}
 	fresh(p, t)

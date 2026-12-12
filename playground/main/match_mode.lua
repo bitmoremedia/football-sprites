@@ -9,8 +9,9 @@
 -- nothing: the name bar's COST says how many were drawn, the ticks' and the posing's ms,
 -- and the frames a second.)
 --
--- Past a stadium's stands, the world beyond it (THE WORLD BEYOND THE STADIUM, below: for
--- now a made-up place, to prove the pictures can be fetched and drawn).
+-- Past a stadium's stands, the world beyond it (THE WORLD BEYOND THE STADIUM, below): with
+-- it on, the match camera zooms on out to the globe, straightening to look straight down
+-- on the way, and what is too small to see there is not drawn (the match plays on).
 --
 -- It is called from main.script's own functions, so "#dolls" and the messages are that
 -- script's. self is that script's: the camera (yaw, pitch, game, game_zoom, cx, cy), the
@@ -23,7 +24,8 @@ local kick = require("play.kick")
 local data = require("doll.rig_data")
 local stadium = require("play.stadium")
 local grounds = require("play.grounds")
-local world = require("world.loader")
+local world = require("world.world")
+local zoom = require("world.zoom")
 
 local M = {}
 
@@ -141,6 +143,7 @@ for i = 1, stadium.CHUNKS do
 	CROWD[i] = "/stadium#crowd" .. i
 	MORE[i] = "/stadium#more" .. i
 end
+local FADE = vmath.vector4(1, 0, 0, 0) -- (the fans' fade: render/stadium.fp)
 local BUDGET = 0.002
 local HEIGHT_K = 0.75 -- (in the game's views a height is drawn up the screen at this much of it: play/gameview.lua)
 local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
@@ -265,64 +268,21 @@ local function make_fans(self, g, k, ground)
 		c.seen, c.seen_frames, c.unseen, c.frames, c.most * 1000))
 end
 
--- THE WORLD BEYOND THE STADIUM (render/world.*, world/loader.lua): a picture on the ground
--- past the stands. For now (a spike) a made-up place, _test: its two levels, L1 across
--- WORLD_ACROSS[1] of this world's metres and L2 four times that, both centred on the pitch,
--- fetched as a match with a stadium begins and kept; drawn round a hole as big as the stadium
--- (its outer edge, and HOLE_SPARE more), where the stadium and its grass are.
-local WORLD = "/world#mesh"
-local WORLD_PLACE, WORLD_ACROSS, HOLE_SPARE = "_test", { 2000, 8000 }, 4
+-- THE WORLD BEYOND THE STADIUM (world/world.lua: the place round the ground, a ladder of
+-- pictures from its streets to the planet, render/world.* on the ground past the stands).
+-- WORLD under MENU (self.world_on, main/main.script) has it on or off; off, everything is as
+-- it was before there was one. On, and its place in: the match camera's zoom goes on out to
+-- the globe and glides to straight down on the way (world/zoom.lua, and the camera in
+-- M.update), and what is too small to see is not drawn (WHAT IS LEFT OUT, below).
+local MAN_M = 2.69 -- a man's height in the match's metres (play/stadium.lua): the fans are as big
 
-local function world_tell(self)
-	local w = self.world
-	if not (w and w.on and w.textures[1] and w.textures[2] and w.textures[3]) then
+local function world_on(self, S)
+	if self.world_on == false or not self.stadium_at then
+		world.stop()
 		return
 	end
-	-- (a level: its top left corner as the game's view sees it, +x and -y, metres a texel,
-	-- texels across: render/world.fp)
-	local at = {}
-	for i = 1, 2 do
-		local a, n = WORLD_ACROSS[i], w.sizes[i]
-		at[i] = vmath.vector4(a / 2, -a / 2, a / n, n)
-	end
-	msg.post(WORLD, "enable")
-	msg.post("@render:", "world", { hole = w.hole, level1_at = at[1], level2_at = at[2], most = WORLD_ACROSS[2] / 2 })
-end
-
-local function world_on(self, outer)
-	local w = self.world
-	if not w then
-		w = { textures = {}, sizes = {} }
-		self.world = w
-		-- (texture0 and texture1 are the levels, texture2 the palette: render/world.material's samplers in order)
-		for i, file in ipairs({ "L1", "L2", "palette" }) do
-			world.fetch(WORLD_PLACE .. "/" .. file .. ".png", function(bytes, why)
-				local tex
-				if bytes then
-					tex, why = world.texture(WORLD_PLACE .. "/" .. file, bytes, i < 3)
-				end
-				if not tex then
-					print(("WORLD %s/%s: %s"):format(WORLD_PLACE, file, tostring(why)))
-					return
-				end
-				go.set(WORLD, "texture" .. (i - 1), tex)
-				w.textures[i] = tex
-				w.sizes[i] = resource.get_texture_info(tex).width
-				world_tell(self)
-			end)
-		end
-	end
-	w.on = true
-	w.hole = vmath.vector4(outer[1] + HOLE_SPARE, outer[2] + HOLE_SPARE, 0, 0)
-	world_tell(self)
-end
-
-local function world_off(self)
-	msg.post(WORLD, "disable")
-	msg.post("@render:", "world", {})
-	if self and self.world then
-		self.world.on = false
-	end
+	local _, half_w = match.pitch(S)
+	world.start({ st = self.stadium_at, half_w = half_w, man = MAN_M * S.k, ball = 2 * match.BALL * S.k, kits = { home = KITS[1], away = KITS[2] } })
 end
 
 local function stadium_on(self, S)
@@ -367,7 +327,7 @@ local function stadium_on(self, S)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 	msg.post("@render:", "backdrop", { outside = true }) -- (past the grass's model it is the ground beyond the stands, not green)
-	world_on(self, st.outer)
+	world_on(self, S)
 end
 
 -- (the fans' making taken on: for BUDGET, or with `until_` given, until that is true)
@@ -403,8 +363,9 @@ local function stadium_frame(self)
 	make_more(self)
 end
 
--- ... and once the camera is set, which blocks are drawn (view: as in_view's)
-local function stadium_blocks(self, view)
+-- ... and once the camera is set, which blocks are drawn (view: as in_view's; seen:
+-- world/world.lua's, whether the fans and the stadium are big enough to be drawn at all)
+local function stadium_blocks(self, view, seen)
 	local st = self.stadium_at
 	if not st then
 		return
@@ -432,19 +393,30 @@ local function stadium_blocks(self, view)
 		fill(FREE.frame, self.stadium_free)
 		self.stadium_free, self.stadium_free_sent = false, true
 	end
+	local up, fans = seen.stadium, seen.stadium and seen.fans
 	for _, url in pairs(STADIUM) do
-		shown(self, url, not other)
+		shown(self, url, up and not other)
 	end
 	for _, url in pairs(FREE) do
-		shown(self, url, other)
+		shown(self, url, up and other)
 	end
 	for i, c in ipairs(st.chunks) do
 		if whole and not self.stadium_more_sent[i] then
 			resource.set_buffer(go.get(MORE[i], "vertices"), self.stadium_more_bufs[i])
 			self.stadium_more_bufs[i], self.stadium_more_sent[i] = nil, true
 		end
-		shown(self, CROWD[i], ready[i] == true and in_view(view, c) and not (other and c.near))
-		shown(self, MORE[i], whole == true)
+		shown(self, CROWD[i], fans and ready[i] == true and in_view(view, c) and not (other and c.near))
+		shown(self, MORE[i], fans and whole == true)
+	end
+	-- (THE WORLD: far out, the fans go a pixel at a time, render/stadium.fp's fade, in 32 steps)
+	local fade = fans and math.floor(seen.fans_fade * 32 + 0.5) / 32 or 1
+	if fade ~= self.stadium_fade then
+		self.stadium_fade = fade
+		FADE.x = fade
+		for i = 1, stadium.CHUNKS do
+			go.set(CROWD[i], "fade", FADE)
+			go.set(MORE[i], "fade", FADE)
+		end
 	end
 end
 
@@ -456,7 +428,7 @@ local function stadium_off(self)
 		msg.post(url, "disable")
 	end
 	if self then
-		self.stadium_shown = {}
+		self.stadium_shown, self.stadium_fade = {}, nil
 		for i = 1, stadium.CHUNKS do
 			shown(self, CROWD[i], false)
 			shown(self, MORE[i], false)
@@ -464,7 +436,10 @@ local function stadium_off(self)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
 	msg.post("@render:", "backdrop", { outside = false })
-	world_off(self)
+	world.stop()
+	if self then
+		self.world_left = nil
+	end
 end
 
 -- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each
@@ -491,9 +466,66 @@ function M.init(self)
 	kicking_lines()
 end
 
---- How far out the game's view may be drawn back in a match (a share of how it opens)
-function M.zoom_out()
-	return ZOOM_OUT_M / kick.game.view.landscape_span_m
+--- How far out the game's view may be drawn back in a match (a share of how it opens): with
+-- the world on and its place in, as far as the globe on the screen (world/zoom.lua); in a
+-- replay, no further than it could before there was a world (or than it is)
+function M.zoom_out(self)
+	local today = ZOOM_OUT_M / kick.game.view.landscape_span_m
+	local L = self and self.world_L
+	if not (L and self.match and world.active()) then
+		return today
+	end
+	if M.replaying(self) then
+		return math.max(today, self.game_zoom or 1)
+	end
+	return L.z_most
+end
+
+--- What a zoom's factor (a pinch's, the wheel's, a ZOOM button's) is raised to at game
+-- zoom z: world/zoom.lua's gain, 1 in play and with no world
+function M.zoom_gain(self, z)
+	local L = self.world_L
+	if not (L and L.z_l1 and self.match and world.active()) then
+		return 1
+	end
+	return zoom.gain(L, z)
+end
+
+--- The game zoom at which the whole ground fills the screen (with no world, never)
+function M.ground_zoom(self)
+	local L = self.world_L
+	if not (L and self.match and world.active()) then
+		return math.huge
+	end
+	return L.z_ground
+end
+
+--- Is the picture zoomed out past the whole ground, with the world drawn round it?
+function M.beyond(self)
+	return self.match ~= nil and self.game == true and not M.replaying(self) and (self.game_zoom or 1) > M.ground_zoom(self)
+end
+
+--- WORLD under MENU: the world on or off, now
+function M.world_to(self, on)
+	self.world_on = on
+	if self.match then
+		world_on(self, self.match)
+	end
+end
+
+--- The caption: what is on the screen, and whether OpenStreetMap is to be credited; only
+-- while the picture is past the ground (nil otherwise)
+function M.world_caption(self)
+	if not M.beyond(self) then
+		return nil, false
+	end
+	return world.caption()
+end
+
+--- What the world is doing, for the smoke run and play/perf.lua: whether it is on with its
+-- place in, whether it is drawn this frame, the levels held, its Lua seconds last frame
+function M.world_state()
+	return world.active(), world.life().drawn, world.held(), world.ms
 end
 
 --- ... and the free camera (a replay's too), as the viewer's span: as far as the game's view
@@ -528,6 +560,7 @@ function M.start(self, opts)
 	show(self.puppet, false)
 	goals(self, true)
 	stadium_on(self, S)
+	self.world_left = true -- (the stadium, its goals and its grass are up)
 	lines(match.lines(S)) -- (the match's pitch on the grass)
 	self.match, self.match_part = S, 1
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
@@ -676,6 +709,9 @@ function M.label(self)
 		return ("REPLAY  %.1f s"):format((at - last) / match.ticks / match.SPEED)
 	end
 	if self.cost and c.fps then
+		if world.active() then -- (and the world's own, with it on)
+			return ("%.0f: %.1f + %.1f + %.2f ms  %.0f"):format(c.men, c.tick_ms, c.pose_ms, c.world_ms or 0, c.fps)
+		end
 		return ("%.0f: %.1f + %.1f ms  %.0f"):format(c.men, c.tick_ms, c.pose_ms, c.fps)
 	end
 	return match.label(self.match)
@@ -803,8 +839,21 @@ function M.update(self, dt, tools)
 	-- half a metre up or down the screen, and it shifts as he goes round it.
 	local one = game and self.one_camera
 	local half_w, half_h
+	local Wd, H = window.get_size()
+	-- (THE WORLD's ladder of zoom for this window, ground and view: world/zoom.lua)
+	local g = self.world_g or {}
+	self.world_g = g
+	local v = kick.game.view
+	local st = self.stadium_at
+	g.k, g.span_l, g.span_p, g.today = S.k, v.landscape_span_m, v.portrait_span_m, ZOOM_OUT_M / v.landscape_span_m
+	g.one = self.one_camera == true
+	g.pitch0, g.stretch0 = g.one and gameview.figure or gameview.pitch, g.one and 1 or gameview.stretch
+	g.ox, g.oy = st and st.outer[1] or W, st and st.outer[2] or L
+	local ladder = world.ladder(Wd, H, g)
+	self.world_L = ladder
+	local ax, ay = self.cx, self.cy -- (where the camera is aimed: in the glide, on the way to the pitch's middle)
+	local view, span, across, stretch
 	if game then
-		local v, Wd, H = kick.game.view, window.get_size()
 		local z = (self.game_zoom or 1) * S.k
 		-- (with crosses: drawn back as far as holds him and the ball)
 		local wide = 1
@@ -821,21 +870,55 @@ function M.update(self, dt, tools)
 		local rate = self.fixed_t and 1 or 1 - math.exp(-(wide > was and CROSS_OUT or CROSS_IN) * dt)
 		self.cross_wide = was + (wide - was) * rate
 		z = z * self.cross_wide
-		local view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, self.cx, self.cy, 0)
-		local stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
+		-- THE GLIDE (world/zoom.lua): with the world on, from the whole ground out to L1 the
+		-- camera straightens to look straight down, unstretches and aims at the pitch's middle
+		local t = world.active() and zoom.glide(ladder, (self.game_zoom or 1) * self.cross_wide) or 0
+		local deep
+		if t > 0 then
+			local pitch
+			pitch, stretch, deep = zoom.camera(ladder, t)
+			ax, ay = self.cx * (1 - t), self.cy * (1 - t)
+			view = tools.view_matrix(self.yaw, -pitch, 0, 0, ax, ay, 0)
+		else
+			view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, self.cx, self.cy, 0)
+			stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
+		end
 		if H > Wd then
 			half_w = v.portrait_span_m * z / 2
 			half_h = half_w * H / math.max(Wd, 1) / deep
-			msg.post("@render:", "camera", { view = view, span = 1, across = v.portrait_span_m * z, stretch = stretch })
+			span, across = 1, v.portrait_span_m * z
+			msg.post("@render:", "camera", { view = view, span = span, across = across, stretch = stretch })
 		else
 			half_h = v.landscape_span_m * z / 2 / deep
 			half_w = half_h * deep * Wd / math.max(H, 1)
-			msg.post("@render:", "camera", { view = view, span = v.landscape_span_m * z, stretch = stretch })
+			span = v.landscape_span_m * z
+			msg.post("@render:", "camera", { view = view, span = span, stretch = stretch })
 		end
+		self.view_deep = deep
 	else
-		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * FREE_SPAN })
+		view, span = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), self.span * FREE_SPAN
+		msg.post("@render:", "camera", { view = view, span = span })
 	end
-	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
+	-- the world, now the camera is set, and what it says is too small to draw
+	world.frame(view, span, across, stretch, Wd, H)
+	-- (THE MOVING THINGS, world/life.lua, to come: their update goes here, after the
+	-- world's own, given world.life(): the place, its life.json, to_world, the ground in the
+	-- picture, how much L1 to L3 show, a clock and the kits. Not built yet.)
+	local wseen = world.seen()
+	local deep = self.view_deep or 1
+	stadium_blocks(self, game and { cx = ax, cy = ay, hw = half_w, A = deep, H = half_h * deep } or nil, wseen)
+	-- (what the world says is too small: the goals and the grass go with the stadium)
+	local up = wseen.stadium
+	if self.world_left ~= up then
+		self.world_left = up
+		if up then
+			goals(self, true)
+		else
+			puppet.ball_at(self.goal_frame)
+			msg.post(NET, "disable")
+		end
+		msg.post(GROUND, up and "enable" or "disable")
+	end
 
 	-- Every man where the match has him; in the game's view, as its camera sees him
 	-- (play/gameview.lua). A man out of the picture is not posed and not drawn: in the
@@ -844,8 +927,9 @@ function M.update(self, dt, tools)
 	for i = 1, #S.men do
 		local c = self.match_dolls[i]
 		local x, y = match.place(S, i, u)
-		local seen = not half_w or (math.abs(x - self.cx) < half_w + OFF_M and math.abs(y - self.cy) < half_h + OFF_M)
+		local seen = not half_w or (math.abs(x - ax) < half_w + OFF_M and math.abs(y - ay) < half_h + OFF_M)
 		seen = seen and not match.stood_down(S, i) -- (KEEPER: OFF: the match's ball goes through him)
+		seen = seen and wseen.men -- (THE WORLD: smaller than a pixel, far out)
 		show(c, seen)
 		if seen then
 			drawn = drawn + 1
@@ -859,8 +943,10 @@ function M.update(self, dt, tools)
 		end
 	end
 	-- the ball: where the match has it; on the map, in the picture of the man who has it (or
-	-- the nearest, while it is within his reach)
-	if game and not one then
+	-- the nearest, while it is within his reach); none, far out in the world, under a pixel
+	if not wseen.ball then
+		puppet.ball_at(self.ball)
+	elseif game and not one then
 		local x, y, z = bx, by, bz
 		local who = match.nearest(S, gameview.far)
 		if who then
@@ -930,10 +1016,12 @@ function M.update(self, dt, tools)
 	-- what that cost, twice a second
 	local c = self.match_cost
 	c.tick, c.pose, c.frames, c.drawn = c.tick + ticked - began, c.pose + posed - ticked, c.frames + 1, c.drawn + drawn
-	c.tick_1, c.pose_1, c.drawn_1 = ticked - began, posed - ticked, drawn -- (this frame's: play/perf.lua's)
+	c.world = (c.world or 0) + world.ms
+	c.tick_1, c.pose_1, c.drawn_1, c.world_1 = ticked - began, posed - ticked, drawn, world.ms -- (this frame's: play/perf.lua's)
 	if posed - c.from >= 0.5 then
 		c.tick_ms, c.pose_ms, c.fps, c.men = c.tick / c.frames * 1000, c.pose / c.frames * 1000, c.frames / (posed - c.from), c.drawn / c.frames
-		c.tick, c.pose, c.frames, c.drawn, c.from = 0, 0, 0, 0, posed
+		c.world_ms = c.world / c.frames * 1000
+		c.tick, c.pose, c.frames, c.drawn, c.from, c.world = 0, 0, 0, 0, posed, 0
 	end
 end
 

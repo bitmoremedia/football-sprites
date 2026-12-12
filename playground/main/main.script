@@ -468,6 +468,7 @@ local function matching(self, on, about)
 		self.running, self.auto = false, false
 		self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
 		game_view(self, true)
+		self.play_zoom, self.zoom_back = self.game_zoom or 1, nil -- (TO THE MATCH comes back to this, until the zoom is changed in play)
 	end
 end
 
@@ -626,7 +627,8 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames,
+			world = self.world_on })
 	end
 end
 
@@ -674,6 +676,9 @@ local function kept(self)
 	if type(was.goal_replays) == "boolean" then
 		self.goal_replays = was.goal_replays
 	end
+	if type(was.world) == "boolean" then
+		self.world_on = was.world
+	end
 	if (was.frames == 30 or was.frames == 60) and self.frames == 60 then -- (not over a cap asked for in the settings)
 		frames_to(self, was.frames)
 	end
@@ -707,12 +712,17 @@ local function hud(self)
 		name = self.note_said -- (how a replay's note went)
 	end
 	local cam = camera_name(self)
+	-- (THE WORLD: TO THE MATCH while the picture is past the whole ground, with what is on the
+	-- screen as a caption, and OpenStreetMap's credit while its pictures are)
+	local beyond = self.match ~= nil and match_mode.beyond(self)
+	local caption, osm = match_mode.world_caption(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground) .. tostring(self.frames)
 		.. tostring(self.zones) .. tostring(self.funnel)
 		.. self.gamepad.state .. tostring(self.gp_use)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
+		.. tostring(self.world_on) .. tostring(beyond) .. tostring(caption) .. tostring(osm)
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
@@ -723,20 +733,53 @@ local function hud(self)
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil,
-			gamepad = self.gp_use == true, pad_label = gamepad.label(self.gamepad) })
+			gamepad = self.gp_use == true, pad_label = gamepad.label(self.gamepad),
+			world = self.world_on == true, to_match = beyond, caption = caption, osm = osm == true })
 	end
 end
 
+-- THE WORLD's zoom (main/match_mode.lua, world/zoom.lua): in a match with WORLD on, past the
+-- whole ground a zoom's factor goes further the further out it is (the ground to the globe is
+-- 60,000 times), and the zoom the picture was at as it last left the ground is kept, for TO
+-- THE MATCH to glide back to (zoom_back). Neither is so with the world off.
 local function zoom(self, k)
 	if self.game then
 		-- (the game's view: between the game's own nearest and furthest)
 		local v = kick.game.view
-		local out = self.match and match_mode.zoom_out() or v.zoom_max_m / v.landscape_span_m -- (a match may be seen whole)
-		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(out, (self.game_zoom or 1) * k))
+		local z = self.game_zoom or 1
+		local out = self.match and match_mode.zoom_out(self) or v.zoom_max_m / v.landscape_span_m -- (a match may be seen whole)
+		if self.match then
+			local gain = match_mode.zoom_gain(self, z)
+			if gain ~= 1 then
+				k = k ^ gain
+			end
+			local t = now()
+			if t - (self.zoom_at or -1e9) > 0.4 and z <= match_mode.ground_zoom(self) then
+				self.play_zoom = z -- (a zoom begun inside the ground: where TO THE MATCH comes back to)
+			end
+			self.zoom_at, self.zoom_back = t, nil
+		end
+		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(out, z * k))
 		return
 	end
 	-- (the free camera: round a match, as far out as the game's view goes)
 	self.span = math.max(0.5, math.min(self.match and match_mode.free_out() or SPAN_MOST, self.span * k))
+end
+
+-- TO THE MATCH: the zoom glided back, in BACK_S, to where it was as the picture last left the ground
+local BACK_S = require("world.zoom").BACK_S
+local function zoom_home(self, dt)
+	local b = self.zoom_back
+	if not b then
+		return
+	end
+	b.s = b.s + (self.smoke > 0 and 1 / 60 or dt) -- (the smoke run's frames are not a screen's: it is timed by them)
+	local u = math.min(1, b.s / BACK_S)
+	u = u * u * (3 - 2 * u)
+	self.game_zoom = math.exp(b.from + (b.to - b.from) * u)
+	if b.s >= BACK_S then
+		self.zoom_back = nil
+	end
 end
 
 -- what a button or a key asks for
@@ -898,6 +941,21 @@ local function command(self, id, amount, said)
 		run(self, not self.running)
 	elseif id == "snap" then
 		self.snap = not self.snap
+	elseif id == "world" then
+		-- (WORLD: the world beyond the stadium on or off, kept; off, everything is as it was
+		-- before there was one, the zoom's limit too)
+		self.world_on = not self.world_on
+		match_mode.world_to(self, self.world_on)
+		if not self.world_on then
+			self.zoom_back = nil
+			self.game_zoom = self.game_zoom and math.min(self.game_zoom, match_mode.zoom_out(self)) or nil
+		end
+		keep(self)
+	elseif id == "to_match" then
+		-- (TO THE MATCH: back from out in the world to where the picture last left the ground)
+		if self.match and self.game then
+			self.zoom_back = { s = 0, from = math.log(self.game_zoom or 1), to = math.log(self.play_zoom or 1) }
+		end
 	elseif id == "zoom_in" then
 		zoom(self, 1 / (1 + (amount or 0.12)))
 	elseif id == "zoom_out" then
@@ -1071,7 +1129,10 @@ function init(self)
 		end
 	end
 	mow(self, GRASS)
+	self.world_on = true -- (WORLD under MENU: on as it opens, then as it was last left; kept)
 	kept(self)
+	self.world_on = cfg("world", self.world_on and 1 or 0) == 1 -- (world = 0 for pictures: as before there was one)
+	require("world.world").asked = cfg("place", nil) -- (place = _test for pictures: that place, not the first there is)
 	if cfg("grass", nil) then
 		mow(self, cfg("grass", nil))
 	end
@@ -1179,10 +1240,25 @@ local function perf_frame(self, began)
 	end
 	self.perf = self.perf or perf.new()
 	local c = self.match and self.match_cost or {}
-	local r = perf.frame(self.perf, began, now() - began, c.tick_1 or 0, c.pose_1 or 0, c.drawn_1 or 0)
+	local r = perf.frame(self.perf, began, now() - began, c.tick_1 or 0, c.pose_1 or 0, c.drawn_1 or 0, c.world_1 or 0)
 	if r then
 		local W, H = window.get_size()
 		r.w, r.h, r.ground, r.at, r.replay = W, H, select(2, grounds.at(match_mode.ground)), self.match and self.match.st.tick or -1, match_mode.replaying(self) and 1 or 0
+		-- (THE WORLD: on or not, how far out the camera is (its zoom, and its span: metres up
+		-- the window, or across an upright one), the levels held, and each level that has
+		-- arrived since the last report: its bytes, and its ms to decode and to make a texture)
+		local on, drawn, held = match_mode.world_state()
+		r.world_on, r.world_drawn, r.held = on and 1 or 0, drawn and 1 or 0, held
+		r.zoom = math.floor((self.game_zoom or 1) * 1000 + 0.5) / 1000
+		r.span = math.floor(kick.game.view.landscape_span_m * (self.game_zoom or 1) * (self.match and self.match.k or 1) * 10 + 0.5) / 10
+		local loader = require("world.loader")
+		if #loader.fresh > 0 then
+			r.arrived = {}
+			for i, t in ipairs(loader.fresh) do
+				r.arrived[i] = { name = t.name, bytes = t.bytes, decode_ms = math.floor(t.decode_ms * 10 + 0.5) / 10, texture_ms = math.floor(t.texture_ms * 10 + 0.5) / 10 }
+			end
+			loader.fresh = {}
+		end
 		local body = '{"report":' .. json.encode(r)
 		if r.n == 1 then
 			body = body .. ',"device":' .. (html5.run(PERF_DEVICE) or "{}")
@@ -1191,11 +1267,45 @@ local function perf_frame(self, began)
 	end
 end
 
+-- The smoke run's look at THE WORLD (main/match_mode.lua, world/world.lua), in the 11 v 11
+-- match: on, and in play (inside the ground) not drawn at all; WORLD turns it off and on
+-- again; zoomed out past the ground it is drawn, with TO THE MATCH; and that brings the zoom
+-- back to where it was.
+local function smoke_world(self)
+	local f = self.frame
+	if f == 20 then
+		local on, drawn, held = match_mode.world_state()
+		print(("SMOKE WORLD in play: on=%s drawn=%s held=%s zoom=%.2f"):format(tostring(on), tostring(drawn), held, self.game_zoom or 1))
+		assert(on and not drawn, "the world is on, and not drawn inside the ground")
+		command(self, "world")
+		local off = not self.world_on and not match_mode.world_state()
+		command(self, "world")
+		print(("SMOKE WORLD pressed twice: off=%s then on=%s"):format(tostring(off), tostring(self.world_on and match_mode.world_state())))
+		assert(off and self.world_on, "WORLD turns it off and on")
+	elseif f == 24 then
+		self.smoke_zoom = self.game_zoom or 1
+		zoom(self, 40) -- (as a hard pinch would: out past the ground, gained there)
+		zoom(self, 40)
+	elseif f == 28 then
+		local on, drawn, held = match_mode.world_state()
+		local beyond = match_mode.beyond(self)
+		print(("SMOKE WORLD zoomed out: zoom=%.1f (the ground at %.1f, the most %.0f) drawn=%s held=%s to_match=%s caption=%s"):format(self.game_zoom,
+			match_mode.ground_zoom(self), match_mode.zoom_out(self), tostring(drawn), held, tostring(beyond), tostring(match_mode.world_caption(self))))
+		assert(on and drawn and beyond and self.game_zoom > match_mode.ground_zoom(self), "zoomed out past the ground, the world is drawn and TO THE MATCH is there")
+		command(self, "to_match")
+	elseif f == self.smoke - 1 then
+		local on, drawn = match_mode.world_state()
+		print(("SMOKE WORLD to the match: zoom=%.3f (was %.3f) drawn=%s"):format(self.game_zoom or 1, self.smoke_zoom or -1, tostring(drawn)))
+		assert(on and not drawn and self.zoom_back == nil and math.abs((self.game_zoom or 1) - self.smoke_zoom) < 1e-6, "TO THE MATCH brings the zoom back")
+	end
+end
+
 function update(self, dt)
 	self.frame = self.frame + 1
 	gamepad_read(self, dt)
 	if self.match then
 		local began = now()
+		zoom_home(self, dt)
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
 		match_mode.update(self, dt, MATCH_TOOLS)
 		note_heard(self)
@@ -1268,6 +1378,9 @@ function update(self, dt)
 				sys.exit(0)
 			end
 			return
+		end
+		if self.smoke > 0 then
+			smoke_world(self)
 		end
 		if self.smoke > 0 and self.frame == math.floor(self.smoke / 2) then
 			-- (a rating up and one down, as MENU's buttons ask for them)
