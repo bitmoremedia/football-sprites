@@ -180,6 +180,10 @@ case "$cmd" in
 	};
 			s/(<script id=\x27engine-loader\x27)/$sharp$check$1/ or die "index.html: nowhere to put the build check\n";
 		' "$index"
+		# The world's pictures (playground/world/places/: render/world.*) go beside the page, not
+		# into the game's archive: they are fetched only when they are wanted.
+		mkdir -p "$web/world"
+		cp -R "$PROJECT/world/places" "$web/world/places"
 		rm -rf "$out"
 		mkdir -p "$(dirname "$out")"
 		mv "$web" "$out"

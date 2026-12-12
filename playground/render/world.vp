@@ -1,0 +1,21 @@
+#version 140
+
+// The world beyond the stadium (world.fp): one flat piece on the ground, at z = 0, put each
+// frame by the render script under what the camera sees (rect: its middle x, y and half its
+// size each way, in this world's metres). The mesh is a square from -1 to 1.
+
+in highp vec4 position;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+    highp vec4 rect;
+};
+
+out highp vec2 var_at;
+
+void main()
+{
+    var_at = rect.xy + position.xy * rect.zw;
+    gl_Position = view_proj * vec4(var_at, 0.0, 1.0);
+}

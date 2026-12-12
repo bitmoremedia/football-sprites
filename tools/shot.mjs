@@ -5,7 +5,9 @@
 //
 // Needs the page built (tools/playground.sh web --no-serve). It serves playground/build/web
 // to this machine only, opens each address in one headless Chrome, waits until the viewer
-// says it has drawn (main/main.script sets window.playground_ready), and saves the window.
+// says it has drawn (main/main.script sets window.playground_ready) and any of the world's
+// pictures it is fetching have arrived (world/loader.lua: window.playground_world_wait), and
+// saves the window.
 // CHROME=... picks the browser.
 // SHOT_LOG=1 prints what the page prints.
 //
@@ -47,14 +49,15 @@ if (!existsSync(join(web, "index.html"))) {
   process.exit(1);
 }
 
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png" };
 const server = createServer((req, res) => {
   const path = normalize(join(web, decodeURIComponent(new URL(req.url, "http://x").pathname)));
   if (!path.startsWith(web) || !existsSync(path)) {
     res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream" }).end(readFileSync(path));
+  const body = readFileSync(path);
+  res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Content-Length": body.length }).end(body);
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const port = server.address().port;
@@ -143,7 +146,7 @@ try {
     let ready = false;
     for (let t = 0; t < 300 && !ready; t++) {
       await sleep(100);
-      const r = await send("Runtime.evaluate", { expression: "window.playground_ready === 1" });
+      const r = await send("Runtime.evaluate", { expression: "window.playground_ready === 1 && !(window.playground_world_wait > 0)" });
       ready = r.result?.result?.value === true;
     }
     if (!ready) {

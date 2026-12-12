@@ -1,0 +1,4 @@
+material: "/render/world.material"
+vertices: "/render/world.buffer"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

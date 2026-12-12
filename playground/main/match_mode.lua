@@ -9,6 +9,9 @@
 -- nothing: the name bar's COST says how many were drawn, the ticks' and the posing's ms,
 -- and the frames a second.)
 --
+-- Past a stadium's stands, the world beyond it (THE WORLD BEYOND THE STADIUM, below: for
+-- now a made-up place, to prove the pictures can be fetched and drawn).
+--
 -- It is called from main.script's own functions, so "#dolls" and the messages are that
 -- script's. self is that script's: the camera (yaw, pitch, game, game_zoom, cx, cy), the
 -- pad, fixed_t.
@@ -20,6 +23,7 @@ local kick = require("play.kick")
 local data = require("doll.rig_data")
 local stadium = require("play.stadium")
 local grounds = require("play.grounds")
+local world = require("world.loader")
 
 local M = {}
 
@@ -261,6 +265,66 @@ local function make_fans(self, g, k, ground)
 		c.seen, c.seen_frames, c.unseen, c.frames, c.most * 1000))
 end
 
+-- THE WORLD BEYOND THE STADIUM (render/world.*, world/loader.lua): a picture on the ground
+-- past the stands. For now (a spike) a made-up place, _test: its two levels, L1 across
+-- WORLD_ACROSS[1] of this world's metres and L2 four times that, both centred on the pitch,
+-- fetched as a match with a stadium begins and kept; drawn round a hole as big as the stadium
+-- (its outer edge, and HOLE_SPARE more), where the stadium and its grass are.
+local WORLD = "/world#mesh"
+local WORLD_PLACE, WORLD_ACROSS, HOLE_SPARE = "_test", { 2000, 8000 }, 4
+
+local function world_tell(self)
+	local w = self.world
+	if not (w and w.on and w.textures[1] and w.textures[2] and w.textures[3]) then
+		return
+	end
+	-- (a level: its top left corner as the game's view sees it, +x and -y, metres a texel,
+	-- texels across: render/world.fp)
+	local at = {}
+	for i = 1, 2 do
+		local a, n = WORLD_ACROSS[i], w.sizes[i]
+		at[i] = vmath.vector4(a / 2, -a / 2, a / n, n)
+	end
+	msg.post(WORLD, "enable")
+	msg.post("@render:", "world", { hole = w.hole, level1_at = at[1], level2_at = at[2], most = WORLD_ACROSS[2] / 2 })
+end
+
+local function world_on(self, outer)
+	local w = self.world
+	if not w then
+		w = { textures = {}, sizes = {} }
+		self.world = w
+		-- (texture0 and texture1 are the levels, texture2 the palette: render/world.material's samplers in order)
+		for i, file in ipairs({ "L1", "L2", "palette" }) do
+			world.fetch(WORLD_PLACE .. "/" .. file .. ".png", function(bytes, why)
+				local tex
+				if bytes then
+					tex, why = world.texture(WORLD_PLACE .. "/" .. file, bytes, i < 3)
+				end
+				if not tex then
+					print(("WORLD %s/%s: %s"):format(WORLD_PLACE, file, tostring(why)))
+					return
+				end
+				go.set(WORLD, "texture" .. (i - 1), tex)
+				w.textures[i] = tex
+				w.sizes[i] = resource.get_texture_info(tex).width
+				world_tell(self)
+			end)
+		end
+	end
+	w.on = true
+	w.hole = vmath.vector4(outer[1] + HOLE_SPARE, outer[2] + HOLE_SPARE, 0, 0)
+	world_tell(self)
+end
+
+local function world_off(self)
+	msg.post(WORLD, "disable")
+	msg.post("@render:", "world", {})
+	if self and self.world then
+		self.world.on = false
+	end
+end
+
 local function stadium_on(self, S)
 	local g = S.st.geom
 	local _, ground = grounds.at(M.ground)
@@ -275,7 +339,7 @@ local function stadium_on(self, S)
 			shown(self, CROWD[i], false)
 			shown(self, MORE[i], false)
 		end
-		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, chunks = st.chunks, two = st.two }
+		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, outer = st.outer, chunks = st.chunks, two = st.two }
 		self.stadium_ready, self.stadium_more_bufs, self.stadium_more_sent = {}, {}, {}
 		self.stadium_free, self.stadium_free_sent = nil, false
 		self.stadium_cost = { frames = 0, most = 0, seen = 0, unseen = 0 }
@@ -303,6 +367,7 @@ local function stadium_on(self, S)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 	msg.post("@render:", "backdrop", { outside = true }) -- (past the grass's model it is the ground beyond the stands, not green)
+	world_on(self, st.outer)
 end
 
 -- (the fans' making taken on: for BUDGET, or with `until_` given, until that is true)
@@ -399,6 +464,7 @@ local function stadium_off(self)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
 	msg.post("@render:", "backdrop", { outside = false })
+	world_off(self)
 end
 
 -- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each
