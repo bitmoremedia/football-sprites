@@ -278,7 +278,12 @@ def paint_lonlat_level(frame, level, log):
     cv.fill(rm & land & ~ice, C('water'))
     # towns
     if level == 6:
-        _places(cv, frame, natural_earth(places_f), half, 60000, lambda p: 0.6 + math.sqrt(p / 1e6) * 2.4)
+        # the built-up areas as the region level draws them, so a city keeps its shape
+        um = LonLatMask(box, res)
+        um.polygons(natural_earth('ne_10m_urban_areas'), 1)
+        urban = (um.lookup(lon, lat) > 0) & land & ~lake
+        town_texture(cv, urban)
+        _places(cv, frame, natural_earth(places_f), half, 60000, lambda p: 0.6 + math.sqrt(p / 1e6) * 2.4, urban)
     else:
         _places(cv, frame, natural_earth(places_f), half, 900000, lambda p: 0.5 + math.sqrt(p / 1e7) * 2.0)
     marker(cv, big=True)

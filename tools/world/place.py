@@ -90,6 +90,15 @@ def build(frame, out, name, title, captions, pitch, levels, log, county_source='
         log('L3 painted')
     county_credit = 'osm'
     credits = list(CREDITS)
+    try:
+        # levels not painted this time keep the credit they were painted with
+        with open(os.path.join(out, 'place.json')) as f:
+            old = json.load(f)['levels']
+        for n in range(8):
+            if n + 1 not in levels:
+                credits[n] = old[n]['credit']
+    except (OSError, ValueError, KeyError, IndexError):
+        pass
     if 4 in levels or 5 in levels:
         try:
             if county_source != 'osm':
