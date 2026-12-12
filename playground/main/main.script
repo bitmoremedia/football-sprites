@@ -1285,7 +1285,7 @@ end
 -- The smoke run's look at THE WORLD (main/match_mode.lua, world/world.lua), in the 11 v 11
 -- match: on, and in play (inside the ground) not drawn at all, nor its moving things; WORLD
 -- turns it off and on again; zoomed out to the streets its moving things are drawn; zoomed
--- out past the ground it is drawn, with TO THE MATCH; and that brings the zoom back to where
+-- out past the ground it is drawn, with RESET ZOOM; and that brings the zoom back to where
 -- it was.
 local function smoke_world(self)
 	local f = self.frame
@@ -1321,12 +1321,12 @@ local function smoke_world(self)
 		local beyond = match_mode.beyond(self)
 		print(("SMOKE WORLD zoomed out: zoom=%.1f (the ground at %.1f, the most %.0f) drawn=%s held=%s to_match=%s caption=%s"):format(self.game_zoom,
 			match_mode.ground_zoom(self), match_mode.zoom_out(self), tostring(drawn), held, tostring(beyond), tostring(match_mode.world_caption(self))))
-		assert(on and drawn and beyond and self.game_zoom > match_mode.ground_zoom(self), "zoomed out past the ground, the world is drawn and TO THE MATCH is there")
+		assert(on and drawn and beyond and self.game_zoom > match_mode.ground_zoom(self), "zoomed out past the ground, the world is drawn and RESET ZOOM is there")
 		command(self, "to_match")
 	elseif f == self.smoke - 1 then
 		local on, drawn = match_mode.world_state()
 		print(("SMOKE WORLD to the match: zoom=%.3f (was %.3f) drawn=%s"):format(self.game_zoom or 1, self.smoke_zoom or -1, tostring(drawn)))
-		assert(on and not drawn and self.zoom_back == nil and math.abs((self.game_zoom or 1) - self.smoke_zoom) < 1e-6, "TO THE MATCH brings the zoom back")
+		assert(on and not drawn and self.zoom_back == nil and math.abs((self.game_zoom or 1) - self.smoke_zoom) < 1e-6, "RESET ZOOM brings the zoom back to the default")
 	end
 end
 

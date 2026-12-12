@@ -11,7 +11,7 @@
 #   glide    both VIEWs through the camera's glide to straight down, six each
 #   handover the 3D stadium giving way to the level's painted one, four either side
 #   replay   a replay's free cameras with the world on
-#   hud      the caption, the OpenStreetMap credit, TO THE MATCH, and MENU with WORLD
+#   hud      the caption, the OpenStreetMap credit, RESET ZOOM, and MENU with WORLD
 #   off      WORLD: OFF in play and at the whole ground (compare with a build from before the
 #            world: tools/shot.mjs --web that build's page, the same addresses)
 #   life     the moving things (world/life.lua), the world's clock held (wt): the streets at
