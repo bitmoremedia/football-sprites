@@ -771,14 +771,22 @@ played by these footballers.
     (`match/sim/dribble.lua`):
     - THE COMPUTER'S MEN TOO (`dribble.steer_cpu`): as your man, he has a
       free ball only at his feet; he is run straight at one within
-      `gather_radius` of him, whatever his stick says (so he still gets
-      every ball he got); and his foot brings it round to his carry spot
+      `gather_radius` of him, whatever his stick says; and his foot brings it round to his carry spot
       over `steer_touch_ticks` (6), from where it lay, running on with the
       pace it had. One he takes on his body out of the air is brought
       round the same way as it drops.
     - IT CATCHES HIM UP (`dribble.catch_up`): a ball going his way that is
       not yet level with his carry spot rolls on, nobody's, past his heels
       to his feet, and is his there; sooner only if it will not come level.
+    - HE DOES NOT LET IT BY (`dribble.stretch`; the owner, 12 Dec 2026, of a
+      replay note: "This was an easy through ball it should not have been
+      missed by the player"). A pass is aimed for a man who has it from
+      `gather_radius` (1.35 m), and having it only at his feet (0.86 m) he
+      let about one in sixty easy through balls roll by a yard from him.
+      Now the man a pass is for, and only he, takes one that is too quick
+      for him to run down as it goes by within `gather_radius`, and his
+      foot takes longer to bring it round. Of 783 staged with nobody near,
+      none goes by (12 did), and the ball skips no more than it did.
     Through the same match: 2 of 128 takes move it over 0.3 m further than
     it was rolling, 0.42 m at the most. In the replay the ball rolls
     0.42 to 0.45 m every tick until it is level with his feet, and slows

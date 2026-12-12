@@ -651,5 +651,113 @@ do
 		new.skips, new.takes, new.most, was.skips, was.takes, was.most))
 end
 
+-- HE DOES NOT LET IT BY (match/sim/dribble.lua; the owner, 12 Dec 2026, of a replay note: "This
+-- was an easy through ball it should not have been missed by the player"). Your man's through
+-- ball to one team-mate, running or standing anywhere about him, with nobody else near: staged
+-- n times from the same moment of open play. How many go by the man within the reach he is
+-- played to for (gather_radius), and how many he never has.
+local function easy(n, stretch)
+	local S = match.new({ about = false, human = true, any = true, any_cpu = true, seed = 1 })
+	local had, by = 0, 0
+	for t = 1, 4000 do
+		local a = t / 60
+		match.tick(S, { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false })
+		local q = S.st.players[match.driven(S)]
+		if q and S.st.ball.owner == q.id and q.id == by then
+			had = had + 1
+		else
+			had, by = 0, q and q.id or 0
+		end
+		if t > 400 and (t % 150) > 20 and had >= 20 and q and q.role == "outfield" and S.st.ball.z == 0 and (q.jug or 0) == 0 and S.st.fixture.restart == nil then
+			break
+		end
+	end
+	local snap = S.m:snapshot()
+	local seed = 7
+	local function rnd(a, b)
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return a + (b - a) * (seed / 2147483648)
+	end
+	local got = { n = 0, his = 0, past = 0, skips = 0, most = 0 }
+	for k = 1, n do
+		assert(S.m:restore(snap))
+		S.st = S.m:state()
+		local st = S.st
+		st.cfg.dribble.stretch = stretch
+		local id = match.driven(S)
+		local me = st.players[id]
+		local side = st.geom.goals[st.teams[me.team].attacks].side
+		local mate, j = nil, 0
+		for _, p in ipairs(st.players) do
+			if p.id ~= id and p.role == "outfield" then
+				p.vx, p.vy, p.speed = 0, 0, 0
+				j = j + 1
+				if p.team == me.team and not mate then
+					mate = p
+				else
+					p.x, p.y = side * (-60 - j % 12), p.team == me.team and 30 or -30
+				end
+			end
+		end
+		me.x, me.y, me.vx, me.vy = side * rnd(-10, 50), rnd(-30, 30), 0, 0
+		local d, a
+		repeat -- (somewhere on the pitch, clear of its lines and of the rest)
+			d, a = rnd(8, 28), rnd(-math.pi, math.pi)
+			mate.x, mate.y = me.x + d * math.cos(a), me.y + d * math.sin(a)
+		until math.abs(mate.y) < 44 and side * mate.x > -25 and side * mate.x < 75
+		me.fx, me.fy = math.cos(a), math.sin(a)
+		local way, pace = rnd(-math.pi, math.pi), rnd(0, 1) < 0.3 and 0 or 12.7
+		mate.vx, mate.vy, mate.speed = pace * math.cos(way), pace * math.sin(way), pace
+		st.ball.x, st.ball.y = me.x + me.fx * 0.9, me.y + me.fy * 0.9
+		local mx, my, press = me.fx, me.fy, math.floor(rnd(4, 22))
+		local to, nearest, over = nil, 99, false
+		for t = 1, press + 260 do
+			local bx, by2, pace_was = st.ball.x, st.ball.y, math.sqrt(st.ball.vx ^ 2 + st.ball.vy ^ 2)
+			match.tick(S, { mx = to and 0 or mx, my = to and 0 or my, kick = false, through = t > press and t <= press + 2 })
+			for _, e in ipairs(S.events) do
+				if not to and e.type == "kick" and e.through and (e.to or 0) > 0 then
+					to = e.to
+					got.n = got.n + 1
+				elseif to and (e.type == "touch" or e.type == "out" or e.type == "kick") then
+					if e.type == "touch" and e.player == to then
+						got.his = got.his + 1
+						local skip = math.sqrt((st.ball.x - bx) ^ 2 + (st.ball.y - by2) ^ 2) - pace_was * st.dt
+						got.most = math.max(got.most, skip)
+						got.skips = got.skips + (skip > 0.3 and 1 or 0)
+					end
+					over = true
+				end
+			end
+			if over then
+				break
+			end
+			if to then
+				local p = st.players[to]
+				local off = math.sqrt((p.x - st.ball.x) ^ 2 + (p.y - st.ball.y) ^ 2)
+				if nearest > 0 and nearest < 1.35 and off > 1.6 then
+					got.past = got.past + 1
+					nearest = -99 -- (counted)
+				elseif nearest > 0 then
+					nearest = math.min(nearest, off)
+				end
+			end
+		end
+		if k % 20 == 0 then
+			collectgarbage()
+		end
+	end
+	return got
+end
+do
+	local new, was = easy(240, 1), easy(240, 0)
+	check(new.n >= 220 and new.n == was.n, ("easy through balls staged: %d"):format(new.n))
+	check(new.past == 0, ("none goes by the man it is for within his reach: %d of %d (as it was: %d)"):format(new.past, new.n, was.past))
+	check(was.past > 0, "as it was, some did")
+	check(new.his >= new.n - 1, ("he has every one, or all but one: %d of %d (as it was: %d)"):format(new.his, new.n, was.his))
+	check(new.skips <= was.skips + 1 and new.most <= 0.5, ("and the ball skips to him no more than it did: over 0.3 m in %d of %d, %.2f m at the most (as it was: %d, %.2f m)"):format(
+		new.skips, new.his, new.most, was.skips, was.most))
+	print(("   of %d easy through balls %d go by their man within his reach, and he has %d (as it was: %d, %d)"):format(new.n, new.past, new.his, was.past, was.his))
+end
+
 print(("aim_spec: %d checks, %d failed"):format(checks, failed))
 os.exit(failed == 0 and 0 or 1)
