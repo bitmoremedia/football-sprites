@@ -44,7 +44,17 @@ function M.open(name)
 		fill(note.snap.cfg, S.st.cfg, "")
 	end
 	local ok, same = replay.open(S, note)
-	assert(ok, same)
+	if not ok then
+		-- (the match's saved state has changed shape since the note was made: only the match
+		-- of the note's own commit can open it)
+		local commit = "the commit its .md names"
+		local md = io.open(name .. ".md", "rb")
+		if md then
+			commit = md:read("*a"):match("%- commit: (%w+)") or commit
+			md:close()
+		end
+		error(("%s cannot be opened by this checkout's match (%s). It was made by %s: check that out (a worktree will do) and run this there."):format(name, tostring(same), commit), 0)
+	end
 	return S, note, same and #M.filled == 0, name
 end
 

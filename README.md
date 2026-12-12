@@ -227,6 +227,28 @@ takes the team match's (`match.AS_MATCH`).
   exactly the one the note was made by: if not, check out the note's commit);
   `tools/note_shot.sh notes/NAME out.png [TICK] [CAMERA]` is a still of it
   from the built page. A note is only ever read as a table, never run.
+  Looking into one, as it has gone so far:
+  - `luajit tools/note_trace.lua notes/NAME` lists every kick, touch and goal
+    of the replay with its tick and its men, which is how the moment a
+    comment is about is found (the owner need not stop on the exact tick:
+    the comment and the whole replay have been enough). With `MAN FROM TO`
+    it is that man and the ball tick by tick: how far the ball moved, and
+    where it is to him. That column is the check that the ball never
+    skips.
+  - A note is opened by the match of the checkout it is read in. After a
+    change to the match's rules the replay is this checkout's from the
+    note's start, and stops being the note's own from the tick the change
+    first bites: that is how a fix is tried on the very moment it was
+    reported in (the pad's ticks after that are the owner's answers to a
+    match that is no longer there, so only the moment itself is evidence).
+  - A change to the SHAPE of the match's saved state (a new field of a man,
+    of the ball, of a brain's mind) is another matter: no older note can be
+    opened at all, and the reader says which commit to check out. A setting
+    a note lacks is filled in from this checkout's by the reader, but not by
+    the page, so `tools/note_shot.sh` refuses such a note until it is
+    re-saved. So: look into a note before changing what it is about, and
+    quote what it showed in the header of the rule it led to, because the
+    note itself may not open again.
 - `CROSSES` under `MENU` has the ball crossed in to him instead, for headers
   and volleys (`FIRE` as it gets to him): the match's own header practice
   (`sandbox.crosses`, `match/sim/cross.lua`). It is put down out wide a moment
@@ -1043,6 +1065,78 @@ How it works:
   `tools/sprite.py`'s two flat tones with the light fixed to the camera.
   `doll/shadow.*` draws the same figure flattened onto the ground.
 
+### Waiting on the owner, known gaps, and things not built (12 Dec 2026)
+
+On trial under `MENU`, each waiting for the owner's word before its button
+goes and its value is fixed:
+
+- `PASS TIME` opens on `LONG` (the owner, 11 Dec 2026: "LONG feels a bit
+  right"). Said when the computer's men were still on the 8 ways; they run
+  any way now, so it is worth another look before it is fixed.
+- `AIM` opens on `30 DEG` (a 5's funnel; the scale every passing rating is
+  taken from). No choice made yet.
+- `FUNNEL` opens on. The owner, 11 Dec 2026: "might keep this feature in the
+  game proper for training or assistance modes": it stays a `MENU` option.
+- `ZONES` is a testing aid, off as it opens.
+- `GRASS: CIRCLES` had its grain put right after "circles looks awful when
+  zoomed in"; the owner has not said since whether it stays.
+- A controller has only ever been tried as a made-up one in headless Chrome.
+  The owner merged it untried ("we can fix forward from main"). If `PAD`
+  stays on `NONE SEEN` in the home-screen app, try the same address in
+  Safari itself: old WebKit bugs had controllers missing from home-screen
+  web apps.
+
+Known gaps:
+
+- The ball never skips for the computer's outfield men (above). Not done
+  for the owner's own man in two cases: a ball that rolls into his feet from
+  behind is brought round from behind him (IT CATCHES HIM UP is the
+  computer's men's only), and one he takes on his body out of the air is
+  put at his feet at once. Nor for the keepers. Check with
+  `tools/note_trace.lua` before calling either fine.
+- The computer's man's foot may bring a ball in from his side by up to
+  0.42 m more in a tick than it was rolling, and a ball alongside him too
+  slow to reach his feet is touched on (0.41 m after 0.26 m in one replay).
+  Shown to the owner as things to look for, not yet judged.
+- The net holds a ball across it, not up and down it: a rising or dipping
+  shot keeps most of that pace as it goes in. Its roof cords lean to a ball
+  far to one side.
+- A replay's `LOW`, `SIDE`, `REVERSE` and `HIGH` cameras are flat, not
+  perspective. Stepping back in the 11 v 11 match costs about 6 ms a frame
+  on a desktop.
+- The grass, the orange ring's search (0.41 ms a look on a desktop, asked
+  every 10 frames) and the computer's men's steer have not been measured on
+  a phone: `COST` under `MENU`.
+
+Offered, not asked for (so nobody researches them twice):
+
+- Grass: ordinary bands with rings only in the centre circle; bands of two
+  widths; `BANDS` sized so their edges land on the penalty-area and
+  six-yard lines, as real ones are. (Patterns other than straight bands
+  across the pitch were banned in the Premier League from 2017/18.)
+- Ratings: how far a pass strays off line by a man's passing (the match has
+  it, switched off in the 11 v 11 match). `PASS TIME` was built instead.
+- A lofted through ball for a runner too far away for a rolling one.
+- A perspective camera for replays.
+
+### Adding a button to MENU
+
+Four places, and the smoke run. Miss the third and the button works but its
+label never changes (`PASS TIME` did just that):
+
+1. `main/hud.gui_script`: the `button(...)` line with the modes it shows in,
+   its id in the menu's list of ids, and its `gui.set_text` where a state
+   message is read. `main/hud.gui`'s `max_nodes` if the scene is full.
+2. `main/main.script`, `command()`: what a press does.
+3. `main/main.script`, `hud()`: the value in the `key` string (labels are
+   only sent again when that string changes) and in the state it posts.
+4. The smoke run's presses in `main/main.script`, with an assert that the
+   value moved.
+
+This engine (Defold 1.14) has no `gui.get_text_metrics_from_node`: use
+`resource.get_text_metrics` (`hud.gui_script`). A script error in the page
+leaves it with no buttons at all, so look at a still after any change there.
+
 Checks:
 
 ```bash
@@ -1075,6 +1169,7 @@ tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's 
 | `playground/pad/` | `football-game`'s touch pad (floating stick, `FIRE`, and `THRU` in the match) |
 | `playground/match/` | the match (rules, ball, keepers, brains): from `football-game`, this repo's now |
 | `test/match/`, `tools/check_sim_purity.sh` | the match's own tests and its purity check |
+| `tools/replay_note.lua`, `tools/note_trace.lua`, `tools/note_shot.sh` | a replay note read back: the match tick by tick, its kicks and touches and the ball by one man, a still of it |
 | `tools/pitch_sizes.sh` | pictures of the match on pitches of several sizes |
 | `tools/goal_sizes.sh`, `tools/goal_moment.lua` | pictures of the match's goals at several sizes, and the moments they are taken at |
 | `tools/save_map.sh`, `tools/save_map.lua` | a diagram of where the match's keeper saves shots, at the match's goal and at others: `tools/save_map.sh OUT.png [--rating N] [GOAL[:TALL] ...]` |

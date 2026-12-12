@@ -11,6 +11,8 @@ in a flat, two-tone retro style. The owner plays it in a browser on a phone and 
 | the stadium | `playground/STADIUM.md` |
 | the match's rules, men, ball | the header of the file in `playground/match/sim/`, and `playground/match/SOURCE` (what is this repo's own) |
 | what is drawn in a match | the header of `playground/main/match_mode.lua` |
+| a `MENU` button | `README.md`, "Adding a button to MENU" |
+| anything the owner is still deciding | `README.md`, "Waiting on the owner, known gaps, and things not built" |
 
 Headers say why a thing is as it is, often in the owner's words. Keep them true when you
 change the code, and write down there what the owner decides.
@@ -23,7 +25,9 @@ change the code, and write down there what the owner decides.
   ball near his feet, `playground/play/gameview.lua`. In the game's view the near end of
   the stadium is another: `playground/STADIUM.md`.)
 - **The ball never skips** and is never pulled to a man. After a change to how it is
-  received or carried, check how far it moves tick by tick.
+  received or carried, check how far it moves tick by tick
+  (`luajit tools/note_trace.lua notes/NAME MAN FROM TO` on a replay note where it happens;
+  `test/aim_spec.lua` counts skips through a match).
 - **Turning and pace are instant.** No acceleration or turning time. If running looks
   jerky, fix the animation.
 - **Sizes are locked:** pitch, goal, ball, footballer. CONTROL HIM and the 11 v 11 match
@@ -57,6 +61,11 @@ node --experimental-websocket tools/shot.mjs OUT.png "still=1&match=1&t=200"    
 
 The other specs and what each is for: README.md, "Checks".
 
+- `test/match_spec.lua` and `test/aim_spec.lua` take five to eight minutes each: give them
+  a long timeout, and run them one after the other.
+- The smoke run ends itself after 240 frames. If it never ends, a script error stopped the
+  frames being counted: run it under a time limit and read `playground/build/smoke.log`.
+
 - **One long match run at a time,** and `collectgarbage()` at least every 500 ticks in your
   own scripts: several at once have used up this machine's memory and crashed it.
 - **Read a test's own exit code,** not that of a `tail` or `grep` after it.
@@ -71,4 +80,7 @@ The other specs and what each is for: README.md, "Checks".
 - A device on iOS 27 is about 30 times slower over plain `http://`: serve over https
   (README.md, "Over https"). Rule this out before blaming a change for a slow device.
 - NOTE in a replay saves the owner's comment and the replay to `notes/` in the checkout
-  being served: `luajit tools/replay_note.lua notes/NAME`.
+  being served: `luajit tools/replay_note.lua notes/NAME`, and `tools/note_trace.lua` for
+  what happened in it. Look into a note before you change the match: a note made before a
+  change to the match's saved state can only be opened at the note's own commit
+  (README.md, "REPLAY NOTES").
