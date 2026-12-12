@@ -61,8 +61,14 @@ birds and an airship move in the streets.
   changes (`zoom.glide`).
 - **What is left out far away.** Men and the ball are not drawn once they are under a
   pixel; the 3D stadium, its fans, shadow, goals and grass once the ground is under 3
-  pixels across. From there the map's own pennant marks the ground (L5 to L8). The match
-  plays on either way (`zoom.leave`).
+  pixels across. The match plays on either way (`zoom.leave`).
+- **The way home.** A football marks the ground once the stadium under it is too small to
+  make out. It is one of the buttons' things, not the map's: the same size at every zoom.
+  A tap on it, or on the stadium, once the picture is past THE STREETS, does what
+  `RESET ZOOM` does. A pinch, a drag or a held finger there does not. The owner, 12 Dec
+  2026: "rather than a flag when zoomed out can we show a football. and pressing it (or the
+  stadium) when zoomed out beyond Streets view zooms back in to stadium (default view)".
+  `world/home.lua`.
 - **The moving things.** `world/life.lua` works out who is where from the place's
   `life.json`, a seed and the clock; `world/life_draw.lua` and `render/world_life.*` draw
   them on whole pixels of their level, from one small sheet of our own sprites. They are
@@ -75,6 +81,7 @@ birds and an airship move in the streets.
 | `playground/world/zoom.lua` | every rule of the world's zoom: the ladder, the glide, the stretch, which levels, what is held, what is left out. Pure Lua. **Start here** |
 | `playground/world/world.lua` | the engine's side: which place, fetching and dropping levels, what the render script and the moving things are told each frame |
 | `playground/world/loader.lua` | fetching a place's files, and making them one-byte textures |
+| `playground/world/home.lua` | the football over the ground, and what is a tap on it or on the stadium. Pure Lua |
 | `playground/world/life.lua` | the moving things: who moves, where each is at a time, which picture in what colour. Pure Lua |
 | `playground/world/life_draw.lua` | the moving things on the screen |
 | `playground/world/life_sheet.lua` | where each sprite is on the sheet (written by `tools/world/sprites.py`: do not edit) |
@@ -92,7 +99,7 @@ birds and an airship move in the streets.
 | `tools/world/sprites.py` | the moving things' sheet |
 | `tools/world/test_world.py`, `review.py` | checks of a painted place, and blown-up crops of it to look at |
 | `tools/world_shots.sh` | stills of the world from the streets to the globe |
-| `test/world_spec.lua`, `test/life_spec.lua`, `test/pinch_spec.lua` | the zoom's rules, the moving things, the pinch |
+| `test/world_spec.lua`, `test/life_spec.lua`, `test/pinch_spec.lua`, `test/home_spec.lua` | the zoom's rules, the moving things, the pinch, the tap that goes home |
 
 ## The contract between the tool and the game
 
@@ -224,6 +231,7 @@ reports, the world's share among them, to `notes/perf.log` in the checkout being
 luajit test/world_spec.lua           # the zoom's rules from play to the globe, phone and iPad windows, both VIEWs
 luajit test/life_spec.lua            # the moving things over Carrow Road's life.json, through time
 luajit test/pinch_spec.lua           # a pinch never jumps
+luajit test/home_spec.lua            # the football, and what is a tap on it
 .venv/bin/python tools/world/test_world.py playground/world/places/carrow_road   # the place against the contract
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # SMOKE WORLD and SMOKE LIFE lines
 tools/world_shots.sh OUT              # stills, from play to the globe (PLACE=carrow_road for the real place)

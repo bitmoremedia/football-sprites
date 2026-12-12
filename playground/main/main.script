@@ -734,6 +734,13 @@ local function hud(self)
 		.. self.gamepad.state .. tostring(self.gp_use)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 		.. tostring(self.world_on) .. tostring(beyond) .. tostring(caption) .. tostring(osm)
+	-- (THE WAY HOME, world/home.lua: where the football and the press on it are; told as it changes)
+	local hx, hy, hw, hh, far = match_mode.world_home(self)
+	local at = hx and ("%d %d %.1f %s"):format(hx, hy, hw, tostring(far)) or ""
+	if at ~= (self.home_told or "") then
+		self.home_told = at
+		msg.post("/hud#hud", "home", hx and { x = hx, y = hy, w = hw, h = hh, far = far == true } or {})
+	end
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
@@ -1325,6 +1332,8 @@ local function smoke_world(self)
 		print(("SMOKE WORLD zoomed out: zoom=%.1f (the ground at %.1f, the most %.0f) drawn=%s held=%s to_match=%s caption=%s"):format(self.game_zoom,
 			match_mode.ground_zoom(self), match_mode.zoom_out(self), tostring(drawn), held, tostring(beyond), tostring(match_mode.world_caption(self))))
 		assert(on and drawn and beyond and self.game_zoom > match_mode.ground_zoom(self), "zoomed out past the ground, the world is drawn and RESET ZOOM is there")
+		local hx, _, hw, _, far = match_mode.world_home(self)
+		assert(hx and hw < 1 and far and self.home_told ~= nil and self.home_told ~= "", "far out the football marks the ground, to be pressed")
 		assert(not require("world.world").seen().stadium, "at the limit the stadium is under a few pixels, and only the map's marker shows")
 		command(self, "to_match")
 	elseif f == self.smoke - 1 then

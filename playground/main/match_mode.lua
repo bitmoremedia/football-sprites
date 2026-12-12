@@ -522,6 +522,21 @@ function M.world_caption(self)
 	return world.caption()
 end
 
+--- THE WAY HOME (world/home.lua: the football over the ground, and the press on it or on the
+-- stadium): where the pitch's middle is on the screen and how big the stadium is there, in
+-- window pixels, and whether the picture is past the streets; nil in the ground and before
+-- the camera's aim has come to the pitch's middle (which is then the window's).
+function M.world_home(self)
+	local L, g = self.world_L, self.world_g
+	if not (L and L.z_l1 and g and M.beyond(self) and world.life().drawn) or zoom.glide(L, self.game_zoom or 1) < 1 then
+		return nil
+	end
+	local Wd, H = window.get_size()
+	local z = (self.game_zoom or 1) * g.k
+	local m = H > Wd and g.span_p * z / math.max(Wd, 1) or g.span_l * z / math.max(H, 1) -- (metres a window pixel, across)
+	return Wd / 2, H / 2, 2 * g.ox / m, 2 * g.oy / m * L.k, world.far()
+end
+
 --- What the world is doing, for the smoke run and play/perf.lua: whether it is on with its
 -- place in, whether it is drawn this frame, the levels held, its Lua seconds last frame
 function M.world_state()

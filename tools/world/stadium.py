@@ -15,8 +15,9 @@ hole never covers them.
 The game draws its 3D stadium at every zoom where it can be seen (the owner, 12 Dec 2026:
 "can we not just keep the stadium in its normal 3d view and just have the rest be 2d around
 it?"), so no level paints a stadium of its own: in L2 the footprint is the forecourt's
-paving as in L1 (clear), and in L3 and L4 it is paved too (pave). L5 to L8 have the pennant
-(common.marker), which shows once the 3D stadium is too small to draw.
+paving as in L1 (clear), and in L3 and L4 it is paved too (pave). L5 to L8 mark nothing
+either: the game draws a football over the ground once its stadium is too small to make out
+(playground/world/home.lua).
 """
 import math
 

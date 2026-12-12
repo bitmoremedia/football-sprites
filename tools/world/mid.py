@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from canvas import Canvas, Rng, dilate, distance, edge, erode, hash1, hash2, length, shift
-from common import coast_land, fbm, join_lines, marker, paint_sea, town_cluster, town_texture, value_noise
+from common import coast_land, fbm, join_lines, paint_sea, town_cluster, town_texture, value_noise
 from far import TEMPERATE, temperate_texture
 from geo import MPP, SIZE, pixel_centres_uv
 from kit import local_mask, put

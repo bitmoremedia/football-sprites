@@ -10,8 +10,7 @@ Checks of a painted place against the contract (place.py's header).
   to within one pixel of the coarser level;
 - every level is 2048 x 2048, 8-bit greyscale, and uses only colour numbers the palette
   defines; colour 0 (nothing) appears only in L8, and only outside the globe;
-- the middle of L2 to L4 is paving, under the game's 3D stadium (no painted one), of L5 to
-  L8 the marker;
+- the middle of L2 to L4 is paving, under the game's 3D stadium (no painted one);
 - place.json and life.json have what the contract says; life.json is under 300 kB;
 - every walk ends within 5 m of the forecourt's edge, and no polyline leaves its level's
   square by more than a metre.
@@ -153,14 +152,11 @@ def main():
     rr = np.hypot(xx + 0.5 - size / 2, yy + 0.5 - size / 2) * doc['levels'][7]['mpp']
     check(not ((a8 == 0) & (rr < R - 2 * doc['levels'][7]['mpp'])).any(), 'L8 has nothing only outside the globe')
     check(((a8 == 0) & (rr > R + 5 * doc['levels'][7]['mpp'])).mean() > 0.3, 'L8 has space round the globe')
-    # the middle: paving in L2 to L4 (the game's 3D stadium stands there), the marker in L5 to L8
+    # the middle: paving in L2 to L4 (the game's 3D stadium stands there)
     paved = [C('paving'), C('paving_dark')]
     for n in (1, 2, 3):
         mid = levels[n][1023:1025, 1023:1025]
         check(np.isin(mid, paved).all(), f'L{n + 1} is paved in the middle')
-    for n in (4, 5, 6, 7):
-        mid = levels[n][1012:1026, 1018:1032]
-        check((mid == C('marker')).any(), f'L{n + 1} has the marker in the middle')
 
     # ---- life.json
     path = os.path.join(place, doc['life'])
