@@ -1137,19 +1137,21 @@ beaten, control can still go to a goal-side man a long way off (seen once,
 
 Known gaps:
 
-- The ball never skips for the computer's outfield men (above). Not done
-  for the owner's own man in two cases: a ball that rolls into his feet from
-  behind is brought round from behind him (IT CATCHES HIM UP is the
-  computer's men's only), and one he takes on his body out of the air is
-  put at his feet at once. Nor for the keepers. Check with
+- The ball never skips for the computer's outfield men (above), nor for the
+  owner's own man taking it on his body out of the air (12 Dec 2026: his
+  foot brings it round from where it drops, over more ticks the further
+  that is, `dribble.steer_touch_step`; from behind him it skipped 1.5 to
+  1.9 m in a tick). Not done for the owner's own man: a ball that rolls
+  into his feet from behind is brought round from behind him (IT CATCHES
+  HIM UP is the computer's men's only). Check with
   `tools/note_trace.lua` before calling either fine.
 - The computer's man's foot may bring a ball in from his side by up to
   0.42 m more in a tick than it was rolling, and a ball alongside him too
   slow to reach his feet is touched on (0.41 m after 0.26 m in one replay).
   Shown to the owner as things to look for, not yet judged.
-- The net holds a ball across it, not up and down it: a rising or dipping
-  shot keeps most of that pace as it goes in. Its roof cords lean to a ball
-  far to one side.
+- The net's roof cords lean to a ball far to one side. (A rising shot is
+  held where it meets the back net: it climbs 1 cm up it, 4 cm for a steep
+  one, with `ball.net_drag_up` 9 since 12 Dec 2026; at 3 it was 6 and 17 cm.)
 - A replay's `LOW`, `SIDE`, `REVERSE` and `HIGH` cameras are flat, not
   perspective. Stepping back in the 11 v 11 match costs about 6 ms a frame
   on a desktop.

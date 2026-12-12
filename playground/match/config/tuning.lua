@@ -226,6 +226,8 @@ return {
 		["dribble.juggle_gravity"] = { 1, 40, 0.1 }, -- m/s^2
 		["dribble.steer_radius"] = { 0, 8, 0.01 }, -- m
 		["dribble.steer_touch_ticks"] = { 1, 60, 1 },
+		["dribble.steer_touch_step"] = { 0, 3, 0.01 },
+		["ball.net_drag_up"] = { 0, 60, 0.1 },
 		["dribble.juggle_touch"] = { 0, 2, 0.01 }, -- m
 		["dribble.juggle_volley"] = { 0.2, 2, 0.01 }, -- m
 		["dribble.juggle_rise"] = { 0.1, 4, 0.01 }, -- m

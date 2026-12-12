@@ -985,9 +985,11 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 	-- it rolls on through the net (net_slip): the piece that has hold of it
 	-- creeps after it, so it does not come all the way back. DOWN the net it
 	-- only rubs (net_drag, a share of that pace each second: it slides down
-	-- slower than it would fall); UP it, three times as hard: it has the net
-	-- to lift, so a bounce in the pocket is a small one. In the roof it is
-	-- held both ways across.
+	-- slower than it would fall); UP it, net_drag_up times as hard: it has the
+	-- net to lift, so a bounce in the pocket is a small one, and a rising shot
+	-- is held where it went in (at 3 times, a steep one climbed 0.65 m up the
+	-- back net before it fell; the owner, 12 Dec 2026, wanted the net to hold
+	-- it). In the roof it is held both ways across.
 	if not let_go then
 		local a, c, va, vc
 		if panel == 1 then
@@ -1021,7 +1023,7 @@ local function soft_net(state, b, bc, geom, r, g, gi, h)
 				vc = vc - pull * pull * uc * h * ((vc * uc > 0) and 1 or recoil)
 				b.net_gb = b.net_gb + slip * uc
 			else
-				local keep = 1 - (bc.net_drag or 0) * h * (vc > 0 and 3 or 1)
+				local keep = 1 - (bc.net_drag or 0) * h * (vc > 0 and (bc.net_drag_up or 3) or 1)
 				if keep < 0 then
 					keep = 0
 				end
