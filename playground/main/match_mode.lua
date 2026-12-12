@@ -10,8 +10,9 @@
 -- and the frames a second.)
 --
 -- Past a stadium's stands, the world beyond it (THE WORLD BEYOND THE STADIUM, below): with
--- it on, the match camera zooms on out to the globe, straightening to look straight down
--- on the way, and what is too small to see there is not drawn (the match plays on).
+-- it on, the match camera zooms on out to the globe, keeping its own angle, the 3D stadium
+-- drawn in it with the map flat round it, and what is too small to see there is not drawn
+-- (the match plays on).
 --
 -- It is called from main.script's own functions, so "#dolls" and the messages are that
 -- script's. self is that script's: the camera (yaw, pitch, game, game_zoom, cx, cy), the
@@ -144,7 +145,6 @@ for i = 1, stadium.CHUNKS do
 	CROWD[i] = "/stadium#crowd" .. i
 	MORE[i] = "/stadium#more" .. i
 end
-local FADE = vmath.vector4(1, 0, 0, 0) -- (the fans' fade: render/stadium.fp)
 local BUDGET = 0.002
 local HEIGHT_K = 0.75 -- (in the game's views a height is drawn up the screen at this much of it: play/gameview.lua)
 local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
@@ -273,8 +273,12 @@ end
 -- pictures from its streets to the planet, render/world.* on the ground past the stands).
 -- WORLD under MENU (self.world_on, main/main.script) has it on or off; off, everything is as
 -- it was before there was one. On, and its place in: the match camera's zoom goes on out to
--- the globe and glides to straight down on the way (world/zoom.lua, and the camera in
--- M.update), and what is too small to see is not drawn (WHAT IS LEFT OUT, below). The
+-- the globe (world/zoom.lua, and the camera in M.update). The owner, after trying it (12 Dec
+-- 2026): "can we not just keep the stadium in its normal 3d view and just have the rest be
+-- 2d around it?" So the camera never tips: only its aim glides to the pitch's middle; the 3D
+-- stadium, its fans, goals and grass are drawn until the ground is under zoom.STADIUM_PX
+-- pixels across; and the map is laid round it true-shaped on the screen (zoom.lua, THE MAP'S
+-- STRETCH). Men and the ball are not drawn under a pixel (zoom.leave). The
 -- moving things in it (world/life.lua, drawn by world/life_draw.lua) are given their frame
 -- right after the world's, and only once it is drawn and the streets or the town show: in
 -- play they cost nothing. What they cost is in the world's own figure (COST, play/perf.lua).
@@ -413,18 +417,6 @@ local function stadium_blocks(self, view, seen)
 		shown(self, CROWD[i], fans and ready[i] == true and in_view(view, c) and not (other and c.near))
 		shown(self, MORE[i], fans and whole == true)
 	end
-	-- (THE WORLD: far out, the fans go a pixel at a time, render/stadium.fp's fade, in 32 steps)
-	-- (never set until it is first under 1: a mesh given a constant of its own may be drawn in
-	-- another order, and with WORLD: OFF nothing is to change)
-	local fade = fans and math.floor(seen.fans_fade * 32 + 0.5) / 32 or 1
-	if fade ~= (self.stadium_fade or 1) then
-		self.stadium_fade = fade
-		FADE.x = fade
-		for i = 1, stadium.CHUNKS do
-			go.set(CROWD[i], "fade", FADE)
-			go.set(MORE[i], "fade", FADE)
-		end
-	end
 end
 
 local function stadium_off(self)
@@ -435,7 +427,7 @@ local function stadium_off(self)
 		msg.post(url, "disable")
 	end
 	if self then
-		self.stadium_shown, self.stadium_fade = {}, nil
+		self.stadium_shown = {}
 		for i = 1, stadium.CHUNKS do
 			shown(self, CROWD[i], false)
 			shown(self, MORE[i], false)
@@ -886,18 +878,15 @@ function M.update(self, dt, tools)
 		self.cross_wide = was + (wide - was) * rate
 		z = z * self.cross_wide
 		-- THE GLIDE (world/zoom.lua): with the world on, from the whole ground out to L1 the
-		-- camera straightens to look straight down, unstretches and aims at the pitch's middle
+		-- camera's aim goes from the ball to the pitch's middle. It never tips: the owner,
+		-- "keep the stadium in its normal 3d view and just have the rest be 2d around it"
 		local t = world.active() and zoom.glide(ladder, (self.game_zoom or 1) * self.cross_wide) or 0
-		local deep
 		if t > 0 then
-			local pitch
-			pitch, stretch, deep = zoom.camera(ladder, t)
 			ax, ay = self.cx * (1 - t), self.cy * (1 - t)
-			view = tools.view_matrix(self.yaw, -pitch, 0, 0, ax, ay, 0)
-		else
-			view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, self.cx, self.cy, 0)
-			stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
 		end
+		view = tools.view_matrix(self.yaw, one and -gameview.figure or self.pitch, 0, 0, ax, ay, 0)
+		stretch = one and 1 or gameview.stretch
+		local deep = one and gameview.depth or 1
 		if H > Wd then
 			half_w = v.portrait_span_m * z / 2
 			half_h = half_w * H / math.max(Wd, 1) / deep
@@ -915,7 +904,9 @@ function M.update(self, dt, tools)
 		msg.post("@render:", "camera", { view = view, span = span })
 	end
 	-- the world, now the camera is set, and what it says is too small to draw
-	world.frame(view, span, across, stretch, Wd, H)
+	-- (the map's stretch: the game's view's, in a replay's free cameras too, so that the map
+	-- does not move as one starts)
+	world.frame(view, span, across, stretch, Wd, H, ladder.k)
 	-- THE MOVING THINGS (world/life.lua, world/life_draw.lua), after the world's own, given
 	-- world.life(): the place, its life.json, the ground in the picture, how much L1 to L3
 	-- show, a clock and the kits. Nothing is done in play, where the world is not drawn.

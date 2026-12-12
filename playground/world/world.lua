@@ -21,6 +21,13 @@
 -- Nothing is made a frame: the tables here are kept and their numbers changed, and the
 -- render script is told only when something has changed.
 --
+-- THE STADIUM STAYS 3D. The owner, after trying it (12 Dec 2026): "can we not just keep the
+-- stadium in its normal 3d view and just have the rest be 2d around it?" So the camera
+-- keeps its VIEW's angle at every zoom, the 3D stadium is drawn whole until it is under
+-- zoom.STADIUM_PX pixels across, and the map round it is laid on the ground stretched along
+-- the pitch by 1 / k so that it is true-shaped on the screen (zoom.lua, THE MAP'S STRETCH):
+-- the render script is told k with the hole, and the moving things are given it.
+--
 -- THE MOVING THINGS (world/life.lua, world/life_draw.lua): M.life() is what they are given,
 -- after the world's own frame (main/match_mode.lua calls their update). M.clock_at holds the
 -- world's clock still, for stills (tools/shot.mjs wt = SECONDS).
@@ -42,10 +49,10 @@ local W = nil -- the world while it is on in a match (nil: none)
 local PALETTES = {}
 
 -- (kept, and changed in place every frame)
-local MAT, R, V, SL, HAVE, WANT, HELD, WEIGHT = {}, {}, {}, {}, {}, {}, {}, {}
-local SEEN = { men = true, ball = true, fans = true, fans_fade = 1, stadium = true }
+local MAT, R, RM, V, SL, HAVE, WANT, HELD, WEIGHT = {}, {}, {}, {}, {}, {}, {}, {}, {}
+local SEEN = { men = true, ball = true, fans = true, stadium = true }
 local L = {}
-local MSG = { on = false, hx = 0, hy = 0, f1 = 0, f2 = 0, f3 = 1, f4 = 0, b1 = 0, b2 = 0, b3 = 1, b4 = 0, alpha = 0, past = -1, star = 1 }
+local MSG = { on = false, hx = 0, hy = 0, k = 1, f1 = 0, f2 = 0, f3 = 1, f4 = 0, b1 = 0, b2 = 0, b3 = 1, b4 = 0, alpha = 0, past = -1, star = 1 }
 local SENT = { on = false }
 local OFF = { on = false }
 
@@ -55,16 +62,18 @@ local OFF = { on = false }
 --   life      its life.json, as a Lua table: fetched once L1 has arrived (nil until then,
 --             or if the place has none)
 --   to_world  function(u, v): a place's real metres on the pitch's axes as this world's x, y
---   scale     this world's metres a real metre
---   rect      the ground in the picture now: x0, y0, x1, y1 (this world's metres)
+--             (y stretched by 1 / k: zoom.lua, THE MAP'S STRETCH)
+--   scale     this world's metres a real metre, across the pitch
+--   k         the map's stretch: along the pitch a real metre is scale / k of this world's
+--   rect      the ground in the picture now: x0, y0, x1, y1 (this world's metres, on the ground)
 --   shows     how much each of L1, L2 and L3 shows now (0 to 1): shows[1] .. shows[3]
---   pixel     this world's metres a screen pixel, on the ground
+--   pixel     this world's metres a screen pixel across the pitch (map metres a pixel)
 --   drawn     whether the world is drawn this frame at all (false in play, inside the ground)
 --   clock     seconds since the world began, going on through replays and pauses (or
 --             clock_at, held, for stills)
 --   kits      the two sides' colours: home and away (main/match_mode.lua KITS: shirt,
 --             shorts, ...), for fans walking to the ground
-local LIFE = { rect = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 }, shows = { 0, 0, 0 }, pixel = 1, drawn = false, clock = 0, scale = 1 }
+local LIFE = { rect = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 }, shows = { 0, 0, 0 }, pixel = 1, drawn = false, clock = 0, scale = 1, k = 1 }
 
 local said = {}
 local function say_once(key, text)
@@ -241,7 +250,7 @@ local function fetch_place(w, at)
 		LIFE.place, LIFE.scale = place, w.P.s
 		local P = w.P
 		LIFE.to_world = function(u, v)
-			return zoom.to_world(P, u, v)
+			return zoom.to_world(P, u, v, LIFE.k)
 		end
 		loader.say(("WORLD %s: %d levels, %.4f of this world's metres a real one"):format(name, P.n, P.s))
 		fetch_palette(w)
@@ -284,7 +293,7 @@ end
 function M.stop()
 	local w = W
 	W = nil
-	SEEN.men, SEEN.ball, SEEN.fans, SEEN.fans_fade, SEEN.stadium = true, true, true, 1, true
+	SEEN.men, SEEN.ball, SEEN.fans, SEEN.stadium = true, true, true, true
 	LIFE.drawn = false
 	if w then
 		if w.state == "ready" then
@@ -365,11 +374,13 @@ local function off()
 end
 
 --- Each frame, once the camera is set: view (its matrix), span, across, stretch as the
--- render script is told them, in a Wpx x Hpx window
-function M.frame(view, span, across, stretch, Wpx, Hpx)
+-- render script is told them, in a Wpx x Hpx window; k the map's stretch (zoom.k: the game's
+-- view's, in a replay too)
+function M.frame(view, span, across, stretch, Wpx, Hpx, k)
 	local w = W
+	LIFE.k = k or 1
 	if not (w and w.state == "ready") then
-		SEEN.men, SEEN.ball, SEEN.fans, SEEN.fans_fade, SEEN.stadium = true, true, true, 1, true
+		SEEN.men, SEEN.ball, SEEN.fans, SEEN.stadium = true, true, true, true
 		LIFE.drawn = false
 		if w then
 			off()
@@ -385,7 +396,7 @@ function M.frame(view, span, across, stretch, Wpx, Hpx)
 	local fw, fh = zoom.frustum(Wpx, Hpx, span, across, stretch)
 	LIFE.clock = M.clock_at or (began - w.began)
 	if not zoom.ground_rect(m, fw, fh, R) then
-		SEEN.men, SEEN.ball, SEEN.fans, SEEN.fans_fade, SEEN.stadium = true, true, true, 1, true
+		SEEN.men, SEEN.ball, SEEN.fans, SEEN.stadium = true, true, true, true
 		LIFE.drawn = false
 		off()
 		M.ms = now() - began
@@ -395,13 +406,13 @@ function M.frame(view, span, across, stretch, Wpx, Hpx)
 	-- (in play, all inside the grass's hole, with L1 and L2 held or on their way: no more to do)
 	if R.x0 > -w.hx and R.x1 < w.hx and R.y0 > -w.hy and R.y1 < w.hy and SENT.on == false
 		and (w.levels[1].tex or w.levels[1].fetching or w.levels[1].bytes) and (w.levels[2].tex or w.levels[2].fetching or w.levels[2].bytes) then
-		SEEN.men, SEEN.ball, SEEN.fans, SEEN.fans_fade, SEEN.stadium = true, true, true, 1, true
+		SEEN.men, SEEN.ball, SEEN.fans, SEEN.stadium = true, true, true, true
 		LIFE.drawn = false
 		make_one(w)
 		M.ms = now() - began
 		return
 	end
-	zoom.view(V, P, R, Wpx, Hpx)
+	zoom.view(V, P, zoom.to_map(R, LIFE.k, RM), Wpx, Hpx)
 	zoom.leave(2 * fw / Wpx, w.man, w.ball, 2 * w.ox, SEEN)
 	local drawn = not (SEEN.stadium and zoom.inside(R, w.rects, #w.rects))
 	-- the levels: fetched, made, read and dropped
@@ -443,7 +454,7 @@ function M.frame(view, span, across, stretch, Wpx, Hpx)
 	end
 	-- what the render script is told (only when it changes)
 	MSG.on = drawn
-	MSG.hx, MSG.hy = SEEN.stadium and w.hx or 0, SEEN.stadium and w.hy or 0
+	MSG.hx, MSG.hy, MSG.k = SEEN.stadium and w.hx or 0, SEEN.stadium and w.hy or 0, LIFE.k
 	local l = SL.fine and P.levels[SL.fine]
 	if l then
 		MSG.f1, MSG.f2, MSG.f3, MSG.f4 = l.x0, l.y0, l.texel, w.levels[SL.fine].n

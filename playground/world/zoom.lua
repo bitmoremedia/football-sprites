@@ -11,26 +11,47 @@
 --
 -- What is drawn, and the owner's words for it (12 Dec 2026):
 --   - "to the planet": the limit of zoom is the globe (12,742 km) on the screen's short
---     side with a little to spare (GLOBE_SPARE). With no world, the limit is today's.
---   - "the camera straightens to look straight down as it zooms out": from the whole ground
---     filling the screen out to L1 filling it, the match camera's angle glides to straight
---     down, its stretch to 1 and its aim from the ball to the middle of the pitch (glide,
---     camera). Past that it only zooms. A replay's free cameras are not glided.
+--     side, on the map as the screen shows it, with a little to spare (GLOBE_SPARE). With
+--     no world, the limit is today's.
+--   - "can we not just keep the stadium in its normal 3d view and just have the rest be 2d
+--     around it?" (after trying it on a device: "the weird switch we do between 3d and 2d for
+--     the stadium feels off"). This replaced their first answers, a camera that straightened
+--     to look straight down and a 3D stadium that gave way to a painted one. So:
+--       - the match camera never tips: at every zoom it keeps its VIEW's own angle and
+--         stretch (ONE CAMERA and MAP). Only its aim glides, from the ball to the middle of
+--         the pitch, between the whole ground filling the screen and L1 filling it (glide);
+--       - the map is drawn true-shaped on the screen around it: it lies on the ground under
+--         the camera, but stretched along the pitch by 1 / K (THE MAP'S STRETCH, below), so
+--         that a square of the map is a square on the screen. The stadium stays where it is
+--         on the ground, in 3D;
+--       - the 3D stadium is drawn, whole, with its fans, its goals and its grass, for as long
+--         as it can be seen: until the whole ground is under STADIUM_PX screen pixels across.
+--         Past that only the map's own marker for it shows (L5 to L8).
 --   - "about half as chunky as the reference: 1 to 3 screen pixels": two levels are read
 --     for a pixel, the one that covers the screen and the finer one inside it, which shows
 --     whole while its pixels are a screen pixel or more (FULL) and fades out by GONE of one,
 --     so nothing shimmers (view). Where a level has nothing (0), and beyond the last: space.
---   - "men, ball and fans are not drawn once smaller than a pixel; from the town level out
---     the 3D stadium gives way to a small flat picture" (leave): the match plays on.
+--   - "men and ball are not drawn once smaller than a pixel" (leave): the match plays on.
+--
+-- THE MAP'S STRETCH. The game's view draws a metre of ground along the pitch K of a metre up
+-- the screen, where K = sin(how far down it looks) x its stretch (k, from the VIEW: about
+-- 0.66 in ONE CAMERA, 1 in MAP). So the map is laid on the ground 1 / K as long along the
+-- pitch as it is across: a place's real u, v is this world's x = -u s, y = -v s / K
+-- (to_world), and a level's pixel is texel across and texel / K along. Every sum here on the
+-- map (which levels, their fades, the limit) is done in MAP METRES: this world's metres
+-- across, and K of them along (to_map), where it is true-shaped; the hole for the stadium,
+-- and what the camera sees of the ground (ground_rect), stay on the ground. A replay's free
+-- cameras use the game's view's K too, so the map does not move as a replay starts (they
+-- see it stretched: accepted).
+--
 -- Levels are fetched as the zoom comes near them and dropped as it leaves (plan); while one
 -- has not arrived, the nearest held one is drawn in its place (slots).
 local M = {}
 
 M.FULL, M.GONE = 1.0, 0.6       -- screen pixels a texel: the finer level shows whole at FULL, none by GONE
 M.SEAM = 0.15                   -- and none, besides, by the time the screen is as far across as the level after it (see view)
-M.MAN_PX = 1.0                  -- a man (his height), the ball (across) and the fans: not drawn under this many screen pixels
-M.FANS_PX = 2.0                 -- the fans go a pixel at a time from when a man is this many down to MAN_PX (they are a lot of colour: all at once shows)
-M.STADIUM_PX = 24               -- the 3D stadium, its shadow, the goals and the grass: not drawn once the ground is under this many across
+M.MAN_PX = 1.0                  -- a man (his height) and the ball (across): not drawn under this many screen pixels
+M.STADIUM_PX = 3                -- the 3D stadium, its fans, its shadow, the goals and the grass: drawn until the ground is under this many across
 M.GLOBE_M, M.GLOBE_SPARE = 12742000, 1.1 -- the Earth across (real metres), and how much of the screen's short side it is at the limit (1/1.1)
 M.GAIN = 3.0                    -- past L1 a pinch, the wheel or a ZOOM button goes this many times as far (gain)
 M.BACK_S = 1.5                  -- RESET ZOOM: seconds to glide back to the default zoom
@@ -51,10 +72,11 @@ local function smooth(a, b, x)
 end
 M.smooth = smooth
 
---- A place (place.json, decoded) in this world's metres, for a pitch half_w wide (this
--- world's metres: play/match.lua's pitch). Each level: across, texel (metres a pixel), n
--- (pixels across), x0, y0 (its first pixel's corner: the game's view has the picture's top
--- at -y and its left at +x), caption, osm (its picture is from OpenStreetMap)
+--- A place (place.json, decoded) in map metres, for a pitch half_w wide (this world's
+-- metres: play/match.lua's pitch). Each level: across, texel (metres a pixel), n (pixels
+-- across), x0, y0 (its first pixel's corner: the game's view has the picture's top at -y
+-- and its left at +x), caption, osm (its picture is from OpenStreetMap). footprint:
+-- place.json's (paved in L1 to L4, under the 3D stadium), as a map rectangle
 function M.place(place, half_w)
 	local s = 2 * half_w / place.pitch.width
 	local n = place.size or 2048
@@ -67,13 +89,25 @@ function M.place(place, half_w)
 	local function rect(r)
 		return r and { x0 = -r.u[2] * s, x1 = -r.u[1] * s, y0 = -r.v[2] * s, y1 = -r.v[1] * s }
 	end
-	P.footprint, P.icon = rect(place.footprint), rect(place.icon)
+	P.footprint = rect(place.footprint)
 	return P
 end
 
---- A place's real u, v (metres) as this world's x, y
-function M.to_world(P, u, v)
-	return -u * P.s, -v * P.s
+--- How much of a ground metre along the pitch the game's view draws up the screen, for a
+-- camera looking pitch degrees down, drawn stretch times taller (THE MAP'S STRETCH)
+function M.k(pitch, stretch)
+	return math.sin(math.rad(pitch)) * (stretch or 1)
+end
+
+--- A place's real u, v (metres) as this world's x, y, the map stretched along by 1 / k
+function M.to_world(P, u, v, k)
+	return -u * P.s, -v * P.s / (k or 1)
+end
+
+--- The ground r (ground_rect's) in map metres, into o: x as it is, y times k
+function M.to_map(r, k, o)
+	o.x0, o.x1, o.y0, o.y1 = r.x0, r.x1, r.y0 * k, r.y1 * k
+	return o
 end
 
 --- The camera's picture as render/playground.render_script fits it to a W x H window: half
@@ -123,8 +157,11 @@ end
 -- (the limit with no world), ox, oy (half the ground across and along, this world's
 -- metres) }; P the place, or nil.
 --   z_ground  the whole ground fills the screen
---   z_l1      L1 fills it (the camera straight down): the glide is between the two
+--   z_l1      L1 fills it: the aim's glide is between the two
 --   z_most    the limit of zoom: the globe, or today's with no place
+--   k         the map's stretch (THE MAP'S STRETCH)
+-- (The camera's own metres are map metres: a camera metre up the screen is 1 / k of ground,
+-- and that is k x 1 / k = 1 of the map. So the short side holds sm x z of the map.)
 function M.ladder(L, W, H, g, P)
 	local portrait = H > W
 	local sm = (portrait and g.span_p or g.span_l) * g.k -- (metres of the camera's own along the screen's short side, a zoom of 1)
@@ -137,7 +174,7 @@ function M.ladder(L, W, H, g, P)
 		hh = sm / 2 / deep0
 		hw = sm / 2 * W / H
 	end
-	L.W, L.H, L.pitch0, L.stretch0, L.one = W, H, g.pitch0, g.stretch0, g.one == true
+	L.W, L.H, L.pitch0, L.stretch0, L.one, L.k = W, H, g.pitch0, g.stretch0, g.one == true, deep0
 	L.z_ground = math.max(g.ox / hw, g.oy / hh)
 	L.z_today = g.today
 	if P then
@@ -158,19 +195,10 @@ local function between(L, z)
 	return math.min(1, math.log(z / L.z_ground) / math.log(L.z_l1 / L.z_ground))
 end
 
---- How far through the camera's glide a zoom is: 0 up to the whole ground, 1 from L1 out
+--- How far the camera's aim has glided from the ball to the middle of the pitch at zoom z:
+-- 0 up to the whole ground, 1 from L1 out. (Its angle and stretch never change.)
 function M.glide(L, z)
 	return smooth(0, 1, between(L, z))
-end
-
---- The match camera t of the way through its glide: how far down it looks (degrees), its
--- stretch, and deep (how much of a step up the ground is drawn up the screen). VIEW: MAP
--- keeps the ground a map the whole way (stretch 1 / sine); ONE CAMERA keeps 1.
-function M.camera(L, t)
-	local pitch = L.pitch0 + (90 - L.pitch0) * t
-	local s = math.sin(math.rad(pitch))
-	local stretch = L.one and 1 or 1 / s
-	return pitch, stretch, stretch * s
 end
 
 --- What a pinch, the wheel or a ZOOM button's factor is raised to at zoom z: 1 up to the
@@ -185,13 +213,13 @@ function M.limit(L)
 	return L.z_most
 end
 
---- WHICH LEVELS: for the ground r (ground_rect's) seen in a W x H window, into V:
+--- WHICH LEVELS: for the map r (to_map's, of ground_rect's) seen in a W x H window, into V:
 --   b, f     the level read under the whole picture (the base) and the finer one inside it
 --   alpha    how much of the finer one shows (0 to 1), where it has something
 --   c        the smallest level whose square holds everything the camera sees
 --   p        where the zoom is on the ladder, as a level (b = ceil(p) but 2 to 8): the
 --            levels held are counted from it (plan)
---   gm       this world's metres a screen pixel, on the ground (the coarser way)
+--   gm       map metres a screen pixel (the same both ways: the map is true-shaped)
 --   caption, osm   what is on the screen, and whether it is OpenStreetMap's
 -- The base is the coarser of (a) the one that covers the screen (c) and (b) the one after
 -- the finest whose pixels are GONE of a screen pixel or more; so the finer is shown from
@@ -302,14 +330,13 @@ end
 --- WHAT IS LEFT OUT (the owner agreed: a change to the drawing only, the match plays on).
 -- pxm: this world's metres a screen pixel, in the camera's own plane; man, ball, ground:
 -- a man's height, the ball's width, the ground's width (this world's metres). Into o: men,
--- ball, fans, stadium (true: drawn)
+-- ball, fans, stadium (true: drawn). The fans are drawn with the stadium, whatever their
+-- size: they are its stands' colour, which would go grey without them.
 function M.leave(pxm, man, ball, ground, o)
 	o.men = man / pxm >= M.MAN_PX
 	o.ball = ball / pxm >= M.MAN_PX
-	-- (the fans go a pixel at a time, between FANS_PX and MAN_PX: render/stadium.fp)
-	o.fans_fade = smooth(M.MAN_PX, M.FANS_PX, man / pxm)
-	o.fans = o.fans_fade > 0
 	o.stadium = ground / pxm >= M.STADIUM_PX
+	o.fans = o.stadium
 	return o
 end
 

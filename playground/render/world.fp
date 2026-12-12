@@ -11,6 +11,11 @@
 // grass is (the stands then hide the world wherever they stand); with no hole (hole.x 0)
 // the whole picture is the world.
 //
+// The map is true-shaped on the screen (world/zoom.lua, THE MAP'S STRETCH): the camera draws
+// a metre of ground along the pitch hole.z of a metre up the screen, so the level is read at
+// the ground's place with y times hole.z (map metres). The hole stays on the ground, where
+// the 3D stadium is.
+//
 // A texel is drawn as a hard-edged square whatever the zoom, so that all of them come out
 // the same size: only where one texel meets the next is it smoothed, over about a pixel,
 // into the texel across that edge (to the side, below or above, and the corner one). So a
@@ -28,7 +33,7 @@ uniform lowp sampler2D palette;
 
 uniform fs_uniforms
 {
-    highp vec4 hole;    // half its size across (x) and along (y), about the middle of the pitch (0: no hole)
+    highp vec4 hole;    // half its size across (x) and along (y), about the middle of the pitch (0: no hole); z: the map's stretch, k
     highp vec4 fine_at; // a level's top left corner as the game's view sees it (+x, -y), metres a texel, texels across (0: none)
     highp vec4 base_at;
     highp vec4 look;    // x: how much of fine shows; y: past the base, -1 space, or land's colour number (0: a plain one); z: seconds; w: a star's size in pixels
@@ -113,17 +118,19 @@ vec3 space()
 
 void main()
 {
-    // (worked out here, before anything is left out, where every pixel of four has it)
-    highp vec2 px = fwidth(var_at);
+    // (the map's place: y times k. Worked out here, before anything is left out, where
+    // every pixel of four has it)
+    highp vec2 at = vec2(var_at.x, var_at.y * hole.z);
+    highp vec2 px = fwidth(at);
     if (hole.x > 0.0 && abs(var_at.x) < hole.x && abs(var_at.y) < hole.y) {
         discard;
     }
     vec4 col = vec4(0.0);
     if (look.x > 0.0) {
-        col = read(fine, fine_at, var_at, px) * look.x;
+        col = read(fine, fine_at, at, px) * look.x;
     }
     if (col.a < 0.999 && base_at.w > 0.0) {
-        col += read(base, base_at, var_at, px) * (1.0 - col.a);
+        col += read(base, base_at, at, px) * (1.0 - col.a);
     }
     if (col.a < 0.999) {
         vec3 past = look.y < 0.0 ? space() : (look.y > 0.5 ? texelFetch(palette, ivec2(int(look.y + 0.5), 0), 0).rgb : LAND);

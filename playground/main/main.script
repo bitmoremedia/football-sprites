@@ -1311,6 +1311,9 @@ local function smoke_world(self)
 		print(("SMOKE LIFE at the streets: zoom=%.2f shows=%.2f,%.2f on=%s drawn=%d of %d, %.3f ms"):format(self.game_zoom, L.shows[1], L.shows[2],
 			tostring(life_on), shown, n, ms))
 		assert(life_on and shown > 0 and n <= require("world.life").CAP, "the moving things are drawn out at the streets")
+		local seen = require("world.world").seen()
+		print(("SMOKE WORLD at the streets: stadium=%s fans=%s men=%s"):format(tostring(seen.stadium), tostring(seen.fans), tostring(seen.men)))
+		assert(seen.stadium and seen.fans, "the 3D stadium and its fans are drawn at the streets")
 		self.game_zoom = self.smoke_zoom
 	elseif f == 24 then
 		self.smoke_zoom = self.game_zoom or 1
@@ -1322,6 +1325,7 @@ local function smoke_world(self)
 		print(("SMOKE WORLD zoomed out: zoom=%.1f (the ground at %.1f, the most %.0f) drawn=%s held=%s to_match=%s caption=%s"):format(self.game_zoom,
 			match_mode.ground_zoom(self), match_mode.zoom_out(self), tostring(drawn), held, tostring(beyond), tostring(match_mode.world_caption(self))))
 		assert(on and drawn and beyond and self.game_zoom > match_mode.ground_zoom(self), "zoomed out past the ground, the world is drawn and RESET ZOOM is there")
+		assert(not require("world.world").seen().stadium, "at the limit the stadium is under a few pixels, and only the map's marker shows")
 		command(self, "to_match")
 	elseif f == self.smoke - 1 then
 		local on, drawn = match_mode.world_state()

@@ -1,11 +1,16 @@
 -- The world beyond the stadium's zoom (playground/world/zoom.lua): every rule about it, run
 -- through the whole range of zoom in small steps, for windows of a phone's and an iPad's
 -- sizes on their sides and upright, and a square one, in both VIEWs:
---   - no jump in the camera's angle, stretch or aim, nor in how much any level shows;
---   - the angle only straightens and the aim only closes on the pitch's middle as it goes out;
+--   - the camera never tips: its angle and stretch are its VIEW's at every zoom (the owner:
+--     "keep the stadium in its normal 3d view and just have the rest be 2d around it");
+--   - a square of the map is a square on the screen, through the camera's own sums;
+--   - no jump in the aim, nor in how much any level shows; the aim only closes on the
+--     pitch's middle as it goes out;
 --   - the level under the whole picture covers all of it, and only two are read;
+--   - the ground found in the picture (rect) holds all that the camera sees;
 --   - the limit of zoom shows the whole globe;
---   - what is left out (men, ball, fans, stadium) goes once, where it should, and comes back;
+--   - the stadium is drawn wherever it is STADIUM_PX across or more, men and the ball while a
+--     pixel or more; each goes once, far out, and does not come back;
 --   - never more than four levels held, however the zoom is moved;
 --   - and the place's cleared forecourt (place.json's footprint) holds every ground of
 --     play/grounds.lua, in both of play/stadium.lua's views, as main/match_mode.lua builds them.
@@ -62,18 +67,15 @@ local function view_matrix(m, yaw, pitch, cx, cy)
 end
 
 -- what main/match_mode.lua does with a game zoom z: the camera and the ground in the picture
-local M12, R = {}, {}
+local M12, R, RM = {}, {}, {}
 local function shoot(L, W, H, z, one, cx, cy, active)
 	local t = active and zoom.glide(L, z) or 0
-	local pitch, stretch, deep
 	local ax, ay = cx, cy
 	if t > 0 then
-		pitch, stretch, deep = zoom.camera(L, t)
 		ax, ay = cx * (1 - t), cy * (1 - t)
-	else
-		pitch = one and gameview.figure or gameview.pitch
-		stretch, deep = one and 1 or gameview.stretch, one and gameview.depth or 1
 	end
+	local pitch = one and gameview.figure or gameview.pitch
+	local stretch = one and 1 or gameview.stretch
 	view_matrix(M12, 180, -pitch, ax, ay)
 	local span, across
 	if H > W then
@@ -83,7 +85,18 @@ local function shoot(L, W, H, z, one, cx, cy, active)
 	end
 	local fw, fh = zoom.frustum(W, H, span, across, stretch)
 	local ok = zoom.ground_rect(M12, fw, fh, R)
+	zoom.to_map(R, L.k, RM)
 	return ok, t, pitch, stretch, ax, ay, fw, fh
+end
+
+-- where a point of the ground (x, y) is on the screen, in pixels from its middle, as the
+-- render script draws it: the camera's view matrix (M12), then its frustum (fw, fh)
+local function on_screen(x, y, fw, fh, W, H)
+	local m = M12
+	-- (the twelve numbers are the view matrix's first three rows, as ground_rect reads them)
+	local cx = m[1] * x + m[2] * y + m[4]
+	local cy = m[5] * x + m[6] * y + m[8]
+	return cx / fw * W / 2, cy / fh * H / 2
 end
 
 -- WINDOWS: a phone's and an iPad's (in their pixels), on their sides and upright; a square one; a desk's
@@ -140,10 +153,14 @@ each_place(function(name, place)
 			end
 			-- (the frame is all of it that stands on the ground: the boards, the stands, the shell.
 			-- Its `outer` is more, a box the same both ends, where the near end is deeper)
-			-- (this world's x, y to the place's u, v: u = -x / s, v = -y / s)
-			local u0, u1, v0, v1 = -x1 / P.s, -x0 / P.s, -y1 / P.s, -y0 / P.s
-			check(u0 >= fp.u[1] and u1 <= fp.u[2] and v0 >= fp.v[1] and v1 <= fp.v[2],
-				("%s: the footprint u %s..%s v %s..%s holds %s (%s view): u %.1f..%.1f v %.1f..%.1f"):format(name, fp.u[1], fp.u[2], fp.v[1], fp.v[2], g[1], view, u0, u1, v0, v1))
+			-- (this world's x, y to the place's u, v: u = -x / s, v = -y k / s, for each VIEW's k:
+			-- MAP's, 1, is the most; ONE CAMERA's forecourt reaches half as far again past the stands)
+			for _, kv in ipairs({ { "ONE CAMERA", zoom.k(gameview.figure, 1) }, { "MAP", zoom.k(gameview.pitch, gameview.stretch) } }) do
+				local k = kv[2]
+				local u0, u1, v0, v1 = -x1 / P.s, -x0 / P.s, -y1 * k / P.s, -y0 * k / P.s
+				check(u0 >= fp.u[1] and u1 <= fp.u[2] and v0 >= fp.v[1] and v1 <= fp.v[2],
+					("%s: the footprint u %s..%s v %s..%s holds %s (%s ground, %s): u %.1f..%.1f v %.1f..%.1f"):format(name, fp.u[1], fp.u[2], fp.v[1], fp.v[2], g[1], view, kv[1], u0, u1, v0, v1))
+			end
 		end
 	end
 
@@ -171,11 +188,56 @@ each_place(function(name, place)
 					if not check(ok, tag .. ": the camera looks down at the ground at zoom " .. z) then
 						break
 					end
-					zoom.view(V, P, R, W, H)
+					zoom.view(V, P, RM, W, H)
 					zoom.weights(V, P.n, w1)
+					-- the camera never tips
+					check(pitch == (one and gameview.figure or gameview.pitch) and stretch == (one and 1 or gameview.stretch), tag .. ": the camera's angle and stretch are its VIEW's")
+					-- a square of the map is a square on the screen: 100 real metres each way about
+					-- a point, through to_world, the camera and its frustum
+					if steps % 25 == 0 then
+						local u0, v0 = 37, -52
+						local d = 100 * math.max(1, z / 30)
+						local ax0, ay0 = zoom.to_world(P, u0, v0, L.k)
+						local ax1, ay1 = zoom.to_world(P, u0 + d, v0, L.k)
+						local ax2, ay2 = zoom.to_world(P, u0, v0 + d, L.k)
+						local sx0, sy0 = on_screen(ax0, ay0, fw, fh, W, H)
+						local sx1, sy1 = on_screen(ax1, ay1, fw, fh, W, H)
+						local sx2, sy2 = on_screen(ax2, ay2, fw, fh, W, H)
+						local across, along = math.sqrt((sx1 - sx0) ^ 2 + (sy1 - sy0) ^ 2), math.sqrt((sx2 - sx0) ^ 2 + (sy2 - sy0) ^ 2)
+						local dot = (sx1 - sx0) * (sx2 - sx0) + (sy1 - sy0) * (sy2 - sy0)
+						check(math.abs(across / along - 1) < 1e-9 and math.abs(dot) < 1e-9 * across * along,
+							("%s: a square of the map is square on the screen (%.6f, at zoom %.2f)"):format(tag, across / along, z))
+						-- (and a map metre is as many screen pixels as view says: gm)
+						check(math.abs(across / (d * P.s) * V.gm - 1) < 1e-6, ("%s: the map's metres a pixel are view's (zoom %.2f)"):format(tag, z))
+						-- rect holds all that the camera sees: every point of a grid on the screen is on the ground inside it
+						local a11, a12 = on_screen(1, 0, fw, fh, W, H)
+						local b0x, b0y = on_screen(0, 0, fw, fh, W, H)
+						local a21, a22 = on_screen(0, 1, fw, fh, W, H)
+						a11, a12, a21, a22 = a11 - b0x, a12 - b0y, a21 - b0x, a22 - b0y
+						local det = a11 * a22 - a21 * a12
+						local inside = true
+						for gx = -1, 1, 0.25 do
+							for gy = -1, 1, 0.25 do
+								local px, py = gx * W / 2 - b0x, gy * H / 2 - b0y
+								local x = (px * a22 - py * a21) / det
+								local y = (a11 * py - a12 * px) / det
+								local e = 1e-6 * (R.x1 - R.x0 + R.y1 - R.y0)
+								if x < R.x0 - e or x > R.x1 + e or y < R.y0 - e or y > R.y1 + e then
+									inside = false
+								end
+							end
+						end
+						check(inside, ("%s: rect holds everything the camera sees (zoom %.2f)"):format(tag, z))
+						-- the stadium drawn wherever it is STADIUM_PX across or more
+						local s0 = on_screen(-st.outer[1], 0, fw, fh, W, H)
+						local s1 = on_screen(st.outer[1], 0, fw, fh, W, H)
+						zoom.leave(2 * fw / W, man, ball, ground, o)
+						check(o.stadium == (math.abs(s1 - s0) >= zoom.STADIUM_PX - 1e-9) and o.fans == o.stadium,
+							("%s: the stadium, %.1f pixels across, drawn %s, with its fans (zoom %.2f)"):format(tag, math.abs(s1 - s0), tostring(o.stadium), z))
+					end
 					-- the base covers the picture (but past the last level's square, which is space)
 					local half = P.levels[V.b].across / 2
-					local covered = R.x0 >= -half and R.x1 <= half and R.y0 >= -half and R.y1 <= half
+					local covered = RM.x0 >= -half and RM.x1 <= half and RM.y0 >= -half and RM.y1 <= half
 					check(covered or V.b == P.n, ("%s: L%d covers the picture at zoom %.2f"):format(tag, V.b, z))
 					check(V.b >= V.c and V.f == V.b - 1, tag .. ": the base is at least the covering level, and the finer one the one before")
 					-- two levels, and no more, are read with them all held
@@ -204,8 +266,7 @@ each_place(function(name, place)
 						local dp, ds = pitch - was.pitch, math.abs(stretch - was.stretch)
 						local da = math.sqrt((ax - was.ax) ^ 2 + (ay - was.ay) ^ 2)
 						worst.pitch, worst.stretch, worst.aim = math.max(worst.pitch, math.abs(dp)), math.max(worst.stretch, ds), math.max(worst.aim, da)
-						check(dp >= -1e-9 and dp < 0.6, ("%s: the angle only straightens, smoothly (%.3f deg at zoom %.2f)"):format(tag, dp, z))
-						check(ds < 0.01, ("%s: no jump in stretch (%.4f at zoom %.2f)"):format(tag, ds, z))
+						check(dp == 0 and ds == 0, ("%s: the angle and stretch do not change with zoom (%.3f deg at zoom %.2f)"):format(tag, dp, z))
 						check(da < 0.5 and math.sqrt(ax * ax + ay * ay) <= math.sqrt(was.ax ^ 2 + was.ay ^ 2) + 1e-9, ("%s: the aim closes on the middle, smoothly (%.3f m at zoom %.2f)"):format(tag, da, z))
 						for i = 1, P.n do
 							local d = math.abs(w1[i] - prev_w[i])
@@ -214,7 +275,7 @@ each_place(function(name, place)
 						end
 					end
 					if t == 0 then
-						check(math.abs(pitch - (one and gameview.figure or gameview.pitch)) < 1e-12, tag .. ": as it was inside the ground")
+						check(ax == ball_at[1] and ay == ball_at[2], tag .. ": aimed as it was, inside the ground")
 					end
 					was = { pitch = pitch, stretch = stretch, ax = ax, ay = ay }
 					prev_w = prev_w or {}
@@ -227,11 +288,11 @@ each_place(function(name, place)
 					end
 					z = math.min(most, z * 1.003)
 				end
-				-- at the limit: straight down on the middle, the whole globe on the screen
+				-- at the limit: on the middle, the whole globe on the screen (on the map, as shown)
 				local globe = zoom.GLOBE_M * P.s
-				check(math.abs(was.pitch - 90) < 1e-9 and was.ax == 0 and was.ay == 0, tag .. ": straight down on the middle at the limit")
-				check(R.x1 - R.x0 >= globe and R.y1 - R.y0 >= globe and R.x0 < -globe / 2 and R.y0 < -globe / 2, tag .. ": the whole globe is in the picture at the limit")
-				check(math.min(R.x1 - R.x0, R.y1 - R.y0) < globe * 1.2, tag .. ": with only a little to spare")
+				check(was.ax == 0 and was.ay == 0, tag .. ": aimed at the middle at the limit")
+				check(RM.x1 - RM.x0 >= globe and RM.y1 - RM.y0 >= globe and RM.x0 < -globe / 2 and RM.y0 < -globe / 2 and RM.x1 > globe / 2 and RM.y1 > globe / 2, tag .. ": the whole globe is in the picture at the limit")
+				check(math.min(RM.x1 - RM.x0, RM.y1 - RM.y0) < globe * 1.2, tag .. ": with only a little to spare")
 				for k in pairs(gone) do
 					check(gone[k] and not back[k], ("%s: the %s are left out once, far out, and not drawn again"):format(tag, k))
 				end
@@ -242,17 +303,18 @@ each_place(function(name, place)
 		end
 	end
 	print(("%s: the most a step of 0.3%% changed: angle %.3f deg, stretch %.4f, aim %.3f m, a level's share %.4f"):format(name, worst.pitch, worst.stretch, worst.aim, worst.weight))
+	check(worst.pitch == 0 and worst.stretch == 0, name .. ": the camera never tipped")
 
 	-- WHERE THINGS ARE LEFT OUT, in screen pixels
 	local o = {}
 	zoom.leave(man / 1.01, man, ball, ground, o)
 	check(o.men and o.fans, "a man of 1.01 pixels is drawn, and the fans")
 	zoom.leave(man / 0.99, man, ball, ground, o)
-	check(not o.men and not o.fans, "a man of 0.99 pixels is not, nor the fans")
-	zoom.leave(ground / 24.5, man, ball, ground, o)
-	check(o.stadium, "the stadium at 24.5 pixels across")
-	zoom.leave(ground / 23.5, man, ball, ground, o)
-	check(not o.stadium, "not at 23.5")
+	check(not o.men and o.fans and o.stadium, "a man of 0.99 pixels is not, but the fans and the stadium are")
+	zoom.leave(ground / (zoom.STADIUM_PX + 0.01), man, ball, ground, o)
+	check(o.stadium and o.fans, "the stadium and its fans just over STADIUM_PX across")
+	zoom.leave(ground / (zoom.STADIUM_PX - 0.01), man, ball, ground, o)
+	check(not o.stadium and not o.fans, "not just under")
 
 	-- NEVER MORE THAN FOUR HELD: the zoom swept out and in, and jumped about, levels arriving at once or never
 	local L = zoom.ladder({}, 2532, 1170, { k = S.k, span_l = v.landscape_span_m, span_p = v.portrait_span_m, one = true,
@@ -261,7 +323,7 @@ each_place(function(name, place)
 	local most_held = 0
 	local function step(z, arrive)
 		shoot(L, 2532, 1170, z, true, 3, -5, true)
-		zoom.view(V, P, R, 2532, 1170)
+		zoom.view(V, P, RM, 2532, 1170)
 		zoom.plan(V, P.n, have, want)
 		local n = 0
 		for i = 1, P.n do
@@ -301,7 +363,7 @@ each_place(function(name, place)
 
 	-- WHILE ONE HAS NOT ARRIVED: the nearest held is read in its place, never nothing while one is held
 	shoot(L, 2532, 1170, L.z_l1 * 40, true, 0, 0, true)
-	zoom.view(V, P, R, 2532, 1170)
+	zoom.view(V, P, zoom.to_map(R, L.k, RM), 2532, 1170)
 	local function only(list)
 		local h = {}
 		for _, i in ipairs(list) do

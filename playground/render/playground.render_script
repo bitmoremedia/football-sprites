@@ -38,7 +38,7 @@ function init(self)
 	-- (kept, and their numbers changed in place: nothing is made for the world's pass a frame)
 	self.world_m, self.world_r = {}, {}
 	self.world_rect, self.world_look = vmath.vector4(), vmath.vector4(0, -1, 0, 1)
-	self.world_hole, self.world_fine, self.world_base = vmath.vector4(), vmath.vector4(0, 0, 1, 0), vmath.vector4(0, 0, 1, 0)
+	self.world_hole, self.world_fine, self.world_base = vmath.vector4(0, 0, 1, 0), vmath.vector4(0, 0, 1, 0), vmath.vector4(0, 0, 1, 0)
 	self.world_time = 0
 	-- (the moving things, world/life_draw.lua: on the ground, and in the sky; drawn with the
 	-- world's own projection, only while it says they are on)
@@ -65,7 +65,7 @@ function on_message(self, message_id, message)
 		self.world_on = message.on == true
 		if self.world_on then
 			local k, v = self.world_k, self.world_hole
-			v.x, v.y = message.hx, message.hy
+			v.x, v.y, v.z = message.hx, message.hy, message.k or 1 -- (z: the map's stretch, world/zoom.lua)
 			k.hole = v
 			v = self.world_fine
 			v.x, v.y, v.z, v.w = message.f1, message.f2, message.f3, message.f4

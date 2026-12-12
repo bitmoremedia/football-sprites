@@ -20,8 +20,8 @@
 --
 -- THE GROUND'S SCALE, in one place (grid, below): a level's pixel is (its metres) x (the
 -- world's metres a real metre) across the pitch, and that over k along it (k: world.life().k,
--- 1 while the camera looks straight down; how much a metre along the pitch is drawn shorter
--- on the screen than one across it). Everything about where a mover is and how it moves is
+-- the game's view's own: about 0.66 in ONE CAMERA, 1 in MAP; how much a metre along the pitch
+-- is drawn shorter on the screen than one across it: world/zoom.lua, THE MAP'S STRETCH). Everything about where a mover is and how it moves is
 -- world/life.lua's, in the map's real metres; only here and in render/world_life.vp is it put
 -- on the ground.
 local life = require("world.life")

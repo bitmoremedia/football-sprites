@@ -8,8 +8,8 @@
 #   ladder   16 zooms from play to the globe, ground BIG, 960x540
 #   phone    six of them on an upright phone (390x844 at 3 pixels a point)
 #   grounds  the default ground and SMALL at four zooms (the forecourt up to the walls)
-#   glide    both VIEWs through the camera's glide to straight down, six each
-#   handover the 3D stadium giving way to the level's painted one, four either side
+#   glide    both VIEWs as the camera's aim glides to the pitch's middle, six each
+#   handover the 3D stadium going, under 3 pixels across, and the map's pennant, four either side
 #   replay   a replay's free cameras with the world on
 #   hud      the caption, the OpenStreetMap credit, RESET ZOOM, and MENU with WORLD
 #   off      WORLD: OFF in play and at the whole ground (compare with a build from before the
@@ -82,9 +82,9 @@ for part in "${parts[@]}"; do
 			shot --size 960x540 "${args[@]}"
 			;;
 		handover)
-			# (BIG: the ground is 24 pixels across at about gz 253 here)
+			# (BIG: the ground is 3 pixels across at about gz 2020 here)
 			args=()
-			for gz in 150 180 210 240 265 300 350 420; do
+			for gz in 1200 1500 1750 1950 2100 2400 3000 4300; do
 				args+=("$OUT/handover_gz$gz.png" "$Q&stadium=big&gz=$gz")
 			done
 			shot --size 960x540 "${args[@]}"
