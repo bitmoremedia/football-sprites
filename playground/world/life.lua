@@ -14,8 +14,12 @@
 --     of a road is a LANE whose vehicles all go at its one speed, round a loop of its length
 --     and a gap past its end (a vehicle that reaches the end leaves, faded, and comes back at
 --     the start: there are no junctions). A bus (main roads only) stops a few seconds now and
---     then; the vehicle behind it is placed far enough back never to reach it.
---   - Level 2's main roads: the same, as dots of one pixel (a bus two).
+--     then; the vehicle behind it is placed far enough back never to reach it. A one-way
+--     road is driven down its middle (most are roundabouts and slip roads, too tightly
+--     curved for a line off to one side), and no road is driven across the stadium's
+--     cleared forecourt (place.json's footprint), which the pictures pave over.
+--   - Level 2's main roads: the same, as dots of one pixel (a bus two), more of them near
+--     the ground, and never a dark one (it would not be seen on the road).
 --   - FANS in small groups walk each of life.json's walks at walking pace, in the two sides'
 --     shirts, to the forecourt's edge (where the turnstile queues are painted), and start
 --     again from the far end. Away fans walk the routes that start nearest the station.
