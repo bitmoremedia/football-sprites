@@ -1177,6 +1177,7 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
+luajit test/stadium_spec.lua                       # the fans stand for a goal: every fan of every ground, where each corner of him goes when he stands, when he gets up and whose he is, read back as the shader reads it
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
 luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through four matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)

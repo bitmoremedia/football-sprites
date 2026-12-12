@@ -2,23 +2,60 @@
 
 // The stadium (play/stadium.lua, put in its meshes by main/match_mode.lua): the boards, the
 // stands, the fans. Its corners are this world's places already (z up), made
-// once and never moved; each says which of stadium.fp's colours it is.
+// once and never made again; each says which of stadium.fp's colours it is.
+//
+// THE FANS STAND FOR A GOAL (play/stadium.lua): a fan's corner also says, in `stand`, where
+// it goes when he is on his feet with his arms up, when he gets up and whose fan he is; and
+// main/match_mode.lua says in `cheer` how long ago the goal was, in the match's own ticks.
+// Each gets up at his own moment, UP ticks about it, all of them within SPREAD; stood, he
+// jumps; and when the match goes on they sit down again, each at another moment of his own.
 
 in highp vec4 position;
 in highp float slot;
+in highp float stand;
 
 uniform vs_uniforms
 {
     highp mat4 view_proj;
     highp mat4 view;
+    highp vec4 cheer;   // x: ticks since the goal, from 1 (0: no goal, nobody moves); y: ticks since they began to sit down, from 1 (0: not yet);
+                        // z: whose fans stand (0 the home side's, 1 the away side's, 2 everybody); w: this world's size of a match's metre
 };
 
 out highp vec3 var_eye;      // where it is, in camera space (stadium.fp works out its face's turn from it)
 out highp float var_slot;
 
+const float STAND_XY = 0.8;  // (play/stadium.lua STAND_XY, STAND_Z: what the steps of `stand` are of)
+const float STAND_Z = 2.0;
+const float SPREAD = 150.0;  // ticks: from the first of them getting up to the last beginning to
+const float UP = 36.0;       // ticks a fan is getting up, or sitting down
+const float SPREAD_DOWN = 200.0;
+const float JUMP = 0.16;     // a match's metres: how high he jumps, stood
+
 void main()
 {
-    var_eye = (view * vec4(position.xyz, 1.0)).xyz;
+    highp vec3 p = position.xyz;
+    if (cheer.x > 0.0) {
+        // (stand is a whole number under 2^24: play/stadium.lua has its bits)
+        highp float v = stand;
+        highp float tail = mod(v, 32.0);
+        v = floor(v / 32.0);
+        highp float qz = mod(v, 128.0);
+        v = floor(v / 128.0);
+        highp float qy = mod(v, 64.0);
+        highp float qx = floor(v / 64.0);
+        float whose = floor(tail / 16.0);
+        float order = tail - whose * 16.0;
+        float his = (cheer.z > 1.5 || abs(cheer.z - whose) < 0.5) ? 1.0 : 0.0;
+        float up = smoothstep(0.0, UP, cheer.x - 1.0 - order * (SPREAD / 15.0));
+        float down = cheer.y > 0.0 ? smoothstep(0.0, UP, cheer.y - 1.0 - mod(order * 7.0 + 3.0, 16.0) * (SPREAD_DOWN / 15.0)) : 0.0;
+        float on = up * (1.0 - down) * his * step(0.5, qx);   // (qx 0: a corner of the stands, which carries nothing)
+        // (stood, he jumps: each at his own rate, so that they are never all in the air at once)
+        float jump = abs(sin(cheer.x * (0.085 + 0.004 * order) + order * 2.4));
+        p += on * vec3((qx - 32.0) * (STAND_XY / 31.0) * cheer.w, (qy - 32.0) * (STAND_XY / 31.0) * cheer.w,
+            (qz * (STAND_Z / 127.0) + JUMP * jump * up) * cheer.w);
+    }
+    var_eye = (view * vec4(p, 1.0)).xyz;
     var_slot = slot;
-    gl_Position = view_proj * vec4(position.xyz, 1.0);
+    gl_Position = view_proj * vec4(p, 1.0);
 }

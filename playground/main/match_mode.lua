@@ -116,6 +116,8 @@ end
 -- is finished there and then. Then the rest of each fan (the "unseen" part: what the
 -- match's camera never sees of him), only for a replay's free camera, which draws every
 -- block whole; sent to the screen when the free camera first wants it.
+-- For a goal the scoring side's fans stand (THE FANS STAND FOR A GOAL, below): nothing is
+-- made again, their meshes are told how long ago the goal was.
 --
 -- ITS TWO VIEWS (play/stadium.lua THE TWO VIEWS). The match's camera has the ground built
 -- for it: the near end's stand low, its shell set back. A replay's free camera has the
@@ -133,18 +135,21 @@ for i = 1, stadium.CHUNKS do
 end
 local BUDGET = 0.002
 local HEIGHT_K = 0.75 -- (in the game's views a height is drawn up the screen at this much of it: play/gameview.lua)
-local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
+-- (stand: how a fan's corner moves when he stands for a goal, play/stadium.lua THE FANS STAND FOR A GOAL)
+local STREAMS = { { name = hash("position"), type = buffer.VALUE_TYPE_FLOAT32, count = 3 }, { name = hash("slot"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 },
+	{ name = hash("stand"), type = buffer.VALUE_TYPE_FLOAT32, count = 1 } }
 
 local function fill(url, m)
 	local n = m.n
 	local buf = buffer.create(math.max(n, 3), STREAMS)
-	local P, C = buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot"))
-	local mp, mc = m.P, m.C
+	local P, C, Q = buffer.get_stream(buf, hash("position")), buffer.get_stream(buf, hash("slot")), buffer.get_stream(buf, hash("stand"))
+	local mp, mc, mq = m.P, m.C, m.Q
 	for i = 1, n * 3 do
 		P[i] = mp[i]
 	end
 	for i = 1, n do
 		C[i] = mc[i]
+		Q[i] = mq[i] or 0
 	end
 	resource.set_buffer(go.get(url, "vertices"), buf)
 end
@@ -165,7 +170,7 @@ local function block(g, k, i, part, ground, view)
 	local n = stadium.build(g, k, { ground = ground, view = view, part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
 	local buf = buffer.create(math.max(n, 3), STREAMS)
 	stadium.build(g, k, { ground = ground, view = view, part = part, blocks = blocks, pause = pause,
-		sinks = { [i] = { P = buffer.get_stream(buf, hash("position")), C = buffer.get_stream(buf, hash("slot")) } } })
+		sinks = { [i] = { P = buffer.get_stream(buf, hash("position")), C = buffer.get_stream(buf, hash("slot")), Q = buffer.get_stream(buf, hash("stand")) } } })
 	return buf, n
 end
 
@@ -377,7 +382,66 @@ local function stadium_blocks(self, view)
 	end
 end
 
+-- THE FANS STAND FOR A GOAL (play/stadium.lua, render/stadium.vp; the owner, 12 Dec 2026:
+-- "Fans should celebrate with arms up, and in a non uniform pattern (eventually all
+-- stand)"). The match says when: from a goal until the kick-off it has fixture.goal_timer
+-- running (and goal_wait, while it waits for the men to be back), and the side that did
+-- not score kicks off. So how long ago the goal was is read off the match's state as it
+-- is shown, a replay's too: a goal's replay has them sat until the ball is in. The scoring
+-- side's fans stand; the others stay sat. When the match goes on they sit down, counted
+-- from the first tick shown without the goal's wait (the one thing here that is not the
+-- match's: nothing in it says how long ago a kick-off was).
+-- The meshes are told only while there is something to tell (64 of them, a goal's while).
+local CHEER_DOWN = 260 -- ticks from the first to sit down until all have (render/stadium.vp SPREAD_DOWN and UP, and a few)
+local cheer_v = vmath.vector4(0, 0, 0, 1)
+-- (the goal and the kick-off after it, kept as the match is shown tick by tick)
+local function cheer_kept(self, S)
+	local st = S.st
+	local fx, c = st.fixture, self.stadium_cheer
+	local tick = st.tick
+	if fx and (fx.goal_timer or 0) > 0 then
+		local since = (st.cfg.fixture.goal_reset_ticks or 0) - fx.goal_timer + (fx.goal_wait or 0)
+		c = c or {}
+		c.from, c.team, c.done = tick - math.max(0, since), 3 - (fx.kickoff_team or 1), nil
+		self.stadium_cheer = c
+	elseif c then
+		if tick < c.from then
+			c = nil -- (a replay from before the goal)
+		else
+			if c.done == nil or tick < c.done then
+				c.done = tick
+			end
+			if tick - c.done > CHEER_DOWN then
+				c = nil
+			end
+		end
+		self.stadium_cheer = c
+	end
+	return c, tick
+end
+
+local function stadium_cheer(self, S)
+	local c, tick = cheer_kept(self, S)
+	local x, y, z = 0, 0, 0
+	if c then
+		x, y, z = tick - c.from + 1, c.done and (tick - c.done + 1) or 0, c.team - 1
+	end
+	if M.cheer_still then
+		x, y, z = M.cheer_still, 0, 2 -- (for pictures, tools/shot.mjs: cheer=TICKS, everybody)
+	end
+	if x == 0 and not self.stadium_cheered then
+		return
+	end
+	self.stadium_cheered = x > 0
+	cheer_v.x, cheer_v.y, cheer_v.z, cheer_v.w = x, y, z, S.k
+	for i = 1, stadium.CHUNKS do
+		go.set(CROWD[i], "cheer", cheer_v)
+		go.set(MORE[i], "cheer", cheer_v)
+	end
+end
+
 local function stadium_off(self)
+	self.stadium_cheer, self.stadium_cheered = nil, nil
 	for _, url in pairs(STADIUM) do
 		msg.post(url, "disable")
 	end
@@ -572,6 +636,7 @@ end
 function M.skip(self, n)
 	for _ = 1, n do
 		match.tick(self.match, self.match_demo and match.demo(self.match) or nil)
+		cheer_kept(self, self.match) -- (a picture of a moment after a goal has its fans as they would be)
 	end
 end
 
@@ -758,6 +823,7 @@ function M.update(self, dt, tools)
 	else
 		msg.post("@render:", "camera", { view = tools.view_matrix(self.yaw, self.pitch, self.pan_x, self.pan_y, self.cx, self.cy, 0), span = self.span * 3 })
 	end
+	stadium_cheer(self, S)
 	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
 
 	-- Every man where the match has him; in the game's view, as its camera sees him

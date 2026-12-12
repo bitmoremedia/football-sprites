@@ -12,7 +12,7 @@ comments at the top of the files below, and is not repeated here. All of this is
 | `play/grounds.lua` | the grounds, as descriptions: stands' shapes (tiers, rows, rise, run), which side has which, whose fans, the corners, the shell. **Start here** |
 | `play/stadium.lua` | builds whichever ground it is given: boards, stands, round corners, the shell, the fans. Pure Lua; its header has THE TWO VIEWS and the sums for the near stand |
 | `main/match_mode.lua` | puts it on the screen (THE STADIUM, ITS TWO VIEWS): what is built at kick-off, what is built behind play, what is drawn |
-| `render/stadium.*`, `stadium_free.*`, `stadium_shadow.*` | its meshes, colours (44 slots at most) and the shadow on the grass |
+| `render/stadium.*`, `stadium_free.*`, `stadium_shadow.*` | its meshes, colours (44 slots at most) and the shadow on the grass; `stadium.vp` stands the fans up for a goal |
 
 ## To add or change a ground
 
@@ -37,7 +37,9 @@ home side's goes into `match_mode.ground`.
 ## What the owner has decided
 
 - No floodlights on any ground.
-- Every seat full, everyone sat. They are to stand when there is a goal: to come.
+- Every seat full, everyone sat.
+- For a goal the fans "should celebrate with arms up, and in a non uniform pattern
+  (eventually all stand)" (12 Dec 2026). Built, and not yet seen by the owner: see below.
 - Fans are built like the footballers and as big; shirts in the two sides' colours,
   trousers muted, skin and hair at random. No grey between the rows. The front wall hides
   the front row's legs.
@@ -51,6 +53,25 @@ home side's goes into `match_mode.ground`.
 - The back rows are in shade, round the corners too.
 - SMALL has no shell yet ("leave small for now").
 
+## The fans stand for a goal
+
+On the branch `fans-celebrate` until the owner has tried it on a phone and the iPad.
+
+- From a goal until the kick-off the scoring side's fans get up, each at his own moment
+  over about a second and a half, until all are on their feet with both arms up, and jump,
+  each at his own rate. When the match goes on they sit down again, each at another moment
+  of his own. The other side's fans stay sat: that is this session's choice, not the
+  owner's word (`cheer.z` in `render/stadium.vp` can stand everybody).
+- Nothing is built again. Every corner of a fan carries one more number (`stand`): where it
+  goes when he is stood, when he gets up, whose fan he is (`play/stadium.lua` THE FANS
+  STAND FOR A GOAL). The shader moves it. `main/match_mode.lua` tells the fans' meshes how
+  many ticks ago the goal was, read off the match's own state, so a replay shows it too.
+- What it costs: 4 bytes more a corner (BIG's fans: about 10 MB more), and the fans take
+  about a sixth longer to make (17%, timed without a JIT). Not measured on a device: the
+  freeze when zooming out early (below) will be that much longer.
+- `luajit test/stadium_spec.lua` reads every fan's number back. For a picture:
+  `cheer=TICKS` stands everybody as they are that long after a goal (`tools/shot.mjs` only).
+
 ## Known to be wrong, or not done
 
 - **Replay cameras behind a stand.** From LOW at the near goal the real stand hides the
@@ -62,8 +83,6 @@ home side's goes into `match_mode.ground`.
 - **A match that opens with the camera on a touchline or corner** builds the fans in view
   on the spot: 90 to 220 ms on the Mac in a browser when it was last timed, with earlier
   and lighter grounds. The iPad froze 0.2 to 0.35 s when zoomed out early in a match.
-- **Standing for a goal:** one way is for each corner of a fan to carry how far it rises
-  when he stands, and the shader to lift it, so that nothing is built again.
 - Not looked at: 4 STANDS and BOWL from the free cameras; the two views timed in a browser
   or on a phone.
 
@@ -71,6 +90,7 @@ home side's goes into `match_mode.ground`.
 
 ```bash
 luajit test/view_spec.lua
+luajit test/stadium_spec.lua
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0 --config=playground.stadium=big   # and four_stands, bowl, small
 tools/playground.sh web --no-serve
 node --experimental-websocket tools/shot.mjs --size 960x540 wide.png "still=1&match=1&human=0&t=200&stadium=big&gz=8.6"
