@@ -19,37 +19,37 @@
     {
       "file": "L2.png",
       "mpp": 2.4,
-      "caption": "THE TOWN",
+      "caption": "NORWICH",
       "credit": "osm"
     },
     {
       "file": "L3.png",
       "mpp": 9.6,
-      "caption": "THE CITY",
+      "caption": "NORWICH",
       "credit": "osm"
     },
     {
       "file": "L4.png",
       "mpp": 38.4,
-      "caption": "THE COUNTY",
+      "caption": "NORFOLK",
       "credit": "osm"
     },
     {
       "file": "L5.png",
       "mpp": 153.6,
-      "caption": "THE REGION",
-      "credit": "ne"
+      "caption": "EAST ANGLIA",
+      "credit": "osm"
     },
     {
       "file": "L6.png",
       "mpp": 614.4,
-      "caption": "THE COUNTRY",
+      "caption": "GREAT BRITAIN",
       "credit": "ne"
     },
     {
       "file": "L7.png",
       "mpp": 2457.6,
-      "caption": "THE CONTINENT",
+      "caption": "EUROPE",
       "credit": "ne"
     },
     {
