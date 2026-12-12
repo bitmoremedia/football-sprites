@@ -42,7 +42,7 @@ local M = {}
 local NEAR = { rows = 13 / 11, rise = 0.2 / 0.78, run = 1.8 / 1.1 }
 
 M.STANDS = {
-	-- one tier, as deep as the spike's four have been
+	-- one tier
 	terrace = { tiers = { { rows = 11, rise = 0.78, run = 1.1 } } },
 	-- a small one: a few rows
 	low = { tiers = { { rows = 5, rise = 0.78, run = 1.1 } } },
@@ -53,7 +53,7 @@ M.STANDS = {
 }
 
 M.GROUNDS = {
-	-- four stands of one tier, the corners open (what the spike has had)
+	-- four stands of one tier, the corners open
 	four_stands = {
 		far = { stand = "terrace", fans = "home" },
 		near = { stand = "terrace", fans = "away" },

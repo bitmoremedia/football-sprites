@@ -26,6 +26,8 @@ Everything lands in `models/player/out/`.
 | `tools/compare.py` | reference vs model at the same camera and scale, silhouette IoU, row-by-row outline error |
 | `tools/sprite.py` | flat two-tone renderer with alpha (the reference's look), any yaw/pitch |
 | `reference/player.png` | the target art |
+| `playground/` | the footballer, and the match, live in the engine (below) |
+| `playground/STADIUM.md` | the stadium round the match: where it is, how to add a ground, what is decided, what is wrong |
 
 ## The model
 
@@ -1011,6 +1013,11 @@ played by these footballers.
   most the match's ticks and the posing took as well as the average
   (`playground/play/perf.lua`). `tools/serve_web.py` adds each to
   `notes/perf.log`, with what the device says it is: `tail notes/perf.log`.
+
+**The stadium.** The match is played in one of four, GROUND under `MENU`: 4 STANDS,
+BOWL, SMALL and BIG. Each is a short description in `playground/play/grounds.lua`, and
+`playground/play/stadium.lua` builds it. Before changing anything there read
+`playground/STADIUM.md`.
 
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
 (that is tied to its one-player rules); and the footballer is drawn 2.69 of

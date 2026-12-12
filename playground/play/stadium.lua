@@ -1,4 +1,5 @@
--- The stadium round the match's pitch (a spike, branch stadium-spike): advertising boards,
+-- The stadium round the match's pitch (playground/STADIUM.md: what has been decided about
+-- it, what is known to be wrong, how to check a change): advertising boards,
 -- stands full of fans in the two sides' colours, and round the backs of the stands the
 -- ground's shell (see THE SHELL). (No floodlights: no ground has them.) Pure Lua, no
 -- engine: main/match_mode.lua puts what this makes into the stadium's meshes
@@ -6,7 +7,7 @@
 --
 -- WHICH STADIUM IS A GROUND'S (play/grounds.lua): what stands it has on which sides, each
 -- stand's tiers, what is in its corners. This builds whichever it is given, in SECTIONS:
--- a section is one stretch of stand (a side's; to come, a corner's, round it), built from
+-- a section is one stretch of stand (a side's, or a corner's, round it), built from
 -- its shape's tiers along its own path. Nothing here knows any one ground.
 --
 -- WHERE IT STANDS IS THE MATCH'S. The boards stand on the match's own walls (its
