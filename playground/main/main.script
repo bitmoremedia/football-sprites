@@ -68,6 +68,9 @@
 --              been struck there that many seconds ago at net_speed m/s (play/net.lua)
 --   ball = 1.4    the match's ball drawn that many times its own size (pictures of sizes)
 --   cost = 1   the name bar says what a frame of it costs
+--              (and in a browser the page sends what its frames cost: see perf_frame)
+--   cap = 60   in a browser: at most this many frames a second (0: as many as the screen has)
+--   rest = 0   in a browser: full pace even when the picture is still (see FRAME_PACE)
 --   (with match = 1, demo = 1: the pad plays by itself, for pictures)
 --   size = 1.5 the match on a pitch that many times football-game's, long = 1.33 that many times
 --              longer again, end = 1 looking at the far end (pictures of sizes: tools/pitch_sizes.sh)
@@ -233,6 +236,77 @@ local PERF_DEVICE = [[(function () {
 local PERF_SEND = [[(function (body) {
 	try { fetch("perf", { method: "POST", headers: { "Content-Type": "application/json" }, body: body }).catch(function () {}); } catch (x) {}
 })]]
+
+-- HOW MANY FRAMES A SECOND: no more than are any use, because every frame is the whole
+-- page's work (the engine's, the browser's and the graphics chip's) and a phone or a
+-- tablet gets hot doing it. Two rules, both the page's own (the engine asks the page for
+-- each frame by name, so it is the page's requestAnimationFrame that is wrapped: once,
+-- however often this is run):
+--
+-- AT MOST cap A SECOND (the settings' cap: 60; 0 for as many as the screen has). A screen
+-- that refreshes 120 times a second is asked for a frame at every refresh, twice the work
+-- for a picture nobody can tell from 60 of them. So a refresh that comes sooner than 4 ms
+-- short of a frame after the last frame drawn is let go by: on a 60-a-second screen none
+-- is, on a 120 every other one.
+--
+-- AT REST, 10 A SECOND. When nothing in the picture is moving (still: the viewer says so,
+-- below) and nothing has touched the page for a second and a half, a frame is the same
+-- picture again. Then the wait for the next is a timer's, so that the refreshes between
+-- are not even looked at; a touch, a key, a turn of the screen or anything else done to
+-- the page ends the wait at once, and the frames are at full pace before it is answered.
+local FRAME_PACE = [[(function (most) {
+	var P = window.playground_pace;
+	if (P) { P.cap = most; return; }
+	P = window.playground_pace = { cap: most, rest: 10, still: 0, touched: performance.now(), last: -1e9, timer: 0, waiting: null };
+	var raf = window.requestAnimationFrame.bind(window);
+	var resting = function (now) { return P.still && P.rest > 0 && now - P.touched > 1500; };
+	var ask = function (step, now) {
+		var wait = resting(now) ? P.last + 1000 / P.rest - 12 - now : 0;
+		if (wait > 4) {
+			P.waiting = step;
+			P.timer = setTimeout(function () { P.timer = 0; P.waiting = null; raf(step); }, wait);
+			return 0;
+		}
+		return raf(step);
+	};
+	window.requestAnimationFrame = function (f) {
+		var step = function (t) {
+			var cap = resting(t) ? P.rest : P.cap;
+			if (cap > 0 && t - P.last < 1000 / cap - 4) { return ask(step, t); }
+			P.last = t;
+			f(t);
+		};
+		return ask(step, performance.now());
+	};
+	var wake = function () {
+		P.touched = performance.now();
+		if (P.timer) {
+			clearTimeout(P.timer);
+			var step = P.waiting;
+			P.timer = 0;
+			P.waiting = null;
+			raf(step);
+		}
+	};
+	["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "touchend", "mousedown", "mousemove", "wheel", "keydown", "keyup",
+		"resize", "orientationchange", "visibilitychange", "focus", "gamepadconnected"].forEach(function (name) {
+		window.addEventListener(name, wake, true);
+	});
+})]]
+
+-- is the picture still: nothing of the viewer's moving, and for two seconds now (a match,
+-- keepie-uppies and kicking never are). Told to the page when it changes.
+local function pace(self, moving, dt)
+	if not html5 then
+		return
+	end
+	self.quiet_for = moving and 0 or (self.quiet_for or 0) + dt
+	local still = self.quiet_for > 2
+	if still ~= self.still_told then
+		self.still_told = still
+		html5.run("window.playground_pace && (window.playground_pace.still = " .. (still and 1 or 0) .. ")")
+	end
+end
 
 local function note_say(self, what, frames)
 	self.note_said, self.note_until = what, self.frame + frames
@@ -894,6 +968,12 @@ function init(self)
 	self.any = cfg("any", self.any and 1 or 0) == 1
 	self.any_cpu = cfg("any_cpu", self.any_cpu and 1 or 0) == 1
 	self.cost = cfg("cost", 0) == 1
+	if html5 then
+		html5.run(FRAME_PACE .. "(" .. tostring(tonumber(cfg("cap", 60)) or 60) .. ")")
+		if cfg("rest", 1) == 0 then -- (rest = 0: full pace even at rest, to measure against)
+			html5.run("window.playground_pace.rest = 0")
+		end
+	end
 	self.one_camera = cfg("one", 1) == 1
 	-- (for pictures, tools/pitch_sizes.sh: the pitch that many times football-game's, that many
 	-- times longer again, and the view on the far end's penalty area; the goals' models are
@@ -985,18 +1065,19 @@ function init(self)
 	end
 end
 
--- a frame of a match with COST on, counted, and what that comes to sent now and then
+-- a frame with COST on, counted, and what that comes to sent now and then (a match's, or
+-- with no match on the viewer's own: at = -1, and nothing of a match's in it)
 local function perf_frame(self, began)
 	if not (html5 and self.cost and self.smoke == 0 and not self.still) then
 		self.perf = nil
 		return
 	end
 	self.perf = self.perf or perf.new()
-	local c = self.match_cost or {}
+	local c = self.match and self.match_cost or {}
 	local r = perf.frame(self.perf, began, now() - began, c.tick_1 or 0, c.pose_1 or 0, c.drawn_1 or 0)
 	if r then
 		local W, H = window.get_size()
-		r.w, r.h, r.ground, r.at, r.replay = W, H, select(2, grounds.at(match_mode.ground)), self.match.st.tick, match_mode.replaying(self) and 1 or 0
+		r.w, r.h, r.ground, r.at, r.replay = W, H, select(2, grounds.at(match_mode.ground)), self.match and self.match.st.tick or -1, match_mode.replaying(self) and 1 or 0
 		local body = '{"report":' .. json.encode(r)
 		if r.n == 1 then
 			body = body .. ',"device":' .. (html5.run(PERF_DEVICE) or "{}")
@@ -1099,6 +1180,7 @@ function update(self, dt)
 			html5.run("window.playground_ready = 1")
 		end
 		perf_frame(self, began)
+		pace(self, true, dt)
 		return
 	end
 	if self.smoke > 0 then
@@ -1307,6 +1389,8 @@ function update(self, dt)
 	if html5 and self.frame == (self.crowd and 120 or 12) then
 		html5.run("window.playground_ready = 1")
 	end
+	perf_frame(self, began)
+	pace(self, S ~= nil or K ~= nil or self.running == true or self.auto == true or self.u < 1 or self.crowd ~= nil or self.smoke > 0 or self.drag ~= nil or self.pinch ~= nil, dt)
 end
 
 function on_message(self, message_id, message)

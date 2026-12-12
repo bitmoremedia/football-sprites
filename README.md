@@ -104,6 +104,13 @@ the page asks for the latest build's stamp when it opens and whenever it is
 brought back, and loads itself again if its own is older. Rebuild with
 `tools/playground.sh web --no-serve` while it is being served.
 
+**How many frames a second.** In a browser the page draws at most 60 frames a second, even
+on a screen that refreshes 120 times (`cap` in the settings), and when nothing in the picture
+is moving and nothing has touched the page for a second and a half it draws 10: every frame
+is the whole page's work, and a phone or a tablet gets hot doing it for a picture that has
+not changed. A touch ends the rest at once. It is the page's own doing (`FRAME_PACE` in
+`main/main.script`), and with COST on the page says how many frames it drew whatever is on.
+
 **Over https, for iOS 27.** From iOS 27 Safari runs a page that came over plain
 `http://` without its fast engine ("Enhanced Security", WebKit bug 324968, and
 meant): the match is then some thirty times slower on an iPad. Over `https://`
