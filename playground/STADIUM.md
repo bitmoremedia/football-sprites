@@ -62,6 +62,10 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   each at his own rate. When the match goes on they sit down again, each at another moment
   of his own. The other side's fans stay sat: that is this session's choice, not the
   owner's word (`cheer.z` in `render/stadium.vp` can stand everybody).
+- In CONTROL HIM too (the owner, 12 Dec 2026: "they need to to help me test it"): his
+  goals are the home side's. They are on their feet 330 ticks (about 3 s) at the least,
+  however soon the match goes on: the kick-about's wait can be shorter than it takes them
+  all to get up.
 - Nothing is built again. Every corner of a fan carries one more number (`stand`): where it
   goes when he is stood, when he gets up, whose fan he is (`play/stadium.lua` THE FANS
   STAND FOR A GOAL). The shader moves it. `main/match_mode.lua` tells the fans' meshes how

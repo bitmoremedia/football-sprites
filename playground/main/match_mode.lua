@@ -389,27 +389,45 @@ end
 -- not score kicks off. So how long ago the goal was is read off the match's state as it
 -- is shown, a replay's too: a goal's replay has them sat until the ball is in. The scoring
 -- side's fans stand; the others stay sat. When the match goes on they sit down, counted
--- from the first tick shown without the goal's wait (the one thing here that is not the
--- match's: nothing in it says how long ago a kick-off was).
+-- from the first tick shown without the goal's wait, and never sooner than CHEER_LEAST
+-- after the goal (the one thing here that is not the match's: nothing in it says how long
+-- ago a kick-off was).
 -- The meshes are told only while there is something to tell (64 of them, a goal's while).
 local CHEER_DOWN = 260 -- ticks from the first to sit down until all have (render/stadium.vp SPREAD_DOWN and UP, and a few)
+local CHEER_LEAST = 330 -- ticks from a goal before the first sits down again, at the least (all of them are up by 190: render/stadium.vp SPREAD and UP)
 local cheer_v = vmath.vector4(0, 0, 0, 1)
 -- (the goal and the kick-off after it, kept as the match is shown tick by tick)
+-- CONTROL HIM has them too (the owner, 12 Dec 2026: "do they cheer in the CONTROL HIM mode?
+-- ... they need to to help me test it"): the match's kick-about has no kick-off, but from a
+-- goal until the ball is set down again it has sandbox.reset_timer running, down to 1,
+-- where it waits for him to be back at halfway. His goals are the home side's.
 local function cheer_kept(self, S)
 	local st = S.st
-	local fx, c = st.fixture, self.stadium_cheer
+	local fx, sx, c = st.fixture, st.sandbox, self.stadium_cheer
 	local tick = st.tick
+	local since, team
 	if fx and (fx.goal_timer or 0) > 0 then
-		local since = (st.cfg.fixture.goal_reset_ticks or 0) - fx.goal_timer + (fx.goal_wait or 0)
+		since, team = (st.cfg.fixture.goal_reset_ticks or 0) - fx.goal_timer + (fx.goal_wait or 0), 3 - (fx.kickoff_team or 1)
+	elseif sx and (sx.reset_timer or 0) > 0 then
+		since, team = math.floor(st.cfg.sandbox.goal_reset_ticks or 0) - sx.reset_timer, 1
+	end
+	if since then
+		local from = tick - math.max(0, since)
+		if c and c.done == nil and c.from <= from then
+			from = c.from -- (the same goal's wait, still: the kick-about's timer stands at 1 while he runs back)
+		end
 		c = c or {}
-		c.from, c.team, c.done = tick - math.max(0, since), 3 - (fx.kickoff_team or 1), nil
+		c.from, c.team, c.done = from, team, nil
 		self.stadium_cheer = c
 	elseif c then
 		if tick < c.from then
 			c = nil -- (a replay from before the goal)
 		else
-			if c.done == nil or tick < c.done then
-				c.done = tick
+			-- (they have CHEER_LEAST on their feet whatever the match's wait was: in the
+			-- kick-about it can be a second and a half, less than it takes them all to get up)
+			local done = math.max(tick, c.from + CHEER_LEAST)
+			if c.done == nil or done < c.done then
+				c.done = done
 			end
 			if tick - c.done > CHEER_DOWN then
 				c = nil
@@ -424,7 +442,7 @@ local function stadium_cheer(self, S)
 	local c, tick = cheer_kept(self, S)
 	local x, y, z = 0, 0, 0
 	if c then
-		x, y, z = tick - c.from + 1, c.done and (tick - c.done + 1) or 0, c.team - 1
+		x, y, z = tick - c.from + 1, (c.done and tick >= c.done) and (tick - c.done + 1) or 0, c.team - 1
 	end
 	if M.cheer_still then
 		x, y, z = M.cheer_still, 0, 2 -- (for pictures, tools/shot.mjs: cheer=TICKS, everybody)
