@@ -1088,6 +1088,8 @@ function init(self)
 	-- (for pictures: the match at that one of play/grounds.lua's grounds, by name; without
 	-- it, the one MENU last had, kept)
 	match_mode.ground = cfg("stadium", match_mode.ground)
+	-- (for pictures of the fans stood for a goal: as they are that many ticks after one, all of them)
+	match_mode.cheer_still = cfg("cheer", 0) > 0 and cfg("cheer", 0) or nil
 	if cfg("look_x", nil) or cfg("look_y", nil) then -- (for pictures, tools/shot.mjs: the match's camera on this place)
 		self.look_at = { cfg("look_x", 0), cfg("look_y", 0) }
 	end

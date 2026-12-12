@@ -49,6 +49,7 @@ M.NEAR_MOST = 64 -- (at most so many of those: a long replay keeps them further 
 M.FINE = 8 -- going back, every one of the last so many ticks before where it goes to is kept too: the next ticks back are had at once
 M.GOAL_BEFORE = 7 -- s before a goal its replay begins
 M.GOAL_AFTER = 6 -- ticks before the match would set the ball down again that a goal's replay is due
+M.GOAL_ON = 120 -- ticks after the goal that its replay runs on, at the most: the ball coming to rest in the net and the fans getting up, not the whole of the wait that was just watched (play/match.lua GOAL_WAIT)
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -250,7 +251,9 @@ function M.begin(S, seconds)
 	return begin(S, S.st.tick - floor(seconds * M.TICKS), S.st.tick)
 end
 
---- The latest goal again, from GOAL_BEFORE seconds before it. False if there is none on the tape.
+--- The latest goal again, from GOAL_BEFORE seconds before it to GOAL_ON ticks after it (the
+-- match as it was when this was asked for is what is put back at its end, later than that
+-- or not). False if there is none on the tape.
 function M.begin_goal(S)
 	local T = S.tape
 	local at = T and T.goal_at
@@ -258,7 +261,7 @@ function M.begin_goal(S)
 		return false
 	end
 	T.goal_shown = true
-	return begin(S, at - M.GOAL_BEFORE * M.TICKS, S.st.tick, at)
+	return begin(S, at - M.GOAL_BEFORE * M.TICKS, min(S.st.tick, at + M.GOAL_ON), at)
 end
 
 --- Is the latest goal ready to be shown, and not shown yet? wait = the ticks from a goal

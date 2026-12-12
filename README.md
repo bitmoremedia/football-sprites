@@ -188,7 +188,10 @@ takes the team match's (`match.AS_MATCH`).
   still behind a goal line is fetched back to where he began.
 - `GOAL: TOP` / `GOAL: BOTTOM` under `MENU` is which goal he shoots at: the
   far one, or the near one seen from behind. The keeper is in that goal and he
-  and the ball begin at that end (the match's own swap of ends).
+  and the ball begin at that end (the match's own swap of ends). Shooting at
+  the near goal he is the away side's man, in their shirt, and it is the away
+  fans behind that goal who stand when he scores (the owner, 12 Dec 2026;
+  `play/match.lua` WHICH GOAL).
 - `KEEPER: ON` / `KEEPER: OFF` under `MENU` stands the keeper down, to see
   the ball go into the net: the match's own shooting practice
   (`keeper.active` 0: he stands still and its ball passes through him), and
@@ -202,8 +205,11 @@ takes the team match's (`match.AS_MATCH`).
   from any camera, and the match as it was is put back when it ends.
   `REPLAY`, under `II` and `MENU`, shows the last 10 seconds (`REPLAY: LAST`
   under `MENU`: 5, 10 or 20). A goal is shown again by itself just before
-  the ball is set down, from 4 seconds before it and at half speed as it goes
-  in, and then the match goes on (`GOAL REPLAYS` under `MENU`: on as it
+  the ball is set down, which is 3 seconds after it at the soonest so that
+  its celebration is seen first (`GOAL_WAIT` in `play/match.lua`; the owner,
+  12 Dec 2026: "can we delay how soon the replay starts? so the player can
+  enjoy seeing the celebrations"), from 4 seconds before it and at half
+  speed as it goes in, to a little after, and then the match goes on (`GOAL REPLAYS` under `MENU`: on as it
   opens; both are kept between visits). A replay's own buttons, along the
   bottom: `|<` to its start, `-1` and `+1` a tick back and on (held: tick
   after tick), `II` / `>` to stop and run it, `x1` its speed (a quarter,
@@ -1184,6 +1190,7 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
+luajit test/stadium_spec.lua                       # the fans stand for a goal: every fan of every ground, where each corner of him goes when he stands, when he gets up and whose he is, read back as the shader reads it
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
 luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through six matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)

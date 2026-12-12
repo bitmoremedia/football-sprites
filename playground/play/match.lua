@@ -57,6 +57,14 @@ M.ticks = 60 -- the match's ticks to one of its own seconds
 -- computer's thumb (match/sim/thumb.lua: fixture.any_turn_cpu and the rest are set in the
 -- match's config for this speed).
 M.SPEED = 1.75
+-- THE WAIT AFTER A GOAL: the match's ticks from a goal to the ball being set down again at
+-- the soonest, in the 11 v 11 match (its kick-off) and in CONTROL HIM (him back on the
+-- ball), about 3 s as it is played. A goal's own replay begins just before it
+-- (play/replay.lua GOAL_AFTER), so this is how long the goal's celebration is seen first.
+-- The owner, 12 Dec 2026, when the fans had begun to stand for a goal and the replay cut
+-- in 0.8 s after it (the match's own 90 ticks; 150 in CONTROL HIM): "can we delay how soon
+-- the replay starts? so the player can enjoy seeing the celebrations".
+M.GOAL_WAIT = 320
 
 -- THE RATINGS (match/sim/ratings.lua): 1 to 10, of the man the pad drives (you), of the
 -- rest of his side and its keeper (team_1) and of the other side (team_2). A 5 is the
@@ -280,6 +288,12 @@ end
 -- match/sim/sandbox.lua): he shoots at the far goal, the top of the screen, or with down at
 -- the near one, the bottom, seen from behind. The keeper is in the goal he shoots at, and
 -- where he and the ball begin is turned half a turn about the centre spot.
+-- Shooting at the near goal he is the AWAY side's man (M.side: his shirt is theirs, the
+-- keeper is the home side's, and his goals are the away fans' to stand for): the away
+-- fans are the ones behind that goal. The owner, 12 Dec 2026: "when i flip control him to
+-- BOTTOM goal can we swap the players shirt to blue and make the away crowd (blue) cheer
+-- when he scores". (The match's kick-about has a side that shoots and a side that keeps
+-- goal, and no home or away: which is which is said here.)
 M.ABOUT_OUT = 3
 M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
@@ -321,7 +335,7 @@ function M.new(opts)
 		end
 		local x = over.pitch.length / 2 - over.pitch.penalty_area_depth - M.ABOUT_OUT
 		over.sandbox = { ball_spawn_x = x, player_spawn_x = x - defaults.dribble.carry_distance, any_way = any and 1 or 0, crosses = opts.crosses and 1 or 0,
-			goal_reset_ticks = 150 } -- (two and a half seconds from a goal to him back on the ball, for the ball to come to rest in the net: the match's 90 cut that short)
+			goal_reset_ticks = M.GOAL_WAIT } -- (THE WAIT AFTER A GOAL, above; 150 before the fans stood for one, for the ball to come to rest in the net: the match's 90 cut that short)
 		-- (EXACTLY THE 11 v 11 MATCH: how far off his line a stick not snapped bends the ball)
 		over.aftertouch = over.aftertouch or {}
 		over.aftertouch.any_curl_from, over.aftertouch.any_curl_full = fixture_defaults.fixture.any_curl_from, fixture_defaults.fixture.any_curl_full
@@ -331,7 +345,8 @@ function M.new(opts)
 			m:step({ { mx = 0, my = 0, kick = false, through = false, reset = false, ends = true } }) -- (it begins at the other end)
 		end
 	else
-		over.fixture = { half_ticks = half_ticks(), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0 }
+		over.fixture = { half_ticks = half_ticks(), any_way = any and 1 or 0, any_way_cpu = any_cpu and 1 or 0,
+			goal_reset_ticks = M.GOAL_WAIT } -- (THE WAIT AFTER A GOAL: the kick-off is no sooner than this, and still no later than the match's celebrate_max_ticks)
 		over.attrs = rated(opts.ratings)
 		m, err = api.new(over, {
 			seed = opts.seed or 1,
@@ -710,10 +725,15 @@ function M.nearest(S, reach)
 	return at
 end
 
---- 1 or 2: man i's side; and whether he is its keeper
+--- 1 or 2 (home or away): man i's side; and whether he is its keeper. (In the kick-about,
+-- shooting at the near goal, the man who shoots is the away side's: WHICH GOAL.)
 function M.side(S, i)
 	local p = S.st.players[i]
-	return p.team, p.role == "keeper"
+	local side = p.team
+	if M.down(S) then
+		side = 3 - side
+	end
+	return side, p.role == "keeper"
 end
 
 --- The pitch's half length and half width, and each goal's frame, here: { y = its line,

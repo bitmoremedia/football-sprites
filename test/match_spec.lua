@@ -935,6 +935,13 @@ do
 	local s1, k1 = match.side(S, 1)
 	local s2, k2 = match.side(S, 2)
 	check(s1 == 1 and k1 == false and s2 == 2 and k2 == true, "one of yours, and the other side's keeper")
+	do
+		-- (shooting at the near goal, where the away fans are, he is the away side's man)
+		local D = match.new({ about = true, seed = 1, any = true, down = true })
+		local d1, dk1 = match.side(D, 1)
+		local d2, dk2 = match.side(D, 2)
+		check(match.down(D) and d1 == 2 and dk1 == false and d2 == 1 and dk2 == true, "shooting at the near goal he is the away side's man, and the keeper the home side's")
+	end
 	check(st.cfg.pitch.length == sized.pitch.length and st.cfg.pitch.width == sized.pitch.width, "on the match's pitch")
 	check(st.cfg.pitch.goal_width == sized.pitch.goal_width and st.cfg.pitch.bar_height == sized.pitch.bar_height, "with the match's goals")
 	check(st.cfg.kick.shot_top == sized.kick.shot_top and st.cfg.kick.bar_in_top == sized.kick.bar_in_top, "and the shots that go with its bar")

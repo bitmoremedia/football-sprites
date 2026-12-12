@@ -45,8 +45,9 @@
 -- (its random numbers come out the same every time), drawn only while a replay's free
 -- camera, which goes round them, is on. So play costs only what it can see, and a
 -- replay sees whole people. Each is P (x, y, z for every corner of every triangle, three
--- corners a triangle, no corner shared) and C (the colour slot of each corner, an index
--- into M.SLOTS). A triangle's corners go round anticlockwise seen from outside, so the
+-- corners a triangle, no corner shared), C (the colour slot of each corner, an index
+-- into M.SLOTS) and Q (how each corner moves when its fan stands for a goal: THE FANS
+-- STAND FOR A GOAL). A triangle's corners go round anticlockwise seen from outside, so the
 -- render script's culling hides its back. No normals: render/stadium.fp works a flat
 -- face's out of how its place changes across the screen.
 local grounds = require("play.grounds")
@@ -71,7 +72,8 @@ M.FRONT = 2.0           -- a stand's front wall, up to its first row
 M.LIFT = 2.6            -- a tier behind another: its first row this much above that one's last, if its shape does not say
 M.TIER_WALL = 0.25      -- how thick a tier's front wall is
 M.PARAPET = 1.1         -- the front wall stands this much above the first row (to his hands)
-M.BACK = 2.4            -- the wall above the back row
+M.BACK = 3.2            -- the wall above the back row: higher than a fan there reaches stood with his arms up (FAN_TOP; it was 2.4, and the owner, 12 Dec 2026:
+                        -- "the fans in the top rows hands go in front of the roof! looks daft. they should be 'under' the roof")
 M.CORNER = 5            -- a round corner: its front's radius, if the ground does not say (corner_radius),
 M.CORNER_CUTS = 12      -- how many flat pieces its steps and walls are in round it,
 M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit there
@@ -149,14 +151,56 @@ local function rnd()
 	return seed / 2147483647
 end
 
--- (keep: "seen" or "unseen", for the fans' two parts; "none" to make nothing. P and C are
--- where its corners go: new tables, or what is given (a mesh's own streams); with
--- P = false, nothing is written and only n, how many corners, is counted)
-local function mesh(keep, P, C)
+-- (keep: "seen" or "unseen", for the fans' two parts; "none" to make nothing. P, C and Q
+-- are where its corners go: new tables, or what is given (a mesh's own streams); with
+-- P = false, nothing is written and only n, how many corners, is counted. Q is how each
+-- corner moves when its fan stands: THE FANS STAND FOR A GOAL)
+local function mesh(keep, P, C, Q)
 	if P == nil then
-		P, C = {}, {}
+		P, C, Q = {}, {}, {}
 	end
-	return { P = P, C = C, n = 0, keep = keep }
+	return { P = P, C = C, Q = Q, n = 0, keep = keep, q = 0 }
+end
+
+-- THE FANS STAND FOR A GOAL (the owner, 12 Dec 2026: "Fans should celebrate with arms up,
+-- and in a non uniform pattern (eventually all stand)"). Nothing is made again: every
+-- corner of a fan carries where it goes when he is on his feet with his arms up, and when
+-- he gets up, and render/stadium.vp moves it there (main/match_mode.lua tells it how long
+-- ago the goal was, from the match's own ticks, so a replay shows it too). One number a
+-- corner, a whole one under 2^24 so that a float holds it exactly:
+--   6 bits  how far it moves along x, 6 along y: 32 is none, each step STAND_XY / 31 of a
+--           match's metre
+--   7 bits  how far up: each step STAND_Z / 127
+--   4 bits  when he gets up: his place in the order, 0 to 15 (at random, his own)
+--   1 bit   whose fan he is: 0 the home side's, 1 the away side's
+-- A corner of the stands has 0: it is never moved (nobody tells its mesh of a goal).
+-- HOW HE CELEBRATES is his own too (the owner, 12 Dec 2026, of the first of it, where all
+-- of them put their arms up as they stood and all of them jumped: "they should stand
+-- first, and then raise their arms - some can raise their arms as they stand, at different
+-- timings, the bobbing up and down is awful, maybe only 10% can do that? if they can
+-- slightly turn that could work too? some kind of general movement. and punching the
+-- air"). Six bits more, in the thousands of a corner's colour slot (render/stadium.vp
+-- takes them off before the colour is looked up): which of 32 kinds he is, at random
+-- (when his arms go up after he is on his feet, whether he jumps, whether he punches the
+-- air with one fist and leaves the other arm down, how he sways), and one bit that is set
+-- on his right arm, the one that punches.
+-- WHO SWAYS (the owner, 12 Dec 2026, of all of them swaying: "this is better, but i think
+-- half of the fans should not move side to side at all and just pockets / random fans
+-- do"): one bit more, above those six. About half of them have it: those in a pocket of
+-- the stand (`pocket`: patches a few seats across and a few rows deep, about a third of
+-- the seats), and one in five of the rest, at random. The others stand where they are.
+M.STAND_XY = 1.2        -- a match's metres: the furthest a corner moves along the ground,
+M.STAND_Z = 2.0         -- and up
+M.FAN_TOP = 3.1         -- how far above his step a fan reaches: his hands, stood with his arms up, as he jumps (a block of fans is in the picture by this)
+local floor = math.floor
+local function stood(dx, dy, dz, k, tail)
+	local qx = floor(dx / (M.STAND_XY * k) * 31 + 32.5)
+	local qy = floor(dy / (M.STAND_XY * k) * 31 + 32.5)
+	local qz = floor(dz / (M.STAND_Z * k) * 127 + 0.5)
+	qx = qx < 1 and 1 or (qx > 63 and 63 or qx)
+	qy = qy < 1 and 1 or (qy > 63 and 63 or qy)
+	qz = qz < 0 and 0 or (qz > 127 and 127 or qz)
+	return ((qx * 64 + qy) * 128 + qz) * 32 + tail
 end
 
 -- UNDER THE CONCOURSE (a ground with a shell): the back rows of a stand are in its shade,
@@ -182,7 +226,7 @@ local function seen_way(ny, nz)
 end
 
 -- A triangle a b c of a solid that (px, py, pz) is inside: turned to face out
-local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
+local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz, qa, qb, qc)
 	local ux, uy, uz = bx - ax, by - ay, bz - az
 	local vx, vy, vz = cx - ax, cy - ay, cz - az
 	local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
@@ -193,6 +237,7 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	if nx * (ax - px) + ny * (ay - py) + nz * (az - pz) < 0 then
 		ny, nz = -ny, -nz
 		bx, by, bz, cx, cy, cz = cx, cy, cz, bx, by, bz
+		qb, qc = qc, qb
 	end
 	if m.keep and (m.keep == "none" or (m.keep == "seen") ~= seen_way(ny / len, nz / len)) then
 		return
@@ -207,14 +252,22 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
 	P[i + 4], P[i + 5], P[i + 6] = bx, by, bz
 	P[i + 7], P[i + 8], P[i + 9] = cx, cy, cz
-	slot = slot + (m.dark or 0)
+	slot = slot + (m.dark or 0) + (m.kind or 0)
 	C[n + 1], C[n + 2], C[n + 3] = slot, slot, slot
+	local Q = m.Q
+	if Q then
+		if qa == nil then
+			qa, qb, qc = m.q, m.q, m.q -- (a rounded piece of a fan moves all in one, unless it is deeper stood: prism)
+		end
+		Q[n + 1], Q[n + 2], Q[n + 3] = qa, qb, qc
+	end
 end
 
 -- A flat four-cornered face, a b c d round its edge, whose outside is the way (nx, ny, nz).
 -- (Corners are passed as plain numbers, not tables: tens of thousands of fans are made
 -- while the match is played, and that makes no garbage.)
-local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz)
+-- (qa to qd: how each corner moves when its fan stands, for a fan's limbs; none, m.q)
+local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, ny, nz, qa, qb, qc, qd)
 	if m.keep and (m.keep == "none" or (m.keep == "seen") ~= seen_way(ny, nz)) then
 		return
 	end
@@ -228,6 +281,7 @@ local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx,
 	local vx, vy, vz = cx - ax, cy - ay, cz - az
 	if (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz < 0 then
 		bx, by, bz, dx, dy, dz = dx, dy, dz, bx, by, bz
+		qb, qd = qd, qb
 	end
 	local i = n * 3
 	P[i + 1], P[i + 2], P[i + 3] = ax, ay, az
@@ -236,9 +290,16 @@ local function quad(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx,
 	P[i + 10], P[i + 11], P[i + 12] = ax, ay, az
 	P[i + 13], P[i + 14], P[i + 15] = cx, cy, cz
 	P[i + 16], P[i + 17], P[i + 18] = dx, dy, dz
-	slot = slot + (m.dark or 0)
+	slot = slot + (m.dark or 0) + (m.kind or 0)
 	for j = n + 1, n + 6 do
 		C[j] = slot
+	end
+	local Q = m.Q
+	if Q then
+		if qa == nil then
+			qa, qb, qc, qd = m.q, m.q, m.q, m.q
+		end
+		Q[n + 1], Q[n + 2], Q[n + 3], Q[n + 4], Q[n + 5], Q[n + 6] = qa, qb, qc, qa, qc, qd
 	end
 end
 
@@ -283,6 +344,48 @@ local function box(m, f, a0, a1, d0, d1, z0, z1, faces)
 	end
 end
 
+-- A LIMB of a fan: the box a0..a1 along, d0..d1 out, z0..z1 up as he sits, which is the box
+-- A0..A1, D0..D1, Z0..Z1 when he stands (THE FANS STAND FOR A GOAL): each corner goes to
+-- the same corner of that one, so a face still faces the way it did (what the match's
+-- camera sees of him sat is what it sees of him stood). All in slot `slot`; tail: when he
+-- gets up and whose he is (stood's). No second box: it stays where it is (his shins).
+-- (Its corners' moves are not held to stood's limits here: test/stadium_spec.lua looks at
+-- every fan's.)
+local STILL = (32 * 64 + 32) * 128 * 32 -- (stood's number for a corner that does not move)
+local function limb(m, f, k, tail, slot, a0, a1, d0, d1, z0, z1, A0, A1, D0, D1, Z0, Z1)
+	local ux, uy, ox, oy, fx, fy = f.ux, f.uy, f.ox, f.oy, f.x, f.y
+	local o0, o1 = f.front + d0, f.front + d1
+	local x00, y00 = fx + a0 * ux + o0 * ox, fy + a0 * uy + o0 * oy
+	local x10, y10 = fx + a1 * ux + o0 * ox, fy + a1 * uy + o0 * oy
+	local x11, y11 = fx + a1 * ux + o1 * ox, fy + a1 * uy + o1 * oy
+	local x01, y01 = fx + a0 * ux + o1 * ox, fy + a0 * uy + o1 * oy
+	-- (how each of its eight corners moves: 1 to 4 round the bottom as above, 5 to 8 the
+	-- top. Worked out as stood does, but the four ways along the ground and the two up
+	-- once each: tens of thousands of fans are made while the match is played)
+	local q1, q2, q3, q4, q5, q6, q7, q8
+	if not m.Q then
+		q1 = nil
+	elseif A0 == nil then
+		q1 = STILL + tail
+		q2, q3, q4, q5, q6, q7, q8 = q1, q1, q1, q1, q1, q1, q1
+	else
+		local sxy, sz = 31 / (M.STAND_XY * k), 127 / (M.STAND_Z * k)
+		local da0, da1, dd0, dd1 = (A0 - a0) * sxy, (A1 - a1) * sxy, (D0 - d0) * sxy, (D1 - d1) * sxy
+		local c00 = (floor(da0 * ux + dd0 * ox + 32.5) * 64 + floor(da0 * uy + dd0 * oy + 32.5)) * 128
+		local c10 = (floor(da1 * ux + dd0 * ox + 32.5) * 64 + floor(da1 * uy + dd0 * oy + 32.5)) * 128
+		local c11 = (floor(da1 * ux + dd1 * ox + 32.5) * 64 + floor(da1 * uy + dd1 * oy + 32.5)) * 128
+		local c01 = (floor(da0 * ux + dd1 * ox + 32.5) * 64 + floor(da0 * uy + dd1 * oy + 32.5)) * 128
+		local w0, w1 = floor((Z0 - z0) * sz + 0.5), floor((Z1 - z1) * sz + 0.5)
+		q1, q2, q3, q4 = (c00 + w0) * 32 + tail, (c10 + w0) * 32 + tail, (c11 + w0) * 32 + tail, (c01 + w0) * 32 + tail
+		q5, q6, q7, q8 = (c00 + w1) * 32 + tail, (c10 + w1) * 32 + tail, (c11 + w1) * 32 + tail, (c01 + w1) * 32 + tail
+	end
+	quad(m, slot, x00, y00, z1, x10, y10, z1, x11, y11, z1, x01, y01, z1, 0, 0, 1, q5, q6, q7, q8)
+	quad(m, slot, x00, y00, z0, x10, y10, z0, x10, y10, z1, x00, y00, z1, -ox, -oy, 0, q1, q2, q6, q5)
+	quad(m, slot, x01, y01, z0, x11, y11, z0, x11, y11, z1, x01, y01, z1, ox, oy, 0, q4, q3, q7, q8)
+	quad(m, slot, x00, y00, z0, x01, y01, z0, x01, y01, z1, x00, y00, z1, -ux, -uy, 0, q1, q4, q8, q5)
+	quad(m, slot, x10, y10, z0, x11, y11, z0, x11, y11, z1, x10, y10, z1, ux, uy, 0, q2, q3, q7, q6)
+end
+
 -- A ROUNDED PIECE of a fan, as the footballer's are round: an upright prism of n sides on a
 -- side, ra across (along the side) and rd deep about (ca, cd), from z0 up to z1, then
 -- sloping in to `shrink` as wide over `bevel` more, and flat on top. One of its sides
@@ -290,11 +393,16 @@ end
 -- either way along the row (a face, and hair behind it); the slope and the top are top's.
 -- (Its corners are kept in these, used again for every fan: no garbage.)
 local RX, RY, TX, TY = {}, {}, {}, {}
+local QR, QT = {}, {}
 local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, front)
 	local ux, uy, ox, oy, fr, fx, fy = f.ux, f.uy, f.ox, f.oy, f.front, f.x, f.y
 	local zt = z1 + bevel
 	local px, py, pz = fx + ca * ux + (fr + cd) * ox, fy + ca * uy + (fr + cd) * oy, (z0 + zt) * 0.5
 	local step = 2 * math.pi / n
+	-- (m.grow: a fan's body, which is this much deeper each way when he is stood. Each of its
+	-- corners then has a number of its own: where his body goes, m.sa along the row and
+	-- m.sd out from it, and further from its middle by its share of m.grow)
+	local grow = m.Q and m.grow
 	for i = 1, n do
 		local ang = -math.pi / 2 + step / 2 + (i - 1) * step
 		local c, s_ = math.cos(ang), math.sin(ang)
@@ -302,6 +410,12 @@ local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, 
 		RX[i], RY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
 		a, d = ca + ra * shrink * c, fr + cd + rd * shrink * s_
 		TX[i], TY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
+		if grow then
+			local sa, sd = m.sa, m.sd + grow * s_
+			QR[i] = stood(sa * ux + sd * ox, sa * uy + sd * oy, m.sz, m.sk, m.stail)
+			sd = m.sd + grow * shrink * s_
+			QT[i] = stood(sa * ux + sd * ox, sa * uy + sd * oy, m.sz, m.sk, m.stail)
+		end
 	end
 	for i = 1, n do
 		local j = i % n + 1
@@ -309,13 +423,25 @@ local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, 
 		if front and math.sin(-math.pi / 2 + i * step) < 0.3 then
 			slot = front
 		end
-		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz)
-		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz)
-		tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz)
-		tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz)
+		if grow then
+			local ri, rj, ti, tj = QR[i], QR[j], QT[i], QT[j]
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz, ri, rj, rj)
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz, ri, rj, ri)
+			tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz, ri, rj, tj)
+			tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz, ri, tj, ti)
+		else
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz)
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz)
+			tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz)
+			tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz)
+		end
 	end
 	for i = 2, n - 1 do
-		tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz)
+		if grow then
+			tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz, QT[1], QT[i], QT[i + 1])
+		else
+			tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz)
+		end
 	end
 end
 
@@ -329,8 +455,38 @@ end
 -- sat: a round head as big as his, on a body with sloping shoulders, his arms by his
 -- sides, his thighs out on the seat and his shins down to the step. In the row a0 along,
 -- whose front is d0 out and whose step is z up; in his side's colours (`team`).
--- (Sizes in the match's metres. All fans sit; to stand, for a goal, comes later.)
+-- And as he is when he stands for a goal (THE FANS STAND FOR A GOAL), which each corner
+-- carries: on his feet where his shins are, so his body is up by the length of his thighs
+-- and forward over them, and both arms straight up, a little apart, his hands above his
+-- head.
+-- (Sizes in the match's metres.)
 local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
+-- WHERE HE STANDS (the owner, 12 Dec 2026, of the stands along the touchlines, whose fans
+-- are seen from the side: "the side on ones look weird tho. I think we need to stagger
+-- where they are standing in their rows slightly as they get up, so there is not the long
+-- grey lines between the rows. they also look very thin - could the models be made a bit
+-- deeper maybe (from the side)"). They all stood over their feet, at the front of a row
+-- 1.1 m deep, and a body 0.54 m deep left 0.65 m of step bare behind every row. Now each
+-- stands his own distance back from there, up to STOOD_BACK (the furthest back is about
+-- where he sat), a little to one side or the other, and stood he is deeper: his body by
+-- STOOD_DEEP each way, his legs and arms with it. Sat, he is as he was.
+-- (That left 28 in a hundred of a touchline stand bare step, in a picture of it, and the
+-- owner, the same day: "the grey lines on the sides are still too much grey". So stood he
+-- is as deep as he is wide, 0.8 m, and his arms lean, each fan's his own way, up to
+-- STOOD_LEAN forward or back at his hands.)
+local STOOD_BACK = 0.4   -- a fan's own metres: how far back from over his feet a fan stands, at the most
+local STOOD_ALONG = 0.12 -- and how far along the row, from one side to the other
+local STOOD_DEEP = 0.2   -- how much deeper his body is each way, stood
+local STOOD_LEAN = 0.22  -- how far forward or back of his shoulders his hands are, at the most
+
+-- Is the seat at x, y (a match's metres, over k) in a pocket of fans who sway (WHO SWAYS)?
+-- Two waves across the ground, each bent by the other, so that the patches are of no one
+-- shape or size: a few metres across, and about a third of the ground between them.
+local SWAY_LONE = 0.2 -- of those in no pocket, how many sway
+local function pocket(x, y)
+	return math.sin(x * 0.55 + 1.2 * math.sin(y * 0.31)) * math.sin(y * 0.75 + 1.2 * math.sin(x * 0.37) + 1.0) > 0.2
+end
+
 local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	-- (his shirt: mostly his side's colour, so that a stand is plainly theirs)
 	local r = rnd()
@@ -356,23 +512,59 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	local cd = d0 + run - 0.06 * k - trd + (rnd() - 0.5) * 0.04 * k
 	local front = cd - trd
 	local knee = front - 0.52 * k
-	-- his body, from the seat up to his sloping shoulders
+	-- (when he gets up, of 16: his own, at random; the last of his random numbers, so that
+	-- every fan is who he was before they stood)
+	local tail = (team == "away" and 16 or 0) + math.min(15, math.floor(rnd() * 16))
+	-- (and how he celebrates, of 32 kinds: HOW HE CELEBRATES)
+	local kind = 2000 * math.min(31, math.floor(rnd() * 32))
+	-- (and whether he sways: WHO SWAYS. His number is drawn whether he is in a pocket or not)
+	local lone = rnd() < SWAY_LONE
+	local o = (f.front or 0) + cd
+	if pocket((f.x + a * f.ux + o * f.ox) / k, (f.y + a * f.uy + o * f.oy) / k) or lone then
+		kind = kind + 64000
+	end
+	crowd.kind = kind
+	-- (stood: WHERE HE STANDS. His number for it is drawn after the rest of his)
+	local back, along = rnd() * STOOD_BACK * k, (rnd() - 0.5) * STOOD_ALONG * k
+	local up = 0.52 * k                      -- his body up by his thighs' length
+	local lean = (rnd() - 0.5) * 2 * STOOD_LEAN * k
+	local sd, sz = knee + 0.36 * k + back, seat + up -- where his body's middle is, and his seat's height on him
+	local fwd = cd - sd
+	crowd.q = stood(along * f.ux - fwd * f.ox, along * f.uy - fwd * f.oy, up, k, tail)
+	-- his body, from the seat up to his sloping shoulders (stood: STOOD_DEEP deeper each way)
+	crowd.grow, crowd.sa, crowd.sd, crowd.sz, crowd.sk, crowd.stail = STOOD_DEEP * k, along, -fwd, up, k, tail
 	prism(crowd, f, a, cd, tra, trd, seat - 0.05 * k, seat + 0.62 * k, 6, 0.18 * k, 0.62, shirt, shirt)
+	crowd.grow = nil
 	-- his head: his face to the pitch, his hair over the top and behind
 	local hb = seat + 0.72 * k
 	prism(crowd, f, a, cd - 0.03 * k, 0.33 * k, 0.34 * k, hb, hb + 0.48 * k, 8, 0.24 * k, 0.55, hair, hair, skin)
 	for side = -1, 1, 2 do
-		-- a leg: his thigh out on the seat to his knee, and his shin down to the step
+		-- a leg: his thigh out on the seat to his knee (stood: straight up under his body),
+		-- and his shin down to the step (stood: under his thigh, where he stands)
 		local lx = a + side * 0.2 * k
-		box(crowd, f, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k, legs)
-		box(crowd, f, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k, legs)
-		-- an arm: down his side to the elbow, his forearm along his thigh, his hand on his knee
+		local LX = lx + along
+		crowd.kind = kind
+		limb(crowd, f, k, tail, legs, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k,
+			LX - 0.17 * k, LX + 0.17 * k, sd - 0.26 * k, sd + 0.26 * k, seat - 0.04 * k, sz)
+		limb(crowd, f, k, tail, legs, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k,
+			LX - 0.15 * k, LX + 0.15 * k, sd - 0.23 * k, sd + 0.23 * k, z, seat - 0.04 * k)
+		-- an arm: down his side to the elbow, his forearm along his thigh, his hand on his
+		-- knee (stood: straight up from his shoulder, his forearm above it and a little
+		-- out, his hand above his head)
 		local ax = a + side * (tra + 0.04 * k)
-		box(crowd, f, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k, shirt)
+		local AX = ax + along
+		crowd.kind = kind + (side == 1 and 1000 or 0) -- (his right arm)
+		limb(crowd, f, k, tail, shirt, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k,
+			AX - 0.1 * k, AX + 0.1 * k, sd + 0.25 * lean - 0.19 * k, sd + 0.25 * lean + 0.19 * k, sz + 0.5 * k, sz + 1.0 * k)
 		local fx = a + side * 0.36 * k
-		box(crowd, f, fx - 0.11 * k, fx + 0.11 * k, knee + 0.12 * k, cd + 0.12 * k, seat + 0.24 * k, seat + 0.44 * k, shirt)
-		box(crowd, f, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k, skin)
+		local ux = AX + side * 0.07 * k
+		limb(crowd, f, k, tail, shirt, fx - 0.11 * k, fx + 0.11 * k, knee + 0.12 * k, cd + 0.12 * k, seat + 0.24 * k, seat + 0.44 * k,
+			ux - 0.11 * k, ux + 0.11 * k, sd + 0.6 * lean - 0.18 * k, sd + 0.6 * lean + 0.18 * k, sz + 1.0 * k, sz + 1.48 * k)
+		local hx = AX + side * 0.12 * k
+		limb(crowd, f, k, tail, skin, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k,
+			hx - 0.1 * k, hx + 0.1 * k, sd + lean - 0.16 * k, sd + lean + 0.16 * k, sz + 1.48 * k, sz + 1.7 * k)
 	end
+	crowd.q, crowd.kind = 0, 0
 end
 
 -- The boards along one wall, a0 to a1 along it
@@ -1099,7 +1291,7 @@ function M.build(geom, k, opts)
 				crowd[i] = mesh(keep, false)
 			else
 				local sink = sinks and sinks[i]
-				crowd[i] = mesh(keep, sink and sink.P, sink and sink.C)
+				crowd[i] = mesh(keep, sink and sink.P, sink and sink.C, sink and sink.Q)
 			end
 		end
 	end
@@ -1136,7 +1328,7 @@ function M.build(geom, k, opts)
 			-- (where each of its blocks is: round its curve, from its front to its back)
 			local back = s.back
 			for g = 1, s.blocks do
-				local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = s.high + 2.3 * k, near = s.near }
+				local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = s.high + M.FAN_TOP * k, near = s.near }
 				for q = 0, 4 do
 					local th = s.th0 + s.dth * (g - 1 + q / 4) / s.blocks
 					for _, r in ipairs({ s.r0 - M.TIER_WALL * k, s.r0 + back }) do
@@ -1157,7 +1349,7 @@ function M.build(geom, k, opts)
 		if s.kind then
 			break -- (the sides are before the corners)
 		end
-		local high = L.top + 2.3 * k -- (as high as a fan's head in the back row)
+		local high = L.top + M.FAN_TOP * k -- (as high as a fan's hands in the back row, stood with his arms up)
 		local blocks, any = {}, false
 		for g = 1, s.blocks do
 			local i = s.first + g - 1
