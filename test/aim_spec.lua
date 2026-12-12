@@ -302,7 +302,7 @@ local function sides(aim, t1, t10, ticks)
 	return out
 end
 do
-	local new, old = sides(true), sides(false)
+	local new, old = sides(true, 0, 0), sides(false, 0, 0) -- (the funnel by itself: no TIME ON THE BALL, below, with which a 1 seldom taps it)
 	collectgarbage()
 	local a, b = new[1], new[2]
 	check(a.n >= 8 and b.n >= 8, ("the computer v the computer, 10s v 1s: %d and %d taps in open play"):format(a.n, b.n))
@@ -314,17 +314,19 @@ do
 end
 
 -- TIME ON THE BALL (match/sim/brains/a/face.lua; the owner, 11 Dec 2026: "lets definitely play
--- with the 'time to pass' variable as I think that will really help"; on trial from the
--- playground, PASS TIME under MENU): how long one of the computer's men must have had the
--- ball, facing his pass, before he plays it, by his passing.
+-- with the 'time to pass' variable as I think that will really help"; tried from the
+-- playground as PASS TIME under MENU, and fixed by the owner on 12 Dec 2026 on its LONG: 80
+-- ticks for a passing of 1, 6 for a 10): how long one of the computer's men must have had
+-- the ball, facing his pass, before he plays it, by his passing.
 do
 	local face = require("match.sim.brains.a.face")
 	local r = match.ratings()
 	r.team_1.passing, r.team_2.passing = 10, 1
 	local S, st, id, me, mates, them = stage(r)
-	check(st.cfg.pass.face_1 == 0 and st.cfg.pass.face_10 == 0 and face.rated_ticks({ state = st, p = them[1] }) == nil, "the match's own: no time on the ball by his passing (as it was)")
+	check(st.cfg.pass.face_1 == 80 and st.cfg.pass.face_10 == 6 and face.rated_ticks({ state = st, p = them[1] }) == 80 and face.rated_ticks({ state = st, p = mates[1] }) == 6,
+		"the match's own: a 1 needs 80 ticks on the ball, a 10 needs 6 (LONG)")
 	match.set_pass_time(S, 50, 4)
-	check(face.rated_ticks({ state = st, p = them[1] }) == 50 and face.rated_ticks({ state = st, p = mates[1] }) == 4, "on trial at 50 and 4: a 1 needs 50 ticks, a 10 needs 4")
+	check(face.rated_ticks({ state = st, p = them[1] }) == 50 and face.rated_ticks({ state = st, p = mates[1] }) == 4, "set to 50 and 4: a 1 needs 50 ticks, a 10 needs 4")
 	st.players[id].attrs = nil
 	check(face.rated_ticks({ state = st, p = st.players[id] }) == 30, "and a 5 needs 30")
 	match.set_pass_time(S)

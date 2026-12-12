@@ -616,14 +616,17 @@ played by these footballers.
   - Nobody in it: the ball goes exactly where he points, into space. Close
     to goal that also means `FIRE` is a shot unless a team-mate is in the
     funnel (it used to be a pass whenever one was anywhere in front of him).
-  - `FUNNEL` under `MENU` (on as it opens, while this is on trial) draws
+  - `FUNNEL` under `MENU` (on as it opens; it stays a `MENU` option: the
+    owner, 11 Dec 2026, "might keep this feature in the game proper for
+    training or assistance modes") draws
     your man's funnel on the grass, a blue ring round the man a tap
     would go to now, and an orange ring (outside the blue, when it is the
     same man) round the man `THRU` would go to now, who may stand outside
     the funnel (below; looked for a few times a second, as it is the
-    strike's own search). `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
-    `40 DEG` (what a 5 has, the computer's men too) or `AS IT WAS` (for
-    everybody).
+    strike's own search). A 5's funnel is 30 degrees either side, a 1's 18
+    and a 10's 45 (`pass.aim_lo`, `pass.aim_hi`), the computer's men's too.
+    `AIM` under `MENU` tried 20 and 40 for a 5, and the pass as it was; the
+    owner fixed it on 30 on 12 Dec 2026 and the button went.
   - His through ball is played ahead of the ringed man (the owner, 11 Dec
     2026, of a replay note: "Why did this not pass to the player in the blue
     circle? The throughball at the end of the move"). In that replay a man of
@@ -660,23 +663,24 @@ played by these footballers.
     beyond what a different seed moves them: by itself it changes how a
     side passes more than how often it keeps the ball. What would make a
     side plainly better or worse: how long a man must have the ball before
-    he plays it (`PASS TIME`, below, on trial) and how far a pass strays
+    he plays it (TIME ON THE BALL, below) and how far a pass strays
     (`kick.error_control`, 0 in the team match, not rated).
-  - `PASS TIME` under `MENU`, on trial (the owner, 11 Dec 2026, of the
-    opposition's passing: "lets definitely play with the 'time to pass'
-    variable as I think that will really help"): how long one of the
+  - TIME ON THE BALL (the owner, 11 Dec 2026, of the opposition's
+    passing: "lets definitely play with the 'time to pass' variable as I
+    think that will really help"; tried as `PASS TIME` under `MENU`, and
+    fixed on its `LONG` by the owner on 12 Dec 2026, when the button went:
+    the names below are that button's): how long one of the
     computer's men must have had the ball at his feet, facing his pass,
     before he plays it, by his passing (`pass.face_1`, `pass.face_10`:
     ticks for a 1 and a 10, 105 to the second; `match/sim/brains/a/face.lua`
-    TIME ON THE BALL). `LONG` (as it opens, since the owner the same day:
-    "right now MEDIUM feels too fast for level 1 passing"): a 1 needs 80
+    TIME ON THE BALL). `LONG`, the match's own (the owner the same day:
+    "right now MEDIUM feels too fast for level 1 passing", "LONG feels a bit
+    right"): a 1 needs 80
     ticks (0.76 s), a 5 47 (0.45 s), a 10 6. `LONGER`: 120 (1.14 s), 70
     and 8. `SHORT`: 30, 18 and 3. `MEDIUM`: 50, 30 and 4. `AS IT WAS`: 6
     ticks of facing it, whoever he is and however long he has had the
-    ball. The match's own default is still as it was: the playground sets
-    the trial's. (Until that day the button's name stayed at `MEDIUM`
-    however often it was pressed: the setting changed, its name was not
-    sent to the buttons.)
+    ball (`pass.face_1` and `face_10` both 0; `match.set_pass_time` in
+    `play/match.lua` sets them, for the tests).
     Measured, the computer playing both sides any way, 10s v 1s, 32,000
     ticks a condition: as it was the two sides pass about as often (114 and
     82 passes to a man); at `MEDIUM` the 10s make 100 to 114 and the 1s 26
@@ -1067,24 +1071,52 @@ How it works:
 
 ### Waiting on the owner, known gaps, and things not built (12 Dec 2026)
 
-On trial under `MENU`, each waiting for the owner's word before its button
-goes and its value is fixed:
+Decided by the owner on 12 Dec 2026 (asked one by one):
 
-- `PASS TIME` opens on `LONG` (the owner, 11 Dec 2026: "LONG feels a bit
-  right"). Said when the computer's men were still on the 8 ways; they run
-  any way now, so it is worth another look before it is fixed.
-- `AIM` opens on `30 DEG` (a 5's funnel; the scale every passing rating is
-  taken from). No choice made yet.
+- `PASS TIME` is fixed on `LONG` and `AIM` on `30 DEG`: both are the
+  match's own values now and their buttons are gone.
+- `GRASS: CIRCLES` stays as a choice.
+- A real controller works on the owner's devices.
+- Control flicking between two defenders is to be stopped (HE KEEPS HIS
+  DEFENDER, below).
+- The fans are to celebrate a goal with their arms up, not all at once,
+  until all of them are standing (`playground/STADIUM.md`).
+- Not for now: the freeze as a goal's replay starts, the freeze zooming
+  out early in a match, perspective replay cameras, the computer being too
+  good.
+- Not decided, the owner wanted them explained first: the net holding a
+  rising shot, and the ball never skipping for the keepers.
+
+Still under `MENU` by choice:
+
 - `FUNNEL` opens on. The owner, 11 Dec 2026: "might keep this feature in the
   game proper for training or assistance modes": it stays a `MENU` option.
 - `ZONES` is a testing aid, off as it opens.
-- `GRASS: CIRCLES` had its grain put right after "circles looks awful when
-  zoomed in"; the owner has not said since whether it stays.
-- A controller has only ever been tried as a made-up one in headless Chrome.
-  The owner merged it untried ("we can fix forward from main"). If `PAD`
-  stays on `NONE SEEN` in the home-screen app, try the same address in
-  Safari itself: old WebKit bugs had controllers missing from home-screen
-  web apps.
+
+HE KEEPS HIS DEFENDER (the owner's replay note of 12 Dec 2026: "it keeps
+switching between my two defenders making it impossible to tackle the
+opposing player"; `match/sim/fixture.lua` SWITCHING rule 6,
+`test/switch_spec.lua`). In that replay control went to one centre-back and
+46 ticks later back to the other; and as their man's shot came back off the
+post it went to a man 20 m away for half a second, then back to the
+defender who had been a stride from the tackle. Three things now:
+
+- While the other side has the ball, two automatic switches inside one
+  state of play are 90 ticks apart at least (0.86 s; it was 30):
+  `fixture.switch_min_defend_ticks`.
+- A new state of play (their man gets it, it runs free) moves you only to a
+  man who has been the best placed 3 ticks running: the tick a ball is
+  struck the sums are a tick old (`fixture.switch_new_sure_ticks`).
+- A free ball that one of theirs gets to before any of ours counts as their
+  pass to him: the best placed man is the one who can get to where he gets
+  it, not the one who would have met the ball had he not been there
+  (`perceive.placed`, THEIR MAN GETS IT FIRST).
+
+Over four matches with a scripted person chasing the ball, two automatic
+switches came within a second of each other 21 times, against 42 before.
+Not looked into: with their man on the ball and every defender near him
+beaten, control can still go to a goal-side man a long way off (seen once,
+26 m, in that replay played on with the fix).
 
 Known gaps:
 
@@ -1147,6 +1179,7 @@ luajit test/view_spec.lua                          # the game's view: the grass 
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
+luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through four matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)
 luajit test/spread_spec.lua                        # the low through balls judged a search a tick: never two on one, every round to its end, the same seed the same match, and all at once again with the spread off
 luajit test/gamepad_spec.lua                       # a controller: what the page says of one, read as the pad's stick and buttons
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay

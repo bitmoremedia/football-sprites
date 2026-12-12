@@ -413,9 +413,11 @@ function M.set_down(S, down)
 	end
 end
 
---- HIS AIM (the match's pass.aim, match/sim/funnel.lua), on trial: your man's funnel is
--- `lo` degrees either side of the stick for a passing of 1 and `hi` for a 10 (a 5 has the
--- middle of them); no numbers, the pass as it was (the old funnel and its wide look).
+--- HIS AIM (the match's pass.aim, match/sim/funnel.lua), for the tests (test/aim_spec.lua:
+-- the match has its own values, 18 and 45, which the owner fixed on 12 Dec 2026; AIM under
+-- MENU tried others until then): your man's funnel is `lo` degrees either side of the stick
+-- for a passing of 1 and `hi` for a 10 (a 5 has the middle of them); no numbers, the pass
+-- as it was (the old funnel and its wide look).
 function M.set_aim(S, lo, hi)
 	if S.about then
 		return
@@ -427,10 +429,11 @@ function M.set_aim(S, lo, hi)
 	end
 end
 
---- TIME ON THE BALL (the match's pass.face_1 and face_10, match/sim/brains/a/face.lua), on
--- trial: the ticks one of the computer's men must have had the ball, facing his pass, before
--- he plays it: `t1` for a passing of 1, `t10` for a 10. No numbers: as it was (a few ticks of
--- facing it, whoever he is).
+--- TIME ON THE BALL (the match's pass.face_1 and face_10, match/sim/brains/a/face.lua), for
+-- the tests (test/aim_spec.lua: the match has its own values, 80 and 6, PASS TIME's LONG,
+-- which the owner fixed on 12 Dec 2026): the ticks one of the computer's men must have had
+-- the ball, facing his pass, before he plays it: `t1` for a passing of 1, `t10` for a 10. No
+-- numbers: as it was (a few ticks of facing it, whoever he is).
 function M.set_pass_time(S, t1, t10)
 	if S.about then
 		return

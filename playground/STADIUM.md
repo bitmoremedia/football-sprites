@@ -56,7 +56,6 @@ home side's goes into `match_mode.ground`.
 - **Replay cameras behind a stand.** From LOW at the near goal the real stand hides the
   goal; from SIDE on BIG the side stand covers the bottom third. The likely fix is to hide
   the stand between a free camera and the pitch. Offered, not decided.
-- **A strip of plain green** past the dark ground, zoomed right out on a tall phone.
 - **The boards have no height in the match.** They are drawn 1.4 m high, but the match's
   walls stop a ball at any height, so a high one bounces off nothing. It needs a height
   and a rule for a ball in the crowd, which is a change to the match, not the drawing.
