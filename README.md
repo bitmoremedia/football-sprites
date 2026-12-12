@@ -111,6 +111,16 @@ is the whole page's work, and a phone or a tablet gets hot doing it for a pictur
 not changed. A touch ends the rest at once. It is the page's own doing (`FRAME_PACE` in
 `main/main.script`), and with COST on the page says how many frames it drew whatever is on.
 
+**How sharp the picture is.** A phone's screen has two or three pixels each way to a point,
+and the picture is worked out for every one of them in every frame: most of what makes a
+phone hot. So a page begins by drawing two thirds of them each way (under half the pixels)
+and spreads the picture over the same screen, a little softer; SHARP in MENU changes it
+(FULL, 2/3, HALF: the page loads again to draw that way, and keeps the choice). It never
+draws fewer than one pixel to a point, so a desktop's window is as it was. The grass's
+unevenness is looked up in a picture (`render/noise.png`, made by `tools/grass_noise.py`)
+where it used to be worked out for every pixel: the grass was nearly half of what a frame
+of the match cost the graphics chip, and is now about a quarter.
+
 **Over https, for iOS 27.** From iOS 27 Safari runs a page that came over plain
 `http://` without its fast engine ("Enhanced Security", WebKit bug 324968, and
 meant): the match is then some thirty times slower on an iPad. Over `https://`

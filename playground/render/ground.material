@@ -3,6 +3,13 @@ tags: "ground"
 vertex_program: "/render/ground.vp"
 fragment_program: "/render/ground.fp"
 vertex_space: VERTEX_SPACE_LOCAL
+samplers {
+  name: "noise_tex"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_LINEAR
+  filter_mag: FILTER_MODE_MAG_LINEAR
+}
 vertex_constants {
   name: "view_proj"
   type: CONSTANT_TYPE_VIEWPROJ

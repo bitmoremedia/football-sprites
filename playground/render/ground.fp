@@ -20,8 +20,10 @@
 // is too intense and blurry too. needs to be subtle"). So (the owner chose this of four
 // looks tried): where one band meets the next the edge strays, is ragged with the tufts
 // along it and is a little soft.
-// What it costs a phone is counted in lookups of noise for each bit of grass: 4 before any
-// of this, 5 and a bit now, so anything added here should take the place of something.
+// What it costs a phone is counted in lookups of noise for each bit of grass (each is one
+// read of noise.png: see SMOOTH NOISE): 3 for the mowing's edges and the lines' wander, 2
+// more where the grain shows and 2 more on a line, so anything added here should take the
+// place of something.
 //
 // ITS TWO GREENS (grass and mow, in ground.material) are the owner's choice of five tried,
 // which came from measuring the grass in 19 photographs of real, well kept pitches
@@ -45,6 +47,8 @@
 in highp vec2 var_at;
 
 out vec4 out_fragColor;
+
+uniform lowp sampler2D noise_tex;
 
 uniform fs_uniforms
 {
@@ -71,36 +75,32 @@ const float EDGE = 0.24;                       // how far a line's edge wanders,
 const vec3 PAINT = vec3(0.97, 0.98, 0.95);
 const float COVER = 0.97;                      // how much of the grass the paint hides at its thickest
 
-float hash(highp vec2 p)
+// SMOOTH NOISE, 0 to 1 over the grass: one bump about every 1 of p. A number at every
+// corner of a grid, and smoothly from one to the next between them. The corners' numbers are
+// a picture's (noise.png, made by tools/grass_noise.py: three numbers at each corner, and it
+// repeats every 256 squares), read once here with the graphics chip smoothing between the four
+// corners, where they used to be worked out, four corners at a time, for every bit of grass
+// in every frame: that was most of what the grass cost, and the grass was nearly half of
+// what a frame of the match cost a phone.
+const float CELLS = 256.0;
+
+vec3 corners(highp vec2 p)
 {
-    highp vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+    highp vec2 i = floor(p);
+    highp vec2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return texture(noise_tex, (mod(i, CELLS) + f + 0.5) / CELLS).rgb;
 }
 
-// 0 to 1, smooth over the grass: one bump about every 1 of p
 float noise(highp vec2 p)
 {
-    highp vec2 i = floor(p);
-    highp vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    return corners(p).b;
 }
 
-// two of them at once, for little more than one costs
-vec2 hash2(highp vec2 p)
-{
-    highp vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.xx + q.yz) * q.zy);
-}
-
+// two of them at once
 vec2 noise2(highp vec2 p)
 {
-    highp vec2 i = floor(p);
-    highp vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+    return corners(p).rg;
 }
 
 const float GRAIN = 0.22;                      // how much lighter and darker the fibres and tufts make it (0: none)

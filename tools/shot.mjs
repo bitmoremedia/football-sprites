@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node --experimental-websocket --no-warnings
 // Pictures of the playground's browser build, taken by headless Chrome.
 //
-//   tools/shot.mjs [--size 960x540] OUT.png 'pose=kick_2&still=1' [OUT2.png 'pose=stand&yaw=0' ...]
+//   tools/shot.mjs [--size 960x540] [--dpr 2] OUT.png 'pose=kick_2&still=1' [OUT2.png 'pose=stand&yaw=0' ...]
 //
 // Needs the page built (tools/playground.sh web --no-serve). It serves playground/build/web
 // to this machine only, opens each address in one headless Chrome, waits until the viewer
@@ -23,13 +23,15 @@ let web = join(repo, "playground/build/web");
 const chrome = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const args = process.argv.slice(2);
 let [width, height] = [960, 540];
-while (args[0] === "--size" || args[0] === "--web") {
+let dpr = 1; // (--dpr 3: a screen with that many pixels to a point each way, as a phone's has)
+while (args[0] === "--size" || args[0] === "--web" || args[0] === "--dpr") {
   if (args[0] === "--size") [width, height] = args[1].split("x").map(Number);
+  else if (args[0] === "--dpr") dpr = Number(args[1]);
   else web = resolve(args[1]); // (a page built somewhere else: tools/playground.sh web --out)
   args.splice(0, 2);
 }
 if (!args.length || args.length % 2) {
-  console.error("usage: tools/shot.mjs [--size WxH] [--web FOLDER] OUT.png QUERY [OUT.png QUERY ...]");
+  console.error("usage: tools/shot.mjs [--size WxH] [--dpr N] [--web FOLDER] OUT.png QUERY [OUT.png QUERY ...]");
   process.exit(2);
 }
 if (!existsSync(join(web, "index.html"))) {
@@ -93,7 +95,7 @@ try {
   });
   await send("Page.enable");
   await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   for (let i = 0; i < args.length; i += 2) {
     let [out, query] = [args[i], args[i + 1]];

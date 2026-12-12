@@ -230,12 +230,34 @@ local PERF_DEVICE = [[(function () {
 		var lose = gl.getExtension("WEBGL_lose_context");
 		if (lose) { lose.loseContext(); }
 	} catch (x) {}
-	return JSON.stringify({ ua: navigator.userAgent, dpr: window.devicePixelRatio, screen: screen.width + "x" + screen.height,
+	var sharp = window.playground_sharp;
+	return JSON.stringify({ ua: navigator.userAgent, dpr: sharp ? sharp.real() : window.devicePixelRatio, sharp: sharp ? sharp.share : 1, screen: screen.width + "x" + screen.height,
 		touch: navigator.maxTouchPoints || 0, cores: navigator.hardwareConcurrency || 0, gpu: gpu });
 })()]]
 local PERF_SEND = [[(function (body) {
 	try { fetch("perf", { method: "POST", headers: { "Content-Type": "application/json" }, body: body }).catch(function () {}); } catch (x) {}
 })]]
+
+-- HOW SHARP THE PICTURE IS DRAWN: SHARP in MENU, a share of the screen's own pixels each
+-- way (FULL; 2/3, which is under half of them and what a page begins with; HALF, a quarter).
+-- A phone's screen has two or three pixels each way to a point, the picture is worked out
+-- for every one of them in every frame, and that work is most of what makes it hot; drawn
+-- with fewer, the page spreads the picture over the same screen, a little softer. The
+-- page itself does it, before the engine begins (tools/playground.sh puts that in the
+-- page: it is what the engine is told the screen has, so the buttons and the touches still
+-- fit), keeps the choice, and never draws fewer than one pixel to a point: a desktop's
+-- window, and a picture taken by tools/shot.mjs, are as they were.
+local SHARPS = { 1, 0.67, 0.5 }
+local SHARP_NAMES = { "FULL", "2/3", "HALF" }
+
+local function sharp_name(share)
+	for i, s in ipairs(SHARPS) do
+		if math.abs(s - share) < 0.01 then
+			return SHARP_NAMES[i]
+		end
+	end
+	return ("%d%%"):format(share * 100 + 0.5)
+end
 
 -- HOW MANY FRAMES A SECOND: no more than are any use, because every frame is the whole
 -- page's work (the engine's, the browser's and the graphics chip's) and a phone or a
@@ -700,7 +722,7 @@ local function hud(self)
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
-			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground),
+			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground), sharp = sharp_name(self.sharp),
 			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1], pass_time = PASS_TIMES[self.pass_time][1],
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
@@ -812,6 +834,19 @@ local function command(self, id, amount, said)
 		-- this match's stadium changed now, or the next match's)
 		match_mode.ground_to(self, (grounds.next(match_mode.ground)))
 		keep(self)
+	elseif id == "sharp" then
+		-- (the picture drawn at the next of SHARPS, and after the last, the first: kept by the
+		-- page itself, which has to load again to draw that way)
+		if html5 then
+			local at = 1
+			for i, share in ipairs(SHARPS) do
+				if math.abs(share - self.sharp) < 0.01 then
+					at = i
+				end
+			end
+			keep(self)
+			html5.run(("try { window.localStorage.setItem('playground_sharp', '%s'); } catch (x) {} window.location.reload()"):format(tostring(SHARPS[at % #SHARPS + 1])))
+		end
 	elseif id == "pause" then
 		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
 		self.paused = not self.paused
@@ -968,6 +1003,7 @@ function init(self)
 	self.any = cfg("any", self.any and 1 or 0) == 1
 	self.any_cpu = cfg("any_cpu", self.any_cpu and 1 or 0) == 1
 	self.cost = cfg("cost", 0) == 1
+	self.sharp = html5 and tonumber(html5.run("window.playground_sharp ? String(window.playground_sharp.share) : '1'")) or 1
 	if html5 then
 		html5.run(FRAME_PACE .. "(" .. tostring(tonumber(cfg("cap", 60)) or 60) .. ")")
 		if cfg("rest", 1) == 0 then -- (rest = 0: full pace even at rest, to measure against)

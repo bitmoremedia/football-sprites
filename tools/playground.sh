@@ -158,7 +158,27 @@ case "$cmd" in
 		})();
 	</script>
 	};
-			s/(<script id=\x27engine-loader\x27)/$check$1/ or die "index.html: nowhere to put the build check\n";
+			my $sharp = qq{<script>
+		// how sharp the picture is drawn: a share of the screen\x27s own pixels each way, and never
+		// fewer than one to a point (see SHARP in playground/main/main.script). The engine and its
+		// loader ask the page how many pixels a point has, so that is what they are told here.
+		(function () {
+			var d = Object.getOwnPropertyDescriptor(window, "devicePixelRatio") || Object.getOwnPropertyDescriptor(Window.prototype, "devicePixelRatio");
+			var fixed = window.devicePixelRatio || 1;
+			var real = function () { return (d && d.get) ? (d.get.call(window) || 1) : fixed; };
+			var kept = null;
+			try { kept = window.localStorage.getItem("playground_sharp"); } catch (x) {}
+			var asked = /[?&]sharp=([0-9.]+)/.exec(window.location.search);
+			var share = Number(asked ? asked[1] : kept);
+			if (!(share >= 0.25 && share <= 1)) { share = 0.67; }
+			window.playground_sharp = { share: share, real: real };
+			try {
+				Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { var r = real(); return Math.max(Math.min(r, 1), r * share); } });
+			} catch (x) { window.playground_sharp.share = 1; }
+		})();
+	</script>
+	};
+			s/(<script id=\x27engine-loader\x27)/$sharp$check$1/ or die "index.html: nowhere to put the build check\n";
 		' "$index"
 		rm -rf "$out"
 		mkdir -p "$(dirname "$out")"

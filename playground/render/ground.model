@@ -2,6 +2,10 @@ mesh: "/render/ground.glb"
 materials {
   name: "doll"
   material: "/render/ground.material"
+  textures {
+    sampler: "noise_tex"
+    texture: "/render/noise.png"
+  }
 }
 skeleton: ""
 animations: ""
