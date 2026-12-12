@@ -75,6 +75,13 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   maybe only 10% can do that? if they can slightly turn that could work too? some kind of
   general movement. and punching the air". Nobody turns yet: a corner does not know
   where the middle of its fan is.
+- Each stands in a place of his own in his row: up to 0.4 m back from over his feet, a
+  little to one side, and stood he is deeper (his body 0.76 m, not 0.54). The owner, 12
+  Dec 2026, of the stands along the touchlines: "the side on ones look weird tho. I think
+  we need to stagger where they are standing in their rows slightly as they get up, so
+  there is not the long grey lines between the rows. they also look very thin - could the
+  models be made a bit deeper maybe (from the side)". Sat, a fan is as he was
+  (`play/stadium.lua` WHERE HE STANDS).
 - The other side's fans stay sat. The owner, 12 Dec 2026: "definitely only the home fans
   react - other fans just stay in their neutral state (which I want to adjust next after
   we have nailed celebration)". Read here as: the fans of the side that scored. When the

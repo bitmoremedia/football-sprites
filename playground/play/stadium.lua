@@ -188,7 +188,7 @@ end
 -- do"): one bit more, above those six. About half of them have it: those in a pocket of
 -- the stand (`pocket`: patches a few seats across and a few rows deep, about a third of
 -- the seats), and one in five of the rest, at random. The others stand where they are.
-M.STAND_XY = 0.8        -- a match's metres: the furthest a corner moves along the ground,
+M.STAND_XY = 1.0        -- a match's metres: the furthest a corner moves along the ground,
 M.STAND_Z = 2.0         -- and up
 M.FAN_TOP = 3.1         -- how far above his step a fan reaches: his hands, stood with his arms up, as he jumps (a block of fans is in the picture by this)
 local floor = math.floor
@@ -225,7 +225,7 @@ local function seen_way(ny, nz)
 end
 
 -- A triangle a b c of a solid that (px, py, pz) is inside: turned to face out
-local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
+local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz, qa, qb, qc)
 	local ux, uy, uz = bx - ax, by - ay, bz - az
 	local vx, vy, vz = cx - ax, cy - ay, cz - az
 	local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
@@ -236,6 +236,7 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	if nx * (ax - px) + ny * (ay - py) + nz * (az - pz) < 0 then
 		ny, nz = -ny, -nz
 		bx, by, bz, cx, cy, cz = cx, cy, cz, bx, by, bz
+		qb, qc = qc, qb
 	end
 	if m.keep and (m.keep == "none" or (m.keep == "seen") ~= seen_way(ny / len, nz / len)) then
 		return
@@ -254,7 +255,10 @@ local function tri(m, slot, ax, ay, az, bx, by, bz, cx, cy, cz, px, py, pz)
 	C[n + 1], C[n + 2], C[n + 3] = slot, slot, slot
 	local Q = m.Q
 	if Q then
-		Q[n + 1], Q[n + 2], Q[n + 3] = m.q, m.q, m.q -- (a rounded piece of a fan moves all in one)
+		if qa == nil then
+			qa, qb, qc = m.q, m.q, m.q -- (a rounded piece of a fan moves all in one, unless it is deeper stood: prism)
+		end
+		Q[n + 1], Q[n + 2], Q[n + 3] = qa, qb, qc
 	end
 end
 
@@ -388,11 +392,16 @@ end
 -- either way along the row (a face, and hair behind it); the slope and the top are top's.
 -- (Its corners are kept in these, used again for every fan: no garbage.)
 local RX, RY, TX, TY = {}, {}, {}, {}
+local QR, QT = {}, {}
 local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, front)
 	local ux, uy, ox, oy, fr, fx, fy = f.ux, f.uy, f.ox, f.oy, f.front, f.x, f.y
 	local zt = z1 + bevel
 	local px, py, pz = fx + ca * ux + (fr + cd) * ox, fy + ca * uy + (fr + cd) * oy, (z0 + zt) * 0.5
 	local step = 2 * math.pi / n
+	-- (m.grow: a fan's body, which is this much deeper each way when he is stood. Each of its
+	-- corners then has a number of its own: where his body goes, m.sa along the row and
+	-- m.sd out from it, and further from its middle by its share of m.grow)
+	local grow = m.Q and m.grow
 	for i = 1, n do
 		local ang = -math.pi / 2 + step / 2 + (i - 1) * step
 		local c, s_ = math.cos(ang), math.sin(ang)
@@ -400,6 +409,12 @@ local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, 
 		RX[i], RY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
 		a, d = ca + ra * shrink * c, fr + cd + rd * shrink * s_
 		TX[i], TY[i] = fx + a * ux + d * ox, fy + a * uy + d * oy
+		if grow then
+			local sa, sd = m.sa, m.sd + grow * s_
+			QR[i] = stood(sa * ux + sd * ox, sa * uy + sd * oy, m.sz, m.sk, m.stail)
+			sd = m.sd + grow * shrink * s_
+			QT[i] = stood(sa * ux + sd * ox, sa * uy + sd * oy, m.sz, m.sk, m.stail)
+		end
 	end
 	for i = 1, n do
 		local j = i % n + 1
@@ -407,13 +422,25 @@ local function prism(m, f, ca, cd, ra, rd, z0, z1, n, bevel, shrink, side, top, 
 		if front and math.sin(-math.pi / 2 + i * step) < 0.3 then
 			slot = front
 		end
-		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz)
-		tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz)
-		tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz)
-		tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz)
+		if grow then
+			local ri, rj, ti, tj = QR[i], QR[j], QT[i], QT[j]
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz, ri, rj, rj)
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz, ri, rj, ri)
+			tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz, ri, rj, tj)
+			tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz, ri, tj, ti)
+		else
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z0, RX[j], RY[j], z1, px, py, pz)
+			tri(m, slot, RX[i], RY[i], z0, RX[j], RY[j], z1, RX[i], RY[i], z1, px, py, pz)
+			tri(m, top, RX[i], RY[i], z1, RX[j], RY[j], z1, TX[j], TY[j], zt, px, py, pz)
+			tri(m, top, RX[i], RY[i], z1, TX[j], TY[j], zt, TX[i], TY[i], zt, px, py, pz)
+		end
 	end
 	for i = 2, n - 1 do
-		tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz)
+		if grow then
+			tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz, QT[1], QT[i], QT[i + 1])
+		else
+			tri(m, top, TX[1], TY[1], zt, TX[i], TY[i], zt, TX[i + 1], TY[i + 1], zt, px, py, pz)
+		end
 	end
 end
 
@@ -433,6 +460,19 @@ end
 -- head.
 -- (Sizes in the match's metres.)
 local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
+-- WHERE HE STANDS (the owner, 12 Dec 2026, of the stands along the touchlines, whose fans
+-- are seen from the side: "the side on ones look weird tho. I think we need to stagger
+-- where they are standing in their rows slightly as they get up, so there is not the long
+-- grey lines between the rows. they also look very thin - could the models be made a bit
+-- deeper maybe (from the side)"). They all stood over their feet, at the front of a row
+-- 1.1 m deep, and a body 0.54 m deep left 0.65 m of step bare behind every row. Now each
+-- stands his own distance back from there, up to STOOD_BACK (the furthest back is about
+-- where he sat), a little to one side or the other, and stood he is deeper: his body by
+-- STOOD_DEEP each way, his legs and arms with it. Sat, he is as he was.
+local STOOD_BACK = 0.4   -- a fan's own metres: how far back from over his feet a fan stands, at the most
+local STOOD_ALONG = 0.12 -- and how far along the row, from one side to the other
+local STOOD_DEEP = 0.11  -- how much deeper his body is each way, stood
+
 -- Is the seat at x, y (a match's metres, over k) in a pocket of fans who sway (WHO SWAYS)?
 -- Two waves across the ground, each bent by the other, so that the patches are of no one
 -- shape or size: a few metres across, and about a third of the ground between them.
@@ -478,37 +518,44 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		kind = kind + 64000
 	end
 	crowd.kind = kind
-	-- (stood: his body up by his thighs' length and forward to over his feet)
-	local up, fwd = 0.52 * k, cd - (knee + 0.2 * k)
-	crowd.q = stood(-fwd * f.ox, -fwd * f.oy, up, k, tail)
-	-- his body, from the seat up to his sloping shoulders
+	-- (stood: WHERE HE STANDS. His number for it is drawn after the rest of his)
+	local back, along = rnd() * STOOD_BACK * k, (rnd() - 0.5) * STOOD_ALONG * k
+	local up = 0.52 * k                      -- his body up by his thighs' length
+	local sd, sz = knee + 0.31 * k + back, seat + up -- where his body's middle is, and his seat's height on him
+	local fwd = cd - sd
+	crowd.q = stood(along * f.ux - fwd * f.ox, along * f.uy - fwd * f.oy, up, k, tail)
+	-- his body, from the seat up to his sloping shoulders (stood: STOOD_DEEP deeper each way)
+	crowd.grow, crowd.sa, crowd.sd, crowd.sz, crowd.sk, crowd.stail = STOOD_DEEP * k, along, -fwd, up, k, tail
 	prism(crowd, f, a, cd, tra, trd, seat - 0.05 * k, seat + 0.62 * k, 6, 0.18 * k, 0.62, shirt, shirt)
+	crowd.grow = nil
 	-- his head: his face to the pitch, his hair over the top and behind
 	local hb = seat + 0.72 * k
 	prism(crowd, f, a, cd - 0.03 * k, 0.33 * k, 0.34 * k, hb, hb + 0.48 * k, 8, 0.24 * k, 0.55, hair, hair, skin)
-	local sd, sz = cd - fwd, seat + up -- (stood: where his body's middle is, and his seat's height on him)
 	for side = -1, 1, 2 do
-		-- a leg: his thigh out on the seat to his knee (stood: straight up from it to his
-		-- body), and his shin down to the step
+		-- a leg: his thigh out on the seat to his knee (stood: straight up under his body),
+		-- and his shin down to the step (stood: under his thigh, where he stands)
 		local lx = a + side * 0.2 * k
+		local LX = lx + along
 		crowd.kind = kind
 		limb(crowd, f, k, tail, legs, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k,
-			lx - 0.17 * k, lx + 0.17 * k, knee, knee + 0.32 * k, seat - 0.04 * k, sz)
-		limb(crowd, f, k, tail, legs, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k) -- (it stays where it is)
+			LX - 0.17 * k, LX + 0.17 * k, sd - 0.22 * k, sd + 0.22 * k, seat - 0.04 * k, sz)
+		limb(crowd, f, k, tail, legs, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k,
+			LX - 0.15 * k, LX + 0.15 * k, sd - 0.2 * k, sd + 0.2 * k, z, seat - 0.04 * k)
 		-- an arm: down his side to the elbow, his forearm along his thigh, his hand on his
 		-- knee (stood: straight up from his shoulder, his forearm above it and a little
 		-- out, his hand above his head)
 		local ax = a + side * (tra + 0.04 * k)
+		local AX = ax + along
 		crowd.kind = kind + (side == 1 and 1000 or 0) -- (his right arm)
 		limb(crowd, f, k, tail, shirt, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k,
-			ax - 0.1 * k, ax + 0.1 * k, sd - 0.12 * k, sd + 0.12 * k, sz + 0.5 * k, sz + 1.0 * k)
+			AX - 0.1 * k, AX + 0.1 * k, sd - 0.16 * k, sd + 0.16 * k, sz + 0.5 * k, sz + 1.0 * k)
 		local fx = a + side * 0.36 * k
-		local ux = ax + side * 0.07 * k
+		local ux = AX + side * 0.07 * k
 		limb(crowd, f, k, tail, shirt, fx - 0.11 * k, fx + 0.11 * k, knee + 0.12 * k, cd + 0.12 * k, seat + 0.24 * k, seat + 0.44 * k,
-			ux - 0.11 * k, ux + 0.11 * k, sd - 0.11 * k, sd + 0.11 * k, sz + 1.0 * k, sz + 1.48 * k)
-		local hx = ax + side * 0.12 * k
+			ux - 0.11 * k, ux + 0.11 * k, sd - 0.15 * k, sd + 0.15 * k, sz + 1.0 * k, sz + 1.48 * k)
+		local hx = AX + side * 0.12 * k
 		limb(crowd, f, k, tail, skin, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k,
-			hx - 0.1 * k, hx + 0.1 * k, sd - 0.1 * k, sd + 0.1 * k, sz + 1.48 * k, sz + 1.7 * k)
+			hx - 0.1 * k, hx + 0.1 * k, sd - 0.14 * k, sd + 0.14 * k, sz + 1.48 * k, sz + 1.7 * k)
 	end
 	crowd.q, crowd.kind = 0, 0
 end
