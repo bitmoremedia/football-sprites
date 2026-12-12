@@ -1080,7 +1080,10 @@ Decided by the owner on 12 Dec 2026 (asked one by one):
 - Control flicking between two defenders is to be stopped (HE KEEPS HIS
   DEFENDER, below).
 - The fans are to celebrate a goal with their arms up, not all at once,
-  until all of them are standing (`playground/STADIUM.md`).
+  until all of them are standing. Built on the branch `fans-celebrate`
+  (pushed; its `playground/STADIUM.md` has what it does and costs), not
+  merged: the owner has not yet tried it on a phone and the iPad. Only the
+  scoring side's fans stand, which the owner has not been asked about.
 - Not for now: the freeze as a goal's replay starts, the freeze zooming
   out early in a match, perspective replay cameras, the computer being too
   good.
