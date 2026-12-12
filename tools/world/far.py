@@ -264,7 +264,7 @@ def paint_lonlat_level(frame, level, log):
     lake = kind == 2
     ice = kind == 3
     clim, zone = climate(lon, lat, cv.xx, cv.yy, density=1.0 if level == 6 else 0.8, seed=60 + level,
-                         u=u, v=v, wood_scales=(9000,) if level == 6 else ())
+                         u=u, v=v, wood_scales=(9000, 60000) if level == 6 else (60000,))
     base = clim
     cv.fill(land, base)
     cv.fill(ice, C('ice'))
@@ -313,7 +313,8 @@ def paint_l8(frame, log):
     lam = (u / R) * lx + (v / R) * ly + z * lz
     dusk = np.clip((0.32 - lam) / 0.42, 0, 1)
     night = cv.dither(dusk, BAYER8)
-    clim, zone = climate(lon, lat, cv.xx, cv.yy, density=0.7, seed=82)
+    # the continent's big forests again, so the globe and the continent agree
+    clim, zone = climate(lon, lat, cv.xx, cv.yy, density=0.7, seed=82, u=u, v=v, wood_scales=(60000,))
     # sea ice round the pole
     pn = value_noise(lon * 50000 * np.cos(np.radians(lat)), lat * 111000, 300000, 83)
     pack = disc & (lat + (pn - 0.5) * 6 > 79) & ~land
