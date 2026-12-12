@@ -193,7 +193,9 @@ local function layout(self, force)
 	local about = self.state.about -- (CONTROL HIM: the match's kick-about)
 	local kicking, matching = self.state.kick and not about, self.state.match
 	local pad = self.state.pad -- (the game's pad is there: kicking, or in a match)
-	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s %s %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching), tostring(self.page), self.who, tostring(about))
+	local long = self.name and gui.get_text(self.name) or "" -- (a long name has its box fitted to it, below)
+	local key = ("%d %d %.0f %.0f %.0f %.0f %s %s %s %s %s %s"):format(W, H, l, r, t, b, tostring(kicking), tostring(matching), tostring(self.page), self.who, tostring(about),
+		#long > 16 and long or "")
 	if key == self.laid and not force then
 		return
 	end
@@ -223,11 +225,24 @@ local function layout(self, force)
 		row = 0
 	end
 	local nw = math.max(1, math.min(240 * u, x1 - x0))
+	-- (a long name, as a controller's is: the box is as wide as there is room for, and the
+	-- words as small as it takes to be inside it)
+	local said = gui.get_text(self.name)
+	local measured, metrics = pcall(function()
+		return resource.get_text_metrics(gui.get_font_resource(gui.get_font(self.name)), said)
+	end)
+	-- (or as near as its letters, all one width, come to)
+	local words = (measured and type(metrics) == "table" and metrics.width) or #said * 9.3
+	local ns = 1.5 * u
+	if words * ns + 16 * u > nw then
+		nw = math.max(nw, math.min(x1 - x0, words * ns + 16 * u))
+		ns = math.min(ns, (nw - 16 * u) / math.max(1, words))
+	end
 	if pad then
 		x1 = x0 + nw
 	end
 	gui.set_position(self.name, vmath.vector3((x0 + x1) / 2, ny + bh / 2, 0))
-	gui.set_scale(self.name, vmath.vector3(1.5 * u, 1.5 * u, 1))
+	gui.set_scale(self.name, vmath.vector3(ns, ns, 1))
 	gui.set_position(self.name_box, vmath.vector3((x0 + x1 - nw) / 2, ny, 0))
 	gui.set_size(self.name_box, vmath.vector3(nw, bh, 0))
 	-- MENU, top right, and what it opens in a column under it: in as many columns as it
@@ -293,6 +308,7 @@ local function layout(self, force)
 	for _, id in ipairs({ "keepy", "play", "run", "snap" }) do
 		ids[#ids + 1] = id
 	end
+	ids[#ids + 1] = "gamepad"
 	ids[#ids + 1] = "zoom"
 	ids[#ids + 1] = "camera"
 	local floor_y = b + m + row + gap
@@ -401,6 +417,8 @@ function init(self)
 	button(self, "rp_zoom_in", "Z +", { replay = true, hold = true, cmd = "zoom_in" })
 	button(self, "rp_note", "NOTE", { replay = true })
 	button(self, "rp_live", "LIVE", { replay = true })
+	-- (a controller: whether the page sees one; a press says what it is in the name bar)
+	button(self, "gamepad", "PAD: NONE SEEN", { menu = true, flag = "gamepad" })
 	button(self, "zoom_out", "ZOOM -", { menu = true, hold = true })
 	button(self, "zoom_in", "ZOOM +", { menu = true, hold = true })
 	button(self, "camera", "CAMERA", { menu = true })
@@ -477,7 +495,7 @@ end
 
 function update(self, dt)
 	self.frame = self.frame + 1
-	self.touch_view:draw(self.touch, self.state.pad == true and not self.state.replay and not self.hidden)
+	self.touch_view:draw(self.touch, self.state.pad_on == true and not self.hidden)
 	stick(self)
 	if self.frame % POLL_FRAMES == 0 then
 		layout(self) -- (a phone turned on its side changes the insets, and sometimes only those)
@@ -500,9 +518,11 @@ end
 
 function on_message(self, message_id, message)
 	if message_id == hash("state") then
-		local was = self.state.pad and not self.state.replay
+		local was = self.state.pad_on
 		self.state = message
-		message.pad_on = message.pad and not message.replay
+		-- (the pad on the glass: not in a replay, and not while a controller is the one in use)
+		message.pad_on = message.pad and not message.replay and not message.gamepad
+		gui.set_text(self.by_id.gamepad.text, tostring(message.pad_label or "PAD"))
 		self.touch.second = message.match == true -- (THRU: the match has a through ball, kicking has not)
 		gui.set_text(self.by_id.human.text, message.human and "PLAY: YOU v CPU" or "PLAY: CPU v CPU")
 		gui.set_text(self.by_id.view.text, message.one and "VIEW: ONE CAMERA" or "VIEW: MAP")
@@ -522,8 +542,8 @@ function on_message(self, message_id, message)
 			self.page = nil -- (the ratings are the match's, and CONTROL HIM's)
 		end
 		ratings_text(self)
+		gui.set_text(self.name, message.name) -- (before it is laid out: the name's box is fitted to it)
 		layout(self)
-		gui.set_text(self.name, message.name)
 		gui.set_text(self.by_id.camera.text, "CAMERA: " .. message.camera)
 		gui.set_text(self.by_id.half.text, message.punt and "HOLD: PUNT" or "HOLD: SHOT")
 		gui.set_text(self.by_id.foot.text, message.left and "FOOT: LEFT" or "FOOT: RIGHT")
@@ -568,7 +588,7 @@ function on_input(self, action_id, action)
 	if self.hidden then
 		return false
 	end
-	local T = self.state.pad and not self.state.replay and self.touch or nil -- the game's pad, while he is kicking or in a match (a replay has none)
+	local T = self.state.pad_on and self.touch or nil -- the game's pad, while he is kicking or in a match (a replay has none, nor has a controller in use)
 	if action_id == hash("touch") then
 		local fingers = self.frame - self.multi_frame <= MULTI_FRAMES
 		if action.pressed then
@@ -577,6 +597,9 @@ function on_input(self, action_id, action)
 			if b then
 				down(self, "mouse", b)
 				return true
+			end
+			if self.state.gamepad and self.state.pad and not self.state.replay then
+				msg.post(MAIN, "pad", { touch = true }) -- (a touch on the grass: the glass's pad comes back)
 			end
 			-- a press on the pad is the pad's until it lifts, and never the camera's
 			local k = T and T.buttons.kick

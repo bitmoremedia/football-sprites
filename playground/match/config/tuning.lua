@@ -35,6 +35,8 @@ return {
 		"dribble.juggle_after",
 		"pass.aim",
 		"pass.face_1",
+		"through.line_look",
+		"through.line_off",
 		"pass.face_10",
 		"dribble.pivot", -- (plan 91)
 		"kick.bar_min_shooting", -- (plan 99: a rating, 1 to 10)
@@ -300,6 +302,8 @@ return {
 		["fixture.pass_max_ticks"] = { 30, 600, 10 }, -- team match, with no_cut_out: ticks, the longest a pass is on its way
 		["fixture.pass_through"] = { 0, 1, 1 }, -- team match: 1 = outfield bodies pass through each other (match/sim/contact.lua PASSING THROUGH)
 		["pass.aim"] = { 0, 2, 1 }, -- team match: 1 = a person's man aims by his own funnel (match/sim/funnel.lua HIS AIM); 2 = and the computer's men's funnel is as wide as their passing says
+		["through.line_look"] = { 0, 90, 1 }, -- team match only: degrees round the way a person's man faces that a team-mate may stand and be tried for his low through ball (the ball that leaves nearest his line); 0 = the man his tap would find
+		["through.line_off"] = { 0, 60, 1 }, -- team match only: degrees a through ball for a man no ball passes for counts as further off his line
 		["pass.face_1"] = { 0, 300, 1 }, -- ticks on the ball, facing his pass, before the computer's man of passing 1 plays it (0 with face_10 0 = brain_a.face_ticks for everybody)
 		["pass.face_10"] = { 0, 300, 1 }, -- and a 10
 		["pass.aim_lo"] = { 1, 89, 1 }, -- degrees either side: the funnel of a passing of 1

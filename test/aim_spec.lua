@@ -119,10 +119,13 @@ end
 -- Real taps, through a match: at moments your man has the ball, the stick pushed each of 12
 -- ways and the button tapped. A ball played to a man leaves inside the funnel; any other
 -- leaves exactly where he points; and the same again gives the same.
-local function taps(aim, through)
+local function taps(aim, through, line)
 	local S = match.new({ about = false, human = true, any = true, seed = 5 })
 	if not aim then
 		match.set_aim(S)
+	end
+	if line == false then
+		assert(S.m:set_tuning("through.line_look", 0)) -- (THE BALL ALONG HIS LINE, below: as it was)
 	end
 	local st = S.st
 	local function pad()
@@ -130,7 +133,7 @@ local function taps(aim, through)
 		local a = t / 60
 		return { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false }
 	end
-	local out = { to = 0, space = 0, wide = 0, astray = 0, worst = 0, sum = 0, ahead = 0, behind = 0, back = 0 }
+	local out = { to = 0, space = 0, wide = 0, astray = 0, worst = 0, sum = 0, ahead = 0, behind = 0, back = 0, thru = 0, thru_sum = 0, thru_wide = 0 }
 	local tc = st.cfg.through
 	local moments, last = 0, 0
 	for t = 1, 12000 do -- (12000: with the low through balls spread over the ticks the match of this seed has fewer such moments in 9000)
@@ -159,6 +162,13 @@ local function taps(aim, through)
 						-- the low through ball: for a man with room ahead of him, where is its point?
 						local m = e.to and e.to > 0 and st.players[e.to]
 						if m and e.px then
+							-- (and how far off the way he faces does it leave?)
+							local v = math.sqrt(b.vx * b.vx + b.vy * b.vy)
+							local off = math.deg(math.acos(math.max(-1, math.min(1, (b.vx * q.fx + b.vy * q.fy) / v))))
+							out.thru, out.thru_sum = out.thru + 1, out.thru_sum + off
+							if off > 30.5 then
+								out.thru_wide = out.thru_wide + 1
+							end
 							local side = st.geom.goals[st.teams[m.team].attacks].side
 							if st.geom.half_length - tc.edge - side * m.x >= tc.cut_room then
 								local by = side * (e.px - m.x)
@@ -243,7 +253,7 @@ do
 end
 -- ... and through a match the computer plays both sides of, one side all 10s and the other all 1s:
 -- taps in open play by a man with the ball at his feet, and how far off the way he faced they left
-local function sides(aim, t1, t10)
+local function sides(aim, t1, t10, ticks)
 	local r = match.ratings()
 	r.team_1.passing, r.team_2.passing = 10, 1
 	local S = match.new({ about = false, human = false, seed = 1, ratings = r })
@@ -257,7 +267,7 @@ local function sides(aim, t1, t10)
 	local out = { { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 }, { n = 0, wide = 0, most = 0, sum = 0, least = 1e9, held = 0 } }
 	local got, prev, dead = {}, 0, 0
 	local fxs, fys = {}, {}
-	for t = 1, 12000 do
+	for t = 1, ticks or 12000 do
 		for i, p in ipairs(st.players) do
 			fxs[i], fys[i] = p.fx, p.fy
 		end
@@ -319,7 +329,7 @@ do
 	check(face.rated_ticks({ state = st, p = st.players[id] }) == 30, "and a 5 needs 30")
 	match.set_pass_time(S)
 	check(face.rated_ticks({ state = st, p = them[1] }) == nil, "and off again")
-	local new = sides(true, 50, 4)
+	local new = sides(true, 50, 4, 24000) -- (a 1 seldom taps it with 50 ticks to wait: twice the match for two of them)
 	collectgarbage()
 	local a, b = new[1], new[2]
 	check(a.n >= 8 and b.n >= 2, ("through a match, 10s v 1s with it on: %d and %d taps in open play"):format(a.n, b.n))
@@ -419,6 +429,83 @@ do
 	check(new.by > 2, ("... played ahead of him, attempted anyway (%.1f m ahead)"):format(new.by))
 	check(old.to == old.mate and old.by < -2, ("as it was, the same ball was cut back behind him (%.1f m behind: the trial's AS IT WAS is still that)"):format(-old.by))
 end
+-- THE BALL ALONG HIS LINE (match/sim/through.lua; the owner, 12 Dec 2026, of a replay note:
+-- "Throughball player selection should be based on the direction of pass straight ahead rather
+-- than standard player in funnel logic ... the throughball should have been played to the
+-- player on the right of funnel not the guy on the left"). That replay's moment, staged: the
+-- man on the left stands inside his funnel and the ball into his run leaves well outside it; the
+-- man on the right stands just outside it and the ball into HIS run leaves well inside.
+local function along(line)
+	local S = match.new({ about = false, human = true, any = true, any_cpu = true, seed = 1 })
+	if not line then
+		assert(S.m:set_tuning("through.line_look", 0))
+	end
+	local st = S.st
+	local had, by = 0, 0
+	for t = 1, 4000 do
+		local a = t / 60
+		match.tick(S, { mx = math.cos(a * 0.25), my = math.sin(a) * 0.6, kick = (t % 150) < 3, through = false })
+		local q = st.players[st.control[1].player]
+		if q and st.ball.owner == q.id and q.id == by then
+			had = had + 1
+		else
+			had, by = 0, q and q.id or 0
+		end
+		if t > 400 and (t % 150) > 20 and had >= 20 and q and q.role == "outfield" and st.ball.z == 0 and (q.jug or 0) == 0 and st.fixture.restart == nil then
+			break
+		end
+	end
+	local id = match.driven(S)
+	local me = st.players[id]
+	local side = st.geom.goals[st.teams[me.team].attacks].side
+	local mates, them = {}, {}
+	for _, p in ipairs(st.players) do
+		if p.id ~= id and p.role == "outfield" then
+			p.vx, p.vy, p.speed = 0, 0, 0
+			if p.team == me.team then
+				mates[#mates + 1] = p
+				p.x, p.y = side * (-60 - #mates), 30
+			else
+				them[#them + 1] = p
+				p.x, p.y = side * (-60 - #them), -30
+			end
+		end
+	end
+	local function set(p, x, y, vx, vy)
+		p.x, p.y, p.vx, p.vy = side * x, y, side * (vx or 0), vy or 0
+		p.speed = math.sqrt(p.vx ^ 2 + p.vy ^ 2)
+	end
+	set(me, 33.3, -12.0)
+	local n = math.sqrt(12.05 ^ 2 + 4.469 ^ 2)
+	me.fx, me.fy = side * 12.05 / n, -4.469 / n
+	local left, right = mates[1], mates[2]
+	set(left, 55.7, -10.1, 9.9, -5.8)
+	set(right, 43.5, -26.2, 14.3, -2.8)
+	set(them[1], 60.4, -14.7, -12.7, 0.9)
+	set(them[2], 62.7, 6.1, 9.2, -5.3)
+	set(them[3], 55.5, -38.1, 9.5, 1.2)
+	set(them[4], 58.5, 26.0, 7.8, -10.1)
+	st.ball.x, st.ball.y = me.x + me.fx * 0.9, me.y + me.fy * 0.9
+	local ring = select(7, S.m:pass_look(id))
+	local to, ux, uy = S.m:through_look(id)
+	local again = S.m:through_look(id)
+	local function off(q)
+		local dx, dy = q.x - st.ball.x, q.y - st.ball.y
+		return math.deg(math.acos((dx * me.fx + dy * me.fy) / math.sqrt(dx * dx + dy * dy)))
+	end
+	return { ring = ring, to = to, again = again, left = left.id, right = right.id, stands_left = off(left), stands_right = off(right),
+		leaves = to and math.deg(math.acos(math.max(-1, math.min(1, ux * me.fx + uy * me.fy)))) or -1,
+		half = require("match.sim.funnel").aim_half(st.cfg, me) }
+end
+do
+	local new, old = along(true), along(false)
+	check(new.stands_left < new.half and new.stands_right > new.half, ("the replay's moment: the man on the left stands inside his funnel (%.0f degrees off his way, of %.0f), the man on the right outside it (%.0f)"):format(new.stands_left, new.half, new.stands_right))
+	check(new.ring == new.left, "a tap is still for the man who stands in his funnel")
+	check(new.to == new.right and new.again == new.right, "but his through ball is for the man on the right")
+	check(new.leaves >= 0 and new.leaves < new.half, ("... whose ball leaves inside his funnel (%.0f degrees off the way he faces)"):format(new.leaves))
+	check(old.to == old.left and old.leaves > old.half, ("as it was, it was for the man on the left, and left %.0f degrees off"):format(old.leaves))
+	print(("   the replay's through ball leaves %.0f degrees off the way he faces (as it was: %.0f)"):format(new.leaves, old.leaves))
+end
 -- HE CANNOT BE CAUGHT (match/sim/through.lua; the owner, 11 Dec 2026, of a replay note: "Why
 -- didn't this throughball make it to my player?"): a man 37 m up the pitch and sprinting away,
 -- whom no rolling ball catches. The ball is played to the furthest point of his run it gets to,
@@ -466,6 +553,100 @@ do
 	check(new.ahead >= 15, ("real through balls: %d for a man with room ahead of him"):format(new.ahead + new.behind))
 	check(new.behind == 0, ("none of them is played behind him (%d were, by up to %.1f m)"):format(new.behind, new.back))
 	print(("   as it was: %d of %d such through balls were cut back behind their man, by up to %.1f m"):format(old.behind, old.ahead + old.behind, old.back))
+	-- ... and they leave no further off the way he faces than when their man was the one standing
+	-- in his funnel (the man is another one in few moments of a match: the staged one above is one)
+	local was = taps(true, true, false)
+	collectgarbage()
+	check(new.thru >= 15 and was.thru >= 15, ("real through balls to a man: %d (%d with the man his tap would find)"):format(new.thru, was.thru))
+	check(new.thru_sum / math.max(1, new.thru) <= was.thru_sum / math.max(1, was.thru) + 0.5,
+		("they leave no further off the way he faces: %.1f degrees off on average (with the man his tap would find: %.1f)"):format(new.thru_sum / math.max(1, new.thru), was.thru_sum / math.max(1, was.thru)))
+	check(new.thru_wide <= was.thru_wide, ("and no more leave outside a 30 degree funnel: %d of %d (it was %d of %d)"):format(new.thru_wide, new.thru, was.thru_wide, was.thru))
+	print(("   a through ball to a man leaves %.0f degrees off the way he faces on average (it was %.0f); %d of %d leave over 30 off (it was %d of %d)"):format(
+		new.thru_sum / math.max(1, new.thru), was.thru_sum / math.max(1, was.thru), new.thru_wide, new.thru, was.thru_wide, was.thru))
+end
+
+-- IN HIS STRIDE (match/sim/brains/a/go.lua; the owner, 12 Dec 2026, of a replay note: "It felt
+-- weird here that he had to turn to face the ball to control it and then straight back again the
+-- way he was facing and running. I'd prefer it if he just carried on running in same direction
+-- and takes the ball"). The computer playing itself: of the low through balls their man takes,
+-- how many he takes running, and how many facing the ball as it comes.
+-- And THE COMPUTER'S MEN TOO, IT CATCHES HIM UP (match/sim/dribble.lua; the owner, the same day:
+-- "the ball has to stay moving in a natural direction ... if ball moves even slightly
+-- unnaturally I will reject it"): of every take by an outfield man, how many move the ball more
+-- than 0.3 m further in that tick than it was rolling (a skip to his feet).
+local function strides_in(seed, on, ticks, got)
+	local S = match.new({ about = false, human = false, seed = seed, any = true, any_cpu = true })
+	S.st.cfg.brain_a.run_stride = on
+	S.st.cfg.dribble.steer_cpu, S.st.cfg.dribble.catch_up = on, on
+	local live = nil
+	local sp, fx, fy = {}, {}, {}
+	for t = 1, ticks do
+		local st = S.st
+		for id, p in ipairs(st.players) do
+			sp[id], fx[id], fy[id] = math.sqrt(p.vx * p.vx + p.vy * p.vy), p.fx, p.fy
+		end
+		local bx, by, bvx, bvy = st.ball.x, st.ball.y, st.ball.vx, st.ball.vy
+		match.tick(S, nil)
+		local skip = math.sqrt((st.ball.x - bx) ^ 2 + (st.ball.y - by) ^ 2) - math.sqrt(bvx * bvx + bvy * bvy) * st.dt
+		for _, e in ipairs(S.events) do
+			if e.type == "touch" and e.kind == "gather" and st.players[e.player].role == "outfield" then
+				got.takes = got.takes + 1
+				got.most = math.max(got.most, skip)
+				if skip > 0.3 then
+					got.skips = got.skips + 1
+				end
+			end
+			if e.type == "kick" then
+				live = nil
+				if e.through and e.to and e.to ~= 0 then
+					live = e.to
+					got.n = got.n + 1
+				end
+			elseif e.type == "touch" and live then
+				if e.player == live and e.kind == "gather" then
+					got.his = got.his + 1
+					if sp[live] > 10 then
+						got.run = got.run + 1
+					end
+					if fx[live] * bvx + fy[live] * bvy < 0 then
+						got.faced = got.faced + 1
+					end
+				end
+				live = nil
+			elseif e.type ~= "touch" and live and (e.type == "out" or e.type == "goal") then
+				live = nil
+			end
+		end
+		if t % 2000 == 0 then
+			collectgarbage()
+		end
+	end
+end
+-- (over three matches: one has some forty through balls in it, and two more or fewer of them
+-- reaching their man is how that match went)
+local function strides(on, ticks)
+	local got = { n = 0, his = 0, run = 0, faced = 0, takes = 0, skips = 0, most = 0 }
+	for seed = 1, 3 do
+		strides_in(seed, on, ticks, got)
+		collectgarbage()
+	end
+	return got
+end
+do
+	local new = strides(1, 16000)
+	collectgarbage()
+	local was = strides(0, 16000)
+	collectgarbage()
+	check(new.his >= 25 and was.his >= 25, ("through a match: %d through balls taken by their man (as it was: %d)"):format(new.his, was.his))
+	check(new.run * 10 >= new.his * 7, ("he takes it running: %d of %d (as it was: %d of %d)"):format(new.run, new.his, was.run, was.his))
+	check(new.faced * 100 <= new.his * 15 and new.faced * was.his < was.faced * new.his, ("and seldom facing the ball as it comes: %d of %d (as it was: %d of %d)"):format(new.faced, new.his, was.faced, was.his))
+	check(new.his * was.n >= (was.his * new.n) * 0.95, ("as many reach their man: %d of %d (as it was: %d of %d)"):format(new.his, new.n, was.his, was.n))
+	print(("   a through ball's man takes it running %d times in %d (as it was: %d in %d), facing the ball %d (%d); %d of %d reach him (%d of %d)"):format(
+		new.run, new.his, was.run, was.his, new.faced, was.faced, new.his, new.n, was.his, was.n))
+	check(new.takes >= 80 and new.skips * 20 <= new.takes, ("the ball does not skip to a man's feet as he takes it: %d of %d takes (as it was: %d of %d)"):format(new.skips, new.takes, was.skips, was.takes))
+	check(new.most <= 0.8, ("and never far: %.2f m further than it was rolling at the most (as it was: %.2f m)"):format(new.most, was.most))
+	print(("   of every take by an outfield man, the ball skips over 0.3 m in %d of %d, %.2f m at the most (as it was: %d of %d, %.2f m)"):format(
+		new.skips, new.takes, new.most, was.skips, was.takes, was.most))
 end
 
 print(("aim_spec: %d checks, %d failed"):format(checks, failed))

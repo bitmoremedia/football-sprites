@@ -398,7 +398,10 @@ do
 						c.rest, c.rest_off = c.rest + 1, c.rest_off + (off and 1 or 0)
 					end
 					-- the ball at the feet of a man running with it is on the line he faces
-					if st.ball.owner == i and st.ball.held_by == 0 and p.ctl_tick == st.tick and math.abs(p.vx - p.speed * p.fx) < 1e-9 and math.abs(p.vy - p.speed * p.fy) < 1e-9 then
+					-- (once his foot has brought it round: a ball he has just taken is on its way
+					-- to his carry spot from where it lay, the computer's men's too since
+					-- dribble.steer_cpu)
+					if st.ball.owner == i and st.ball.held_by == 0 and (p.drag or 0) == 0 and p.ctl_tick == st.tick and math.abs(p.vx - p.speed * p.fx) < 1e-9 and math.abs(p.vy - p.speed * p.fy) < 1e-9 then
 						c.carried = c.carried + 1
 						c.side = math.max(c.side, math.abs((st.ball.x - p.x) * p.fy - (st.ball.y - p.y) * p.fx))
 					end
@@ -456,8 +459,8 @@ do
 	-- the 8 (0.8, 0.6), and the stick turned so many degrees to the left of that line from
 	-- the strike on: the curl it has been given when the stick's time is up, as a share of
 	-- the most there is, and the line the match has for the kick.
-	local function held_kick(turned, any)
-		local S = match.new({ seed = 2, any = any })
+	local function held_kick_in(seed, turned, any)
+		local S = match.new({ seed = seed, any = any })
 		local ux, uy = 0.8, 0.6
 		local phase, with, out = 0, 0, {}
 		for t = 1, 2400 do
@@ -486,6 +489,8 @@ do
 					out.fx, out.fy, out.ux, out.uy, out.kind = me.fx, me.fy, st.ball.at_ux, st.ball.at_uy, st.ball.at_kind
 					local v = math.sqrt(st.ball.vx * st.ball.vx + st.ball.vy * st.ball.vy)
 					out.vx, out.vy = st.ball.vx / v, st.ball.vy / v
+				elseif not me or st.ball.owner ~= me.id then
+					phase, with, pad.kick = 0, 0, false -- (he lost it before he struck it: after it again)
 				end
 			end
 			if phase == 2 then
@@ -493,12 +498,27 @@ do
 				pad.mx, pad.my = ux * math.cos(a) - uy * math.sin(a), ux * math.sin(a) + uy * math.cos(a)
 				out.curl = st.ball.at_curl / st.cfg.aftertouch.curl_max
 				if st.ball.at_ticks == 0 or st.ball.at_player ~= me.id then
-					break
+					if st.ball.owner == 0 then
+						break
+					end
+					phase, with, out = 0, 0, {} -- (somebody had it before the stick's time was up: another)
 				end
 			end
 			match.tick(S, pad)
 		end
 		return out
+	end
+	-- (in the first of these matches in which he gets to strike one: whether he does in any
+	-- one of them goes with how that match is played, and not with the kick)
+	local function held_kick(turned, any)
+		for seed = 1, 20 do
+			local out = held_kick_in(seed, turned, any)
+			if out.kind ~= nil then
+				return out
+			end
+			collectgarbage()
+		end
+		error("in none of 20 matches did he strike a held kick")
 	end
 	local k = held_kick(0, true)
 	check(k.kind == "power" and k.fx == 0.8 and k.fy == 0.6 and near(k.vx, 0.8, 1e-9) and near(k.vy, 0.6, 1e-9),
@@ -723,7 +743,9 @@ local function play(seed, human, ticks, any)
 			and near(S.r, S.k * st.cfg.ball.radius, 1e-12)
 		-- and the match has it in front of the boots of the man who has it, prodded on as he runs
 		local own = st.ball.owner ~= 0 and st.ball.held_by == 0 and st.players[st.ball.owner]
-		if own and own.ctl_tick == st.tick then
+		-- (once his foot has brought it round, dribble.lua HIS FOOT BRINGS IT ROUND: for six
+		-- ticks after he takes it the ball is on its way there from where it lay)
+		if own and own.ctl_tick == st.tick and (own.drag or 0) == 0 then
 			local ahead = (st.ball.x - own.x) * own.fx + (st.ball.y - own.y) * own.fy
 			worst_out = math.max(worst_out, ahead)
 			-- flat out with it for a while, his legs are on the match's stride: a boot is there at the touch

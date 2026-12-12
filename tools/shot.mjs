@@ -7,10 +7,18 @@
 // to this machine only, opens each address in one headless Chrome, waits until the viewer
 // says it has drawn (main/main.script sets window.playground_ready), and saves the window.
 // CHROME=... picks the browser.
+// SHOT_LOG=1 prints what the page prints.
 //
 // tap=X,Y;X,Y in a query is this tool's own: once the viewer has drawn, a finger taps each of
 // those places in turn (window pixels from the top left) before the picture is taken, as a
 // phone's finger does: for checking what the buttons do.
+//
+// pad=LX,LY,BUTTONS is this tool's own too: the page is given a controller (a made-up one,
+// laid out the standard way) with its left stick held at LX,LY (the page's: -1 is up) and
+// the buttons named in BUTTONS down (a+x+start ...; or none), as main/gamepad.lua reads one.
+// wait=MS lets that long pass. Both may be given more than once, and are gone through in
+// their order once the viewer has drawn (pad=0,-1,none&wait=1500&pad=0,0,y&wait=400: he is
+// run up the pitch, then Y is pressed), before the taps and the picture.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
@@ -84,6 +92,8 @@ try {
       waiting.delete(m.id);
     } else if (m.method === "Runtime.exceptionThrown") {
       errors.push(m.params.exceptionDetails.text);
+    } else if (m.method === "Runtime.consoleAPICalled" && process.env.SHOT_LOG && m.params.type !== "error") {
+      console.error("page: " + m.params.args.map((a) => a.value).join(" ")); // (SHOT_LOG=1: what the page prints)
     } else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
       errors.push(m.params.args.map((a) => a.value).join(" "));
     }
@@ -100,12 +110,35 @@ try {
   for (let i = 0; i < args.length; i += 2) {
     let [out, query] = [args[i], args[i + 1]];
     const taps = [];
+    const steps = [];
+    const names = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
     query = query.split("&").filter((part) => {
+      if (part.startsWith("pad=")) {
+        const [lx, ly, held] = part.slice(4).split(",");
+        const down = (held || "").split("+").map((n) => names[n]).filter((n) => n !== undefined);
+        steps.push({ pad: JSON.stringify({ axes: [Number(lx) || 0, Number(ly) || 0, 0, 0], down }) });
+        return false;
+      }
+      if (part.startsWith("wait=")) {
+        steps.push({ wait: Number(part.slice(5)) || 0 });
+        return false;
+      }
       if (!part.startsWith("tap=")) return true;
       for (const at of part.slice(4).split(";")) taps.push(at.split(",").map(Number));
       return false;
     }).join("&");
     errors.length = 0;
+    let padScript = null;
+    if (steps.some((step) => step.pad)) {
+      const source = `window.playground_fake_pad = ${steps[0].pad || '{ "axes": [0, 0, 0, 0], "down": [] }'};
+      navigator.getGamepads = function () {
+        var fake = window.playground_fake_pad, buttons = [];
+        for (var i = 0; i < 17; i++) buttons.push({ pressed: fake.down.indexOf(i) >= 0, touched: false, value: fake.down.indexOf(i) >= 0 ? 1 : 0 });
+        return [null, { id: "Made-up Wireless Controller Extended Gamepad", index: 1, connected: true, mapping: "standard",
+          axes: fake.axes, buttons: buttons, timestamp: performance.now() }];
+      };`;
+      padScript = (await send("Page.addScriptToEvaluateOnNewDocument", { source })).result?.identifier;
+    }
     await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html?${query}` });
     let ready = false;
     for (let t = 0; t < 300 && !ready; t++) {
@@ -117,6 +150,11 @@ try {
       console.error(`shot.mjs: ${out}: the viewer never drew (${errors.join("; ") || "no errors reported"})`);
       failed++;
       continue;
+    }
+    if (padScript) await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: padScript });
+    for (const step of steps) {
+      if (step.pad) await send("Runtime.evaluate", { expression: `window.playground_fake_pad = ${step.pad}` });
+      else await sleep(step.wait);
     }
     for (const [x, y] of taps) {
       await sleep(300);

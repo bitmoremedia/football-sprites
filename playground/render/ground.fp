@@ -65,6 +65,7 @@ uniform fs_uniforms
     highp vec4 stadium;   // (in a match: play/stadium.lua) how far out the boards are, to either side and to either end, and the stands' fronts (0: no stadium)
     highp vec4 funnel;    // (for testing) your man's passing funnel: its point x, y, how far it reaches (0: none), the cosine of its half angle
     highp vec4 funnel_to; // ... the way it points (x, y: a unit), and the middle x, y of the man a tap would go to (far away: nobody)
+    highp vec4 funnel_thru; // ... and the middle x, y of the man THRU would go to (far away: nobody)
 };
 
 // round a stadium's pitch: the ground between the boards and the stands, and beyond the stands
@@ -320,6 +321,12 @@ void main()
         float tw = max(fwidth(td), 1e-5);
         float thick = max(0.02, 2.0 * tw);
         col = mix(col, vec3(0.25, 0.9, 1.0), (1.0 - smoothstep(thick, thick + tw, abs(td - tr))) * 0.95);
+        // (the man THRU would go to: an orange ring outside the blue, so both show round one man)
+        float hd = length(var_at - funnel_thru.xy);
+        float hr = marker.w * 1.85;
+        float hw = max(fwidth(hd), 1e-5);
+        float hthick = max(0.02, 2.0 * hw);
+        col = mix(col, vec3(1.0, 0.55, 0.1), (1.0 - smoothstep(hthick, hthick + hw, abs(hd - hr))) * 0.95);
     }
     out_fragColor = vec4(col, 1.0);
 }

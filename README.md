@@ -260,6 +260,40 @@ keyboard the arrows are the stick and `X` or space is the button. The stick is
 the screen's: up is up the screen wherever the camera has been turned to, and
 the camera is behind him, so up the pitch is up the screen as in the game.
 
+**A controller** (the owner, 11 Dec 2026: "can we look at getting bluetooth
+controller connectivity working so I can test on my phone and ipad with a
+controller"). A Bluetooth pad paired with the phone or the iPad plays kicking,
+CONTROL HIM and the match (`main/gamepad.lua`). The page reads it itself
+(`navigator.getGamepads`, once a frame), by the browser's "standard" layout,
+which an Xbox, a PlayStation, a Switch Pro or an MFi pad all have there; the
+engine's own gamepad bindings go by each controller's name, which every
+browser spells its own way, so they are not used. A controller is not there
+for a page until one of its buttons has been pressed.
+
+| On the controller | What it is |
+|---|---|
+| left stick | the stick, any way |
+| the four-way pad | the stick, 8 ways (the arrow keys) |
+| A (the bottom of the four; a PlayStation's cross) | `FIRE` |
+| B or X (the right, the left) | `THRU` |
+| START (OPTIONS, +) | `II` |
+| Y (the top) | `REPLAY`; in a replay, `LIVE` |
+| in a replay: START | play or stop |
+| in a replay: LB / RB, or left / right | a tick back / on (held: a tick a frame) |
+| in a replay: up, down | its camera, its speed |
+
+A, B and X do nothing in a replay, so a thumb still on `FIRE` does not stop a
+goal's own. Whichever was touched last is the pad in use: the stick and `FIRE`
+drawn on the glass go while it is the controller, and a touch on the grass
+brings them back. `PAD` under `MENU` says whether the page sees one (`ON`,
+`NONE SEEN`, `NO SUPPORT`, `ERROR`), is lit while it is the one in use, and a
+press says what it is in the name bar. MENU itself is still worked by touch.
+The stick is at rest inside a fifth of its travel and all the way over a
+little short of its edge (`DEAD`, `FULL`). A replay keeps what the pad did
+tick by tick, whichever pad it was, so a controller's play replays as it was.
+`tools/shot.mjs` can give the page a made-up controller (`pad=`, `wait=`) for
+pictures of all this; not checked on a real controller here.
+
 **Any way at all.** football-game's stick is snapped to 8 ways. Here it is
 not snapped, for anybody (`MENU` had the choice, `STICK`, and for the match
 `YOU` and `CPU`, until the owner, 11 Dec 2026: "can we drop eight Ways? i'm
@@ -558,8 +592,11 @@ played by these footballers.
     to goal that also means `FIRE` is a shot unless a team-mate is in the
     funnel (it used to be a pass whenever one was anywhere in front of him).
   - `FUNNEL` under `MENU` (on as it opens, while this is on trial) draws
-    your man's funnel on the grass, and a blue ring round the man a tap
-    would go to now. `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
+    your man's funnel on the grass, a blue ring round the man a tap
+    would go to now, and an orange ring (outside the blue, when it is the
+    same man) round the man `THRU` would go to now, who may stand outside
+    the funnel (below; looked for a few times a second, as it is the
+    strike's own search). `AIM` under `MENU` is the trial: `30 DEG`, `20 DEG`,
     `40 DEG` (what a 5 has, the computer's men too) or `AS IT WAS` (for
     everybody).
   - His through ball is played ahead of the ringed man (the owner, 11 Dec
@@ -645,6 +682,74 @@ played by these footballers.
     point of his run it reaches, he pulls up there and has it
     (`match/sim/through.lua` HE CANNOT BE CAUGHT). In the replay: aimed 39
     m off, 1.3 m ahead of him, and his 74 ticks on.
+  - His through ball is the one that leaves nearest the way he faces (the
+    owner, 12 Dec 2026, of a replay note: "Throughball player selection
+    should be based on the direction of pass straight ahead rather than
+    standard player in funnel logic ... We should try and play the ball
+    along the line they are facing if we can. In this case the throughball
+    should have been played to the player on the right of funnel not the
+    guy on the left"; and of the short pass: "they should be based on the
+    direction directly ahead of the player first and foremost and only
+    then take in to account the funnel"). A tap goes to where its man
+    stands (`pass.lead` 0), so the man who stands nearest his line IS the
+    man whose ball leaves nearest it. A through ball goes into its man's
+    run, so it is not: in the replay the man on the left stood 25 degrees
+    off his line, inside the funnel, and the ball into his run left 37
+    off; the man on the right stood 34 off, outside it, and the ball into
+    HIS run leaves 10 off. Now every team-mate within `through.line_look`
+    (75) degrees of the way he faces is given his own ball, and the ball
+    played is the one that leaves nearest his line, of those that leave
+    inside his funnel; scored as a tap's man is (the degrees off, the
+    metres away, and `through.line_off`, 12, for a man no ball passes
+    for). None leaves inside his funnel: the man his tap would find, as it
+    was. So a through ball may also find a man where nobody stands in the
+    funnel. Through a match it is another man in about 1 moment in 14
+    (`match/sim/through.lua` THE BALL ALONG HIS LINE; a person's man only).
+  - The man a through ball is for takes it in his stride (the owner, 12
+    Dec 2026, of a replay note: "It felt weird here that he had to turn to
+    face the ball to control it and then straight back again the way he
+    was facing and running. I'd prefer it if he just carried on running in
+    same direction and takes the ball"). In that replay the hardest ball
+    there is still reached its point 10 ticks after its man: he pulled up
+    there, overran it as he stopped, was sent back at it and so was
+    facing the ball as it came. Now a man who would be at the point before
+    the ball runs on along its path to where it catches him as he runs
+    (`brain_a.run_stride`; `match/sim/brains/a/go.lua` IN HIS STRIDE),
+    inside the same safe window as any loose ball he goes for. In the
+    replay he has it 12 ticks later and 5 m further up the pitch, running
+    the way he was. A man who does have to wait (the ball that cannot
+    catch him, above) stands where he pulled up, within
+    `brain_a.wait_band` (1.2 m) of the point: he used to shuffle to and
+    fro over it until the ball came. The computer's men, both sides.
+    Through a match (the computer playing itself, `test/aim_spec.lua`):
+    he takes it running 43 times in 49 (17 in 48 as it was), facing the
+    ball 5 times (15), and as many reach him (49 of 51; 48 of 50).
+  - The ball never skips to a man's feet (the owner, 12 Dec 2026, of the
+    above: "the ball has to stay moving in a natural direction ... if ball
+    moves even slightly unnaturally I will reject it"). A man the computer
+    ran had a free ball the moment it was within `gather_radius` (1.35 m)
+    of him at any angle, and it was put on his carry spot at once: through
+    a match 103 of his 124 takes moved it more than 0.3 m further in that
+    tick than it was rolling, 1.89 m at the most, and a ball coming up
+    behind a running man went from his heels to his toes. Now, for every
+    outfield man the computer runs, both sides
+    (`match/sim/dribble.lua`):
+    - THE COMPUTER'S MEN TOO (`dribble.steer_cpu`): as your man, he has a
+      free ball only at his feet; he is run straight at one within
+      `gather_radius` of him, whatever his stick says (so he still gets
+      every ball he got); and his foot brings it round to his carry spot
+      over `steer_touch_ticks` (6), from where it lay, running on with the
+      pace it had. One he takes on his body out of the air is brought
+      round the same way as it drops.
+    - IT CATCHES HIM UP (`dribble.catch_up`): a ball going his way that is
+      not yet level with his carry spot rolls on, nobody's, past his heels
+      to his feet, and is his there; sooner only if it will not come level.
+    Through the same match: 2 of 128 takes move it over 0.3 m further than
+    it was rolling, 0.42 m at the most. In the replay the ball rolls
+    0.42 to 0.45 m every tick until it is level with his feet, and slows
+    to his pace there. His through-ball run is to where it will be at his
+    feet, not within the gather zone. Not changed: your own man's take;
+    the keepers; CONTROL HIM and kicking mode (no computer's outfield men).
   - Not changed: a throw-in, which is always for somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside
@@ -686,8 +791,10 @@ played by these footballers.
     world class we might reduce it further"): `steer_radius` is the one
     number a level would change. Tried on a phone: 2.2 m (a sidestep), 3 m
     (chosen), 4 m and 5 m.
-  - The computer's men still take a loose ball from `gather_radius`, the
-    ball coming to their feet; making them run onto it is not done.
+  - The computer's men have it too since 12 Dec 2026, from `gather_radius`
+    (`dribble.steer_cpu`, under the through ball above): until then they
+    took a loose ball from `gather_radius` with the ball coming to their
+    feet.
   - A first go that brought the ball to him instead (he "drags it in" from
     2.2 m) was tried and dropped.
 - Your man does keepie-uppies when you leave him standing with the ball for
@@ -939,6 +1046,7 @@ luajit test/perf_spec.lua                          # what a frame costs, counted
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
 luajit test/spread_spec.lua                        # the low through balls judged a search a tick: never two on one, every round to its end, the same seed the same match, and all at once again with the spread off
+luajit test/gamepad_spec.lua                       # a controller: what the page says of one, read as the pad's stick and buttons
 luajit test/replay_spec.lua                        # replays: the match's own state on every tick, forward, back and sought; the live match as it was afterwards; a note opened in another match the same replay
 luajit test/match_spec.lua                         # the match on these footballers: the same seed the same match, twelve minutes of it with every man drawn where it has him, in one piece, on or over the grass, the ball where it has it, his legs on its stride (a minute or two)
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0   # the engine through 24 seconds of the match

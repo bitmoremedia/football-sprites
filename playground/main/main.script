@@ -91,6 +91,7 @@ local match_mode = require("main.match_mode")
 local match = require("play.match")
 local grounds = require("play.grounds")
 local perf = require("play.perf")
+local gamepad = require("main.gamepad")
 
 local TWEEN_S = 0.28      -- from one pose to the next
 local HOLD_S = 1.0        -- a pose's time when playing through
@@ -526,15 +527,21 @@ local function pad_now(self)
 	end
 	local P = self.pad
 	local sx, sy = P.x, P.y
-	local kx, ky = (P.right and 1 or 0) - (P.left and 1 or 0), (P.up and 1 or 0) - (P.down and 1 or 0)
+	if (P.gx or 0) ~= 0 or (P.gy or 0) ~= 0 then -- (a controller's stick, over: main/gamepad.lua)
+		sx, sy = P.gx, P.gy
+	end
+	-- (the arrow keys, and a controller's four-way pad)
+	local kx = ((P.right or P.gright) and 1 or 0) - ((P.left or P.gleft) and 1 or 0)
+	local ky = ((P.up or P.gup) and 1 or 0) - ((P.down or P.gdown) and 1 or 0)
 	if kx ~= 0 or ky ~= 0 then -- (the keys win, as held directions do in the game)
 		local n = math.sqrt(kx * kx + ky * ky)
 		sx, sy = kx / n, ky / n
 	end
+	local fire = P.kick or P.gkick == true -- (FIRE, X or space, or a controller's A)
 	local len = math.sqrt(sx * sx + sy * sy)
 	if len < 1e-6 then
 		P.way = nil
-		return { kick = P.kick, mx = 0, my = 0 }
+		return { kick = fire, mx = 0, my = 0 }
 	end
 	local R = view_turn(self.yaw, self.pitch)
 	local rx, ry, ux, uy = R[1], R[2], R[4], R[5] -- the screen's right and its up, on the ground
@@ -543,13 +550,13 @@ local function pad_now(self)
 	local n = math.sqrt(mx * mx + my * my)
 	if n < 1e-6 then
 		P.way = nil
-		return { kick = P.kick, mx = 0, my = 0 }
+		return { kick = fire, mx = 0, my = 0 }
 	end
 	mx, my = mx / n, my / n
 	if self.any and kx == 0 and ky == 0 then -- (the keys are 8 ways whatever)
 		P.way = nil
 		len = math.min(1, len)
-		return { kick = P.kick, mx = mx * len, my = my * len }
+		return { kick = fire, mx = mx * len, my = my * len }
 	end
 	if P.way and mx * P.way[1] + my * P.way[2] >= STICK_KEEP then
 		mx, my = P.way[1], P.way[2]
@@ -559,7 +566,7 @@ local function pad_now(self)
 		mx, my = P.way[1], P.way[2]
 	end
 	len = math.min(1, len)
-	return { kick = P.kick, mx = mx * len, my = my * len }
+	return { kick = fire, mx = mx * len, my = my * len }
 end
 
 -- more footballers round him, each posed every frame like him
@@ -730,6 +737,7 @@ local function hud(self)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground) .. tostring(self.frames)
 		.. tostring(self.zones) .. tostring(self.funnel) .. tostring(self.aim) .. tostring(self.pass_time)
+		.. self.gamepad.state .. tostring(self.gp_use)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
@@ -740,7 +748,8 @@ local function hud(self)
 			zones = self.zones == true, funnel = self.funnel == true, aim = AIMS[self.aim][1], pass_time = PASS_TIMES[self.pass_time][1],
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
-			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil })
+			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil,
+			gamepad = self.gp_use == true, pad_label = gamepad.label(self.gamepad) })
 	end
 end
 
@@ -865,6 +874,9 @@ local function command(self, id, amount, said)
 			keep(self)
 			html5.run(("try { window.localStorage.setItem('playground_sharp', '%s'); } catch (x) {} window.location.reload()"):format(tostring(SHARPS[at % #SHARPS + 1])))
 		end
+	elseif id == "gamepad" then
+		-- (PAD under MENU: all that the page knows of a controller, in the name bar for a while)
+		note_say(self, gamepad.detail(self.gamepad), 420)
 	elseif id == "pause" then
 		-- (II: what is being played stops where it is, or goes on; the camera is still the viewer's)
 		self.paused = not self.paused
@@ -932,12 +944,83 @@ local function command(self, id, amount, said)
 	end
 end
 
+-- A CONTROLLER (main/gamepad.lua), once a frame. It is the pad's other self: its left stick
+-- is the stick (any way), its four-way pad the arrow keys (8 ways), A is FIRE and B or X is
+-- THRU. START is II, and Y is REPLAY. In a replay Y is LIVE, START plays or stops it, LB and
+-- RB (or left and right) step it a tick back or on, up is its camera and down its speed:
+-- A, B and X do nothing there, so a goal's own replay is not stopped by a thumb still on FIRE.
+-- Whichever was touched last, the controller or the glass, is the one in use: the pad drawn
+-- on the glass goes while the controller is (hud.gui_script), and a touch brings it back.
+local function gamepad_read(self, dt)
+	local G = self.gamepad
+	gamepad.poll(G, self.gp_fake)
+	if G.state ~= "on" then
+		self.gp_use = false
+	elseif G.used then
+		self.gp_use = true
+	end
+	local H, D = G.held, G.pressed
+	local replaying = match_mode.replaying(self)
+	local P = self.pad
+	if P then
+		local live = G.state == "on" and not replaying
+		P.gx, P.gy = live and G.x or 0, live and G.y or 0
+		P.gkick, P.gthrough = live and H.a == true, live and (H.b or H.x) == true
+		P.gleft, P.gright, P.gup, P.gdown = live and H.left, live and H.right, live and H.up, live and H.down
+		if live and G.used and self.demo then
+			take_over(self)
+		end
+	end
+	if G.state ~= "on" then
+		return
+	end
+	if replaying then
+		if D.y then
+			command(self, "rp_live")
+			return
+		end
+		if D.start then
+			command(self, "rp_play")
+		end
+		if D.up then
+			command(self, "rp_cam")
+		end
+		if D.down then
+			command(self, "rp_speed")
+		end
+		-- (a step at the press, and a tick a frame once it has been held a while, as -1 and +1 are)
+		local step = ((H.rb or H.right) and 1 or 0) - ((H.lb or H.left) and 1 or 0)
+		if step == 0 or step ~= self.gp_step then
+			self.gp_step, self.gp_step_s = step, 0
+			if step ~= 0 then
+				command(self, step > 0 and "rp_fwd" or "rp_back")
+			end
+		else
+			self.gp_step_s = self.gp_step_s + dt
+			if self.gp_step_s > 0.3 then
+				command(self, step > 0 and "rp_fwd" or "rp_back")
+			end
+		end
+	elseif self.match or self.kick or self.keepy then
+		self.gp_step = 0
+		if D.start then
+			command(self, "pause")
+		end
+		if D.y and self.match then
+			command(self, "replay")
+		end
+	end
+end
+
 local MATCH_TOOLS = { view_matrix = view_matrix, pad = pad_now }
 
 function init(self)
 	msg.post(".", "acquire_input_focus")
 	msg.post("/hud", "acquire_input_focus") -- (after this object: the buttons get a touch first)
 	local cfg = settings()
+	-- (a controller, main/gamepad.lua; pad_fake is a test's: what the page would say of one)
+	self.gamepad, self.gp_use, self.gp_step, self.gp_step_s = gamepad.new(), false, 0, 0
+	self.gp_fake = cfg("pad_fake", "") ~= "" and cfg("pad_fake", "") or nil
 	self.puppet = puppet.new(msg.url("/doll#model"), msg.url("/doll#shadow"))
 	self.ball = puppet.ball_spins(puppet.ball(msg.url("/ball#model"), msg.url("/ball#shadow"))) -- (doll/ball.fp: its panels are smeared as it turns)
 	match_mode.init(self)
@@ -1143,6 +1226,7 @@ end
 
 function update(self, dt)
 	self.frame = self.frame + 1
+	gamepad_read(self, dt)
 	if self.match then
 		local began = now()
 		-- (the match is all of the frame: nothing of the viewer's own is drawn in it)
@@ -1461,6 +1545,9 @@ function on_message(self, message_id, message)
 		end
 		if message.x then
 			self.pad.x, self.pad.y = message.x, message.y
+		end
+		if message.touch or message.kick or message.through or (message.x and (message.x ~= 0 or message.y ~= 0)) then
+			self.gp_use = false -- (the glass is the pad in use again, and not a controller)
 		end
 		if self.demo and (message.kick or (message.x and (message.x ~= 0 or message.y ~= 0))) then
 			take_over(self)

@@ -32,6 +32,39 @@
 -- window says, and has it as it goes past him there in his stride (the
 -- sim judged it on just that run: race.run_meet); once the ball has gone
 -- past the point he goes for it as for any loose ball (the earliest point).
+-- IN HIS STRIDE (the owner, 12 Dec 2026, of a replay note: "It felt weird
+-- here that he had to turn to face the ball to control it and then straight
+-- back again the way he was facing and running. I'd prefer it if he just
+-- carried on running in same direction and takes the ball"): in that replay
+-- the hardest ball there is still got to its point 10 ticks after its man,
+-- who pulled up there, overran it as he stopped, was sent back at it and so
+-- had turned to the ball as it came. With brain_a.run_stride 1 the man a
+-- through ball is for never waits for it where the ball is the quicker of
+-- the two: he runs for the point further along the ball's path that he gets
+-- to just as it does, so it comes up
+-- behind him and is his as he runs: at his feet, level with his carry spot
+-- (dribble.lua IT CATCHES HIM UP), so "gets to" is to within
+-- dribble.carry_distance of it, not the gather zone. That point is the first on the path,
+-- from the point it was played to (once the ball is past that: from where
+-- he can first meet it), that he would NOT be early at, after one he would
+-- be; inside the safe window above, and low enough to take. No such point
+-- (he is not early; the ball stops before it catches him; one of theirs
+-- gets to the path first): as it was, but for two things.
+--   * ON ITS PATH AHEAD OF IT: once the ball is past the point it was
+--     played to, a man running ahead of it within reach of its path, the
+--     way it is going, runs on to the far end of the safe window (where the
+--     ball stops, at the latest) rather than turn back to meet it: the
+--     point above may lie a tick beyond the window as the ball slows, and
+--     he is not to turn round for that. He is ahead of it until it is level
+--     with his carry spot: it is not his before then (dribble.lua IT
+--     CATCHES HIM UP), and he is not to check his run as it passes his heels.
+--   * HE WAITS WHERE HE PULLED UP: a man who does wait at the point (the
+--     ball that cannot catch him, through.lua HE CANNOT BE CAUGHT) stays
+--     put while he is within brain_a.wait_band of it. He overruns it by
+--     most of a metre as he stops, which is outside arrive_band: he used
+--     to be sent back at it, overran it again, and so shuffled to and fro
+--     until the ball came. Within wait_band (less than the gather zone) the
+--     ball still comes within his reach.
 -- Otherwise this holds for every loose ball he goes for, a team-mate's pass or not: a
 -- rebound or a robbed ball nobody else can reach is as well taken where it
 -- suits him, and the window's safety tests are the same.
@@ -51,7 +84,7 @@ local M = {}
 M.NAME = "go"
 
 local NONE = perceive.NONE
-local floor, ceil = math.floor, math.ceil
+local floor, ceil, sqrt = math.floor, math.ceil, math.sqrt
 
 function M.score(c)
 	if c.P.loose == 1 and c.mind.first == c.p.id then
@@ -150,6 +183,77 @@ function M.decide(c)
 	end
 end
 
+--- IN HIS STRIDE (see the header): the point on the loose ball's path that
+-- player p, the man it was played for, runs on to so that it catches him as
+-- he runs, looked for from `from` ticks on (the path's tick of the point it
+-- was played to; 0 = from where he can first meet it). Returns x, y or nil
+-- (as it was).
+function M.stride(c, p, from)
+	local P, cfg = c.P, c.cfg
+	local on = cfg.run_stride
+	if not (on ~= nil and on >= 1) then
+		return nil
+	end
+	local lo, hi = M.window(c, p)
+	if lo == nil then
+		return nil
+	end
+	local dc = c.state.cfg.dribble
+	local reach, low = dc.gather_radius, dc.gather_height
+	-- (it is his at his feet, level with his carry spot, not from the edge of
+	-- the gather zone behind him: dribble.lua IT CATCHES HIM UP)
+	local feet = dc.carry_distance
+	local now = P.tick - P.t0
+	local first = ceil(lo)
+	if from > first then
+		first = from
+	end
+	local ahead = false
+	local last = floor(hi)
+	for rel = first, last do
+		local k = now + rel
+		if rel > perceive.take_time(P, p, P.tx[k], P.ty[k], feet) then
+			ahead = true -- he would be there before it: he would stand and wait
+		elseif ahead then
+			if P.tz[k] <= low then
+				return P.tx[k], P.ty[k]
+			end
+			return nil
+		end
+	end
+	-- ON ITS PATH AHEAD OF IT (see the header)
+	if from == 0 and last >= first then
+		local b = c.b
+		local sp2 = b.vx * b.vx + b.vy * b.vy
+		local dx, dy = p.x - b.x, p.y - b.y
+		local across = dx * b.vy - dy * b.vx
+		-- (ahead of it until it is at his feet, level with his carry spot: it is
+		-- not his before that. A ball already within his reach is on its way
+		-- past his heels: he is not to stop for it)
+		if (ahead or dx * dx + dy * dy <= reach * reach) and sp2 > 0 and dx * b.vx + dy * b.vy > -feet * sqrt(sp2)
+			and across * across <= reach * reach * sp2 and p.vx * b.vx + p.vy * b.vy > 0 then
+			local k = now + last
+			if P.tz[k] <= low then
+				return P.tx[k], P.ty[k]
+			end
+		end
+	end
+	return nil
+end
+
+-- The loose ball's path's tick (from now) at which it is at, or first past,
+-- the point (x, y) it was played to.
+local function path_tick(P, x, y)
+	local now = P.tick - P.t0
+	for rel = 0, P.tn - now do
+		local k = now + rel
+		if (x - P.tx[k]) * P.tvx[k] + (y - P.ty[k]) * P.tvy[k] <= 0 then
+			return rel
+		end
+	end
+	return P.tn - now
+end
+
 function M.act(c, f)
 	local P, p, mind, i = c.P, c.p, c.mind, c.i
 	local tx, ty = P.mx[p.id], P.my[p.id] -- the earliest point
@@ -182,14 +286,28 @@ function M.act(c, f)
 	-- THE RUN ONTO IT (see the header): the low through ball's man runs for
 	-- the point it was aimed at until the ball has gone past it
 	local fx = c.state.fixture
+	local band_out = c.cfg.arrive_band
 	if P.loose == 1 and fx.pass_aim == 1 and fx.pass_to == p.id and fx.pass_team == c.team then
 		local b = c.b
+		local from = 0
 		if (fx.pass_x - b.x) * b.vx + (fx.pass_y - b.y) * b.vy > 0 then
 			tx, ty = fx.pass_x, fx.pass_y
+			from = path_tick(P, tx, ty)
+			-- HE WAITS WHERE HE PULLED UP (see the header)
+			local wait = c.cfg.wait_band
+			if wait ~= nil and wait > band_out then
+				band_out = wait
+			end
+		end
+		-- IN HIS STRIDE: he is early for it, so he runs on and it catches him
+		local sx, sy = M.stride(c, p, from)
+		if sx ~= nil then
+			tx, ty = sx, sy
+			band_out = c.cfg.arrive_band
 		end
 	end
 	mind.tx[i], mind.ty[i] = tx, ty
-	c.pad.go(f, p, tx, ty, c.cfg.arrive_band, c.cfg.arrive_band)
+	c.pad.go(f, p, tx, ty, c.cfg.arrive_band, band_out)
 end
 
 return M
