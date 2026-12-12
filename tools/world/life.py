@@ -7,7 +7,9 @@ train, boats, fans walking to the ground), in pitch axes, real metres.
   rail   the running lines over L2's square (no sidings).
   river  centre lines of the navigable water over L2's square.
   walks  routes along real streets and footpaths from 300 to 500 m out, spread round the
-         ground, each ending on the edge of the forecourt (stadium.py).
+         ground, each ending on the edge of the forecourt (stadium.py). Where a route runs
+         along a road that has pavements it is moved onto the one on its left (pavements),
+         so the fans the game walks along it are not in the traffic it drives down the road.
 """
 import heapq
 import math
@@ -233,12 +235,84 @@ def walks(scene, near, n_routes=16):
     return routes
 
 
+# roads with pavements (scene.py ROADS: primary, secondary, residential), and how far into
+# the pavement from the kerb a walker goes
+PAVED = ('primary', 'secondary', 'residential')
+PAVE_IN = 0.9
+
+
+def _near_line(pts, p):
+    """How far p is from a polyline (n x 2), and the way of its nearest segment (a unit)"""
+    a, b = pts[:-1], pts[1:]
+    d = b - a
+    l2 = np.maximum((d * d).sum(axis=1), 1e-12)
+    t = np.clip(((p - a) * d).sum(axis=1) / l2, 0, 1)
+    q = a + d * t[:, None]
+    dist = np.hypot(*(p - q).T)
+    k = int(np.argmin(dist))
+    return float(dist[k]), d[k] / math.sqrt(l2[k])
+
+
+def pavements(roads, walks):
+    """Each walk moved onto the pavement on its left where it runs along a road with
+    pavements (roads: life.json's, level 1): a segment is along a road when both its ends are
+    within half the road's width (and a metre) of the road's line, and it runs the same way
+    as the road there. Its corners are mitred; its last point (on the forecourt's edge) stays.
+    roads, walks: life.json's lists, changed in place."""
+    lines = []
+    for r in roads:
+        if r['level'] == 1 and r['class'] in PAVED:
+            pts = np.array(r['pts'], dtype=float).reshape(-1, 2)
+            lines.append((pts, r['width'], pts.min(axis=0) - r['width'], pts.max(axis=0) + r['width']))
+    for w in walks:
+        pts = np.array(w['pts'], dtype=float).reshape(-1, 2)
+        n = len(pts)
+        if n < 2:
+            continue
+        off = np.zeros(n - 1)
+        nrm = np.zeros((n - 1, 2))
+        for k in range(n - 1):
+            a, b = pts[k], pts[k + 1]
+            d = b - a
+            L = math.hypot(*d)
+            if L < 1e-6:
+                continue
+            u = d / L
+            nrm[k] = (-u[1], u[0])  # its left
+            for line, width, lo, hi in lines:
+                if (np.minimum(a, b) > hi).any() or (np.maximum(a, b) < lo).any():
+                    continue
+                da, wa = _near_line(line, a)
+                db, _ = _near_line(line, b)
+                if da <= width / 2 + 1 and db <= width / 2 + 1 and abs(float(u @ wa)) > 0.94:
+                    off[k] = max(off[k], width / 2 + PAVE_IN)
+        out = pts.copy()
+        for i in range(n - 1 if n > 1 else n):  # (the last point stays)
+            segs = [k for k in (i - 1, i) if 0 <= k < n - 1 and off[k] > 0]
+            if not segs:
+                continue
+            if len(segs) == 2:
+                a, b = nrm[segs[0]], nrm[segs[1]]
+                dot = float(a @ b)
+                if dot > -0.5:
+                    m = (a * off[segs[0]] + b * off[segs[1]]) / (1 + dot)
+                    if np.hypot(*m) > 2 * max(off[segs]):
+                        m = m / np.hypot(*m) * 2 * max(off[segs])
+                    out[i] = pts[i] + m
+                    continue
+            k = segs[-1]
+            out[i] = pts[i] + nrm[k] * off[k]
+        w['pts'] = _flat(out)
+    return walks
+
+
 def build(scene, near, frame):
     h1 = MPP[0] * SIZE / 2
     h2 = MPP[1] * SIZE / 2
+    rd = roads(scene, 1, h1, False) + roads(scene, 2, h2, True)
     return {
-        'roads': roads(scene, 1, h1, False) + roads(scene, 2, h2, True),
+        'roads': rd,
         'rail': rail(scene, h2),
         'river': river(scene, h2),
-        'walks': walks(scene, near),
+        'walks': pavements(rd, walks(scene, near)),
     }
