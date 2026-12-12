@@ -468,7 +468,7 @@ local function matching(self, on, about)
 		self.running, self.auto = false, false
 		self.yaw, self.pitch, self.pan_x, self.pan_y = KICK_CAMERA[1], KICK_CAMERA[2], 0, 0
 		game_view(self, true)
-		self.play_zoom, self.zoom_back = self.game_zoom or 1, nil -- (TO THE MATCH comes back to this, until the zoom is changed in play)
+		self.zoom_back = nil
 	end
 end
 
@@ -692,6 +692,15 @@ local function kept(self)
 	end
 end
 
+-- THE DEFAULT ZOOM of a match: what RESET ZOOM (under REPLAY, while the zoom is anything
+-- else) glides back to. The owner, 12 Dec 2026: "can we add a button in the UI to go back to
+-- the default stadium zoom level (which is a setting I want to add later anyway, that
+-- players might set based on their playing environment later in the game)". Until there is
+-- that setting (self.zoom_default) it is the zoom the game opens at: 1.
+local function zoom_default(self)
+	return self.zoom_default or 1
+end
+
 -- tell the buttons what to show, when that has changed
 local function hud(self)
 	if self.still then
@@ -712,9 +721,10 @@ local function hud(self)
 		name = self.note_said -- (how a replay's note went)
 	end
 	local cam = camera_name(self)
-	-- (THE WORLD: TO THE MATCH while the picture is past the whole ground, with what is on the
-	-- screen as a caption, and OpenStreetMap's credit while its pictures are)
-	local beyond = self.match ~= nil and match_mode.beyond(self)
+	-- (RESET ZOOM while a match's zoom is not the default; THE WORLD: what is on the screen
+	-- as a caption, and OpenStreetMap's credit while its pictures are)
+	local beyond = self.match ~= nil and self.game == true and not match_mode.replaying(self)
+		and math.abs(math.log((self.game_zoom or 1) / zoom_default(self))) > 0.01
 	local caption, osm = match_mode.world_caption(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
@@ -740,9 +750,11 @@ end
 
 -- THE WORLD's zoom (main/match_mode.lua, world/zoom.lua): in a match with WORLD on, past the
 -- whole ground a zoom's factor goes further the further out it is (the ground to the globe is
--- 60,000 times), and the zoom the picture was at as it last left the ground is kept, for TO
--- THE MATCH to glide back to (zoom_back). Neither is so with the world off.
-local function zoom(self, k)
+-- 60,000 times). Not so with the world off. A pinch (fingers) is gained by PINCH_GAIN of
+-- what a button or the wheel is: the owner, 12 Dec 2026, "the pinch to zoom seems way too
+-- sensitive" (the rest of what was wrong with it: play/pinch.lua).
+local PINCH_GAIN = 0.5
+local function zoom(self, k, fingers)
 	if self.game then
 		-- (the game's view: between the game's own nearest and furthest)
 		local v = kick.game.view
@@ -750,14 +762,13 @@ local function zoom(self, k)
 		local out = self.match and match_mode.zoom_out(self) or v.zoom_max_m / v.landscape_span_m -- (a match may be seen whole)
 		if self.match then
 			local gain = match_mode.zoom_gain(self, z)
+			if fingers then
+				gain = 1 + (gain - 1) * PINCH_GAIN
+			end
 			if gain ~= 1 then
 				k = k ^ gain
 			end
-			local t = now()
-			if t - (self.zoom_at or -1e9) > 0.4 and z <= match_mode.ground_zoom(self) then
-				self.play_zoom = z -- (a zoom begun inside the ground: where TO THE MATCH comes back to)
-			end
-			self.zoom_at, self.zoom_back = t, nil
+			self.zoom_back = nil -- (a zoom of his own ends RESET ZOOM's glide)
 		end
 		self.game_zoom = math.max(v.zoom_min_m / v.landscape_span_m, math.min(out, z * k))
 		return
@@ -766,7 +777,8 @@ local function zoom(self, k)
 	self.span = math.max(0.5, math.min(self.match and match_mode.free_out() or SPAN_MOST, self.span * k))
 end
 
--- TO THE MATCH: the zoom glided back, in BACK_S, to where it was as the picture last left the ground
+-- RESET ZOOM: the zoom glided back, in BACK_S, to the default (zoom_default)
+local pinch = require("play.pinch")
 local BACK_S = require("world.zoom").BACK_S
 local function zoom_home(self, dt)
 	local b = self.zoom_back
@@ -952,9 +964,9 @@ local function command(self, id, amount, said)
 		end
 		keep(self)
 	elseif id == "to_match" then
-		-- (TO THE MATCH: back from out in the world to where the picture last left the ground)
+		-- (RESET ZOOM: from wherever the zoom is, in the ground or out in the world, to the default)
 		if self.match and self.game then
-			self.zoom_back = { s = 0, from = math.log(self.game_zoom or 1), to = math.log(self.play_zoom or 1) }
+			self.zoom_back = { s = 0, from = math.log(self.game_zoom or 1), to = math.log(zoom_default(self)) }
 		end
 	elseif id == "zoom_in" then
 		zoom(self, 1 / (1 + (amount or 0.12)))
@@ -1100,6 +1112,7 @@ function init(self)
 	-- match still has its 8 ways (fixture.any_way, any_way_cpu: 0), which only tools and tests ask for.
 	self.any = true
 	self.game_zoom = cfg("gz", nil) -- (for tools/shot.mjs: how near the game's view is, 1 = as the game opens)
+	self.fingers = pinch.new()
 	self.follow = cfg("follow", 1) == 1
 	self.widen = 1
 	kick.tune.shooting = cfg("shooting", kick.tune.shooting)
@@ -1647,27 +1660,24 @@ end
 
 function on_input(self, action_id, action)
 	if action_id == hash("multi") and action.touch and #action.touch >= 2 then
-		local a, b = action.touch[1], action.touch[2]
-		local d = math.sqrt((a.screen_x - b.screen_x) ^ 2 + (a.screen_y - b.screen_y) ^ 2)
-		local mx, my = (a.screen_x + b.screen_x) / 2, (a.screen_y + b.screen_y) / 2
-		if self.pinch and d > 1 then
-			-- two fingers: apart or together zooms, moved together slides the view
-			zoom(self, self.pinch / d)
-			if self.game then -- (the game's view does not slide off him)
-				self.pinch, self.pinch_x, self.pinch_y = d, mx, my
-				self.drag = nil
-				return true
-			end
-			local W, H = window.get_size()
+		-- two fingers: apart or together zooms, moved together slides the view. What they
+		-- ask, and when a pinch is a new one that must not zoom at once: play/pinch.lua
+		local W, H = window.get_size()
+		local k, dx, dy = pinch.step(self.fingers, action.touch[1], action.touch[2], math.min(W, H), now())
+		self.pinch = pinch.on(self.fingers) and true or nil
+		self.drag = nil
+		if k ~= 1 then
+			zoom(self, k, true)
+		end
+		if not self.game then -- (the game's view does not slide off him)
 			local span = self.span * (self.widen or 1)
 			local m_per_px = math.max(span / H, 0.8 * span / W) -- (as the render script fits the window)
-			self.pan_x = math.max(-3, math.min(3, self.pan_x + (mx - self.pinch_x) * m_per_px))
-			self.pan_y = math.max(-3, math.min(3, self.pan_y + (my - self.pinch_y) * m_per_px))
+			self.pan_x = math.max(-3, math.min(3, self.pan_x + dx * m_per_px))
+			self.pan_y = math.max(-3, math.min(3, self.pan_y + dy * m_per_px))
 		end
-		self.pinch, self.pinch_x, self.pinch_y = d, mx, my
-		self.drag = nil
 		return true
 	elseif action_id == hash("multi") then
+		pinch.stop(self.fingers)
 		self.pinch = nil
 	end
 	if action_id == hash("touch") then

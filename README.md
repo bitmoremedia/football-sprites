@@ -527,7 +527,11 @@ played by these footballers.
 - The game's view follows the ball as that game's camera does. `ZOOM`
   (or a pinch) goes out until the whole ground is small in the middle of the
   picture, and a replay's free cameras go as far (`ZOOM_OUT_M` in
-  `main/match_mode.lua`; the owner, 12 Dec 2026). A ring on the grass marks the man the pad
+  `main/match_mode.lua`; the owner, 12 Dec 2026). `RESET ZOOM`, under `REPLAY` while the
+  zoom is anything but the default, glides it back to the default (`zoom_default` in
+  `main/main.script`: 1 for now; the owner wants it to be a setting players choose). What
+  two fingers ask of the zoom, and why a new pinch never zooms at once: `play/pinch.lua`.
+  A ring on the grass marks the man the pad
   drives. The name bar has the score and the clock.
 - The pad has that game's second button, `THRU` (the through ball; `C` on a
   keyboard), in the match only: kicking has no through ball.
@@ -1185,6 +1189,7 @@ luajit test/rig_spec.lua                           # the Lua rig against rig.py,
 luajit test/keepy_spec.lua                         # four minutes of keepie-uppies, six sessions: boot, knee and head on the ball, the ball not through his head, nothing under the ground
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
+luajit test/pinch_spec.lua                         # a pinch: fingers settling zoom nothing, a new pinch never jumps, no event zooms by more than half again
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
