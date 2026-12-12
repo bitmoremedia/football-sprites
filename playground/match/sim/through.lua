@@ -157,7 +157,9 @@
 --     When the surest ball's point is further than the hardest ball gets to
 --     (arriving as a tap pass does), it is the furthest point of his run up
 --     the pitch that ball still gets to instead: he is run there (the
---     event's px, py), pulls up, and it comes to him.
+--     event's px, py), pulls up, and it comes to him. When none of his run
+--     ahead of him is in reach, not even where he stands, the surest ball's
+--     point is kept (it was his feet: never a ball ahead of him, 12 Dec 2026).
 --   * HIS AIM: AHEAD OF HIM (funnel.lua's HIS AIM, a person's man only; the
 --     owner, 11 Dec 2026, of a replay note: "Why did this not pass to the
 --     player in the blue circle? The throughball at the end of the move";
@@ -1366,20 +1368,22 @@ local function last_resort()
 			if dist > reach then
 				local dx, dy = q.x - A_bx, q.y - A_by
 				local h2 = reach * reach - dy * dy
-				local run = 0
+				-- (none of his run ahead of him in reach, not even where he stands: the
+				-- point above, ahead of him, is kept. It was his feet, and his own aim
+				-- is never at him, only ahead: test/aim_spec.lua, 12 Dec 2026)
+				local run = -1
 				if h2 > 0 then
 					run = sqrt(h2) - side * dx
 				end
 				if run > froom then
 					run = froom
 				end
-				if run < 0 then
-					run = 0
-				end
-				local x2, y2 = q.x + side * run, q.y
-				local ux2, uy2, dist2 = line_to(x2, y2)
-				if ux2 ~= nil then
-					px, py, ux, uy, dist = x2, y2, ux2, uy2, dist2
+				if run > 0 then
+					local x2, y2 = q.x + side * run, q.y
+					local ux2, uy2, dist2 = line_to(x2, y2)
+					if ux2 ~= nil then
+						px, py, ux, uy, dist = x2, y2, ux2, uy2, dist2
+					end
 				end
 			end
 		end
