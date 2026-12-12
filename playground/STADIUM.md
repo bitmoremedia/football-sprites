@@ -12,6 +12,7 @@ comments at the top of the files below, and is not repeated here. All of this is
 | `play/grounds.lua` | the grounds, as descriptions: stands' shapes (tiers, rows, rise, run), which side has which, whose fans, the corners, the shell. **Start here** |
 | `play/stadium.lua` | builds whichever ground it is given: boards, stands, round corners, the shell, the fans. Pure Lua; its header has THE TWO VIEWS and the sums for the near stand |
 | `main/match_mode.lua` | puts it on the screen (THE STADIUM, ITS TWO VIEWS): what is built at kick-off, what is built behind play, what is drawn |
+| `play/crowd.lua` | what the crowd makes of the match: a shot on its way, a near miss, when they are heard |
 | `render/stadium.*`, `stadium_free.*`, `stadium_shadow.*` | its meshes, colours (44 slots at most) and the shadow on the grass; `stadium.vp` stands the fans up for a goal |
 
 ## To add or change a ground
@@ -147,6 +148,35 @@ celebration)". They have not said what about it.
 - `luajit test/stadium_spec.lua` reads every fan's number back. For a picture:
   `cheer=TICKS` stands everybody as they are that long after a goal (`tools/shot.mjs` only).
 
+## A near miss, and the crowd heard
+
+Asked for by the owner on 12 Dec 2026; built on a branch of its own, **not yet tried by
+them**. "when a player shoots on or near goal some of the crowd at the relevant end of the
+pitch stand up. if it goes in, that then becomes the celebrating scene (with those already
+standing fans then celebrating) but if they miss then those fans slowly sit down", and "a
+cheer when a goal scored and an 'oooh' when we have this near miss moment".
+
+- As a shot is struck, about half of the shooting side's fans behind that goal get up, arms
+  down, within half a second; fewer of them the further along the sides they are, none
+  beyond halfway or so. If it goes in, the celebration takes each from where he is. If not,
+  they stay up 0.7 s and sit down over about 3 s, each at his own moment. Another shot
+  before they are down has them up again.
+- Only the shooting side's fans, as for a goal. After half-time the sides shoot at the other
+  side's fans: those behind the goal then stay sat, and it is the shooting side's nearest
+  along the touchlines who get up. Not said by the owner either way.
+- What counts: `play/crowd.lua` WHAT IS A SHOT, WHAT IS A NEAR MISS (a save, a catch, the
+  woodwork, or just past). A shot a defender stops, or one well wide, has them sit down
+  without a sound. The computer's matches have 16 to 25 shots, half of them goals.
+- The "oooh" is 0.15 s after the miss, as a ball off a post often goes in the next moment.
+  A replay is silent, but for the end of the cheer it cut into.
+- `SOUND` under `MENU` turns both off, and is kept. A phone plays nothing until it is
+  touched, and an iPhone's silent switch silences the page.
+- The recordings are real crowds' (`playground/sounds/CREDITS.md`): the "oooh" may be used
+  only with its maker named. `tools/crowd_sounds.py` cuts them.
+- What it costs: nothing is built again; the meshes are told of it only while somebody is
+  up. 165 KB more to load. Not measured on the owner's devices.
+- `luajit test/crowd_spec.lua` (`-v`: every shot and what they made of it).
+
 ## Known to be wrong, or not done
 
 - **Replay cameras behind a stand.** From LOW at the near goal the real stand hides the
@@ -166,6 +196,7 @@ celebration)". They have not said what about it.
 ```bash
 luajit test/view_spec.lua
 luajit test/stadium_spec.lua
+luajit test/crowd_spec.lua
 tools/playground.sh smoke --config=playground.match=1 --config=playground.human=0 --config=playground.stadium=big   # and four_stands, bowl, small
 tools/playground.sh web --no-serve
 node --experimental-websocket tools/shot.mjs --size 960x540 wide.png "still=1&match=1&human=0&t=200&stadium=big&gz=8.6"

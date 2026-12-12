@@ -33,6 +33,7 @@ local METRE = data.ball.radius / defaults.ball.radius
 local body = require("play.match_pose")
 local net = require("play.net")
 local replay = require("play.replay")
+local crowd = require("play.crowd")
 
 local M = {}
 
@@ -606,6 +607,7 @@ step = function(S)
 
 	body.tick(S)
 	net.tick(S, 1 / M.ticks)
+	crowd.tick(S) -- (what the fans make of it: play/crowd.lua)
 end
 
 --- The goals' nets then, for render/net.vp (play/net.lua)

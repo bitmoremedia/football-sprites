@@ -624,7 +624,7 @@ end
 
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, sound = self.sound, frames = self.frames })
 	end
 end
 
@@ -672,6 +672,9 @@ local function kept(self)
 	if type(was.goal_replays) == "boolean" then
 		self.goal_replays = was.goal_replays
 	end
+	if type(was.sound) == "boolean" then
+		self.sound = was.sound
+	end
 	if (was.frames == 30 or was.frames == 60) and self.frames == 60 then -- (not over a cap asked for in the settings)
 		frames_to(self, was.frames)
 	end
@@ -710,7 +713,7 @@ local function hud(self)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground) .. tostring(self.frames)
 		.. tostring(self.zones) .. tostring(self.funnel)
 		.. self.gamepad.state .. tostring(self.gp_use)
-		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
+		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. tostring(self.sound) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
 		self.shown = key
 		msg.post("/hud#hud", "state", { name = name, camera = cam, auto = self.auto, running = self.running, snap = self.snap,
@@ -719,7 +722,7 @@ local function hud(self)
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground), sharp = sharp_name(self.sharp), frames = self.frames,
 			zones = self.zones == true, funnel = self.funnel == true,
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
-			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
+			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true, sound = self.sound == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil,
 			gamepad = self.gp_use == true, pad_label = gamepad.label(self.gamepad) })
 	end
@@ -757,6 +760,12 @@ local function command(self, id, amount, said)
 		keep(self)
 	elseif id == "goal_replays" then
 		self.goal_replays = not self.goal_replays
+		keep(self)
+	elseif id == "sound" then
+		self.sound = not self.sound
+		if not self.sound then
+			match_mode.hush()
+		end
 		keep(self)
 	elseif id == "rp_live" then
 		replay_over(self)
@@ -1098,6 +1107,7 @@ function init(self)
 	self.crosses = cfg("crosses", 0) == 1
 	self.down = cfg("down", 0) == 1 -- (with about = 1: he shoots at the near goal)
 	self.no_keeper = cfg("no_keeper", 0) == 1 -- (with about = 1: KEEPER: OFF)
+	self.sound = true -- (the crowd is heard: SOUND under MENU)
 	self.replay_last, self.goal_replays = REPLAY_LAST[2], true -- (REPLAY shows the last so many seconds; a goal is shown again by itself)
 	self.zones = cfg("zones", 0) == 1 -- (for testing, ZONES under MENU: the two rings round your man)
 	self.funnel = cfg("funnel", 1) == 1 -- (for testing, FUNNEL under MENU: your man's passing funnel; on as it opens, while it is on trial)
@@ -1271,6 +1281,11 @@ function update(self, dt)
 			-- (a rating up and one down, as MENU's buttons ask for them)
 			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })
 			command(self, "rating", nil, { who = "you", name = "shooting", by = -1 })
+			-- (SOUND off and on again)
+			command(self, "sound")
+			assert(self.sound == false, "SOUND goes off")
+			command(self, "sound")
+			assert(self.sound == true, "and on")
 		end
 		if self.smoke > 0 and self.frame >= self.smoke then
 			print(match_mode.report(self))

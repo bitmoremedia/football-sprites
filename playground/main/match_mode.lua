@@ -20,6 +20,7 @@ local kick = require("play.kick")
 local data = require("doll.rig_data")
 local stadium = require("play.stadium")
 local grounds = require("play.grounds")
+local crowd = require("play.crowd")
 
 local M = {}
 
@@ -300,6 +301,8 @@ local function stadium_on(self, S)
 	for _, url in pairs(FREE) do
 		shown(self, url, false)
 	end
+	-- (a match left with fans on their feet: the meshes are told the next has none)
+	self.stadium_cheered, self.stadium_risen = true, true
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 	msg.post("@render:", "backdrop", { outside = true }) -- (past the grass's model it is the ground beyond the stands, not green)
 end
@@ -478,8 +481,71 @@ local function stadium_cheer(self, S)
 	end
 end
 
+-- THEY STAND FOR A SHOT (play/crowd.lua, render/stadium.vp): some of the shooting side's fans,
+-- by how far each block of them is from the goal shot at (a block has one share for all of it:
+-- worked out corner by corner, a fan could be half up). Each block is told of the goal it is
+-- nearer to; the meshes are told only while somebody is up.
+local rise_v = vmath.vector4(0, 0, 0, 1)
+local function stadium_rise(self, S)
+	local c, st = S.crowd, self.stadium_at
+	local up = c ~= nil and (c[1] ~= nil or c[2] ~= nil)
+	if not st or (not up and not self.stadium_risen) then
+		return
+	end
+	self.stadium_risen = up
+	local _, _, goals_ = match.pitch(S)
+	local tick = S.st.tick
+	for i, b in ipairs(st.chunks) do
+		local x, y = (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2
+		local g = math.abs(y - goals_[1].y) < math.abs(y - goals_[2].y) and 1 or 2
+		local e = c and c[g]
+		rise_v.x, rise_v.y, rise_v.z, rise_v.w = 0, 0, 0, S.k
+		if e then
+			local share = crowd.share(math.sqrt(x * x + (y - goals_[g].y) ^ 2) / S.k)
+			if share > 0 then
+				rise_v.x, rise_v.y, rise_v.z = tick - e.from + 1, e.sat, (e.team - 1) * 2 + share
+			end
+		end
+		go.set(CROWD[i], "rise", rise_v)
+		go.set(MORE[i], "rise", rise_v)
+	end
+end
+
+-- THE CROWD IS HEARD (the owner, 12 Dec 2026: "two for
+-- now: a cheer when a goal scored and an 'oooh' when we have this near miss moment"): after
+-- the ticks played live, whatever play/crowd.lua says was new in them. A replay is silent,
+-- but for what is left of the cheer it cut into. SOUND under MENU (self.sound) is for both.
+-- The recordings, and whose they are: playground/sounds/CREDITS.md.
+M.SOUNDS = { cheer = "/sounds#cheer", ooh = "/sounds#ooh" }
+local function heard(self, S)
+	local c = S.crowd
+	if not c then
+		return
+	end
+	for name, url in pairs(M.SOUNDS) do
+		local at = c[name]
+		if at and at ~= self.sounds_at[name] then
+			self.sounds_at[name] = at
+			if self.sound and not self.fixed_t then
+				sound.stop(url) -- (never two of one at once)
+				sound.play(url, { gain = (self.smoke or 0) > 0 and 0 or 1 })
+			end
+			if (self.smoke or 0) > 0 then
+				print("CROWD heard " .. name .. " at tick " .. at)
+			end
+		end
+	end
+end
+
+--- Both sounds stopped where they are (SOUND: OFF, and the match left)
+function M.hush()
+	for _, url in pairs(M.SOUNDS) do
+		sound.stop(url)
+	end
+end
+
 local function stadium_off(self)
-	self.stadium_cheer, self.stadium_cheered = nil, nil
+	self.stadium_cheer, self.stadium_cheered, self.stadium_risen = nil, nil, nil
 	for _, url in pairs(STADIUM) do
 		msg.post(url, "disable")
 	end
@@ -564,6 +630,7 @@ function M.start(self, opts)
 	stadium_on(self, S)
 	lines(match.lines(S)) -- (the match's pitch on the grass)
 	self.match, self.match_part = S, 1
+	self.sounds_at = {}
 	self.match_cost = { tick = 0, pose = 0, frames = 0, drawn = 0, from = now() }
 	self.cx, self.cy, self.cross_wide = nil, nil, nil
 end
@@ -695,6 +762,7 @@ function M.stop(self)
 	show(self.puppet, true)
 	goals(self, false)
 	stadium_off(self)
+	M.hush()
 	go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	go.set(GROUND, "zones", vmath.vector4(0, 0, 0, 0))
 	go.set(GROUND, "funnel", vmath.vector4(0, 0, 0, 0))
@@ -777,6 +845,7 @@ function M.update(self, dt, tools)
 			self.match_part, n = self.match_part - 1, n + 1
 		end
 		self.match_part = math.min(self.match_part, 1) -- (a long frame is not caught up on)
+		heard(self, S)
 		-- (GOAL REPLAYS: a goal is shown again, by itself, just before the ball is set down)
 		-- (not in a smoke run, which gets on with it; but one that has him shoot checks this too)
 		if self.goal_replays and ((self.smoke or 0) == 0 or self.shot) and replay.due(S, match.goal_wait(S)) then
@@ -874,6 +943,7 @@ function M.update(self, dt, tools)
 		kits(self, S)
 	end
 	stadium_cheer(self, S)
+	stadium_rise(self, S)
 	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
 	stadium_idle(self, S)
 

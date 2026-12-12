@@ -71,7 +71,7 @@ local function copy(v, seen)
 end
 
 -- what play/match.lua keeps of its own to draw the match by
-local VIEW = { "men", "ball", "net", "goals", "crossed" }
+local VIEW = { "men", "ball", "net", "goals", "crossed", "crowd" }
 
 -- the whole of the match as it stands
 local function whole(S)
@@ -416,6 +416,7 @@ function M.open(S, note)
 	end
 	S.st = S.m:state()
 	S.events = {}
+	S.crowd = nil -- (a note does not say how the fans were: they are sat as it begins, play/crowd.lua)
 	T.mx, T.my, T.bits, T.writes, T.goal_at, T.goal_shown = {}, {}, {}, {}, note.goal, true
 	for i = 1, #note.bits do
 		local t = note.key_tick + i

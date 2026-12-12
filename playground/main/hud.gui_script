@@ -295,6 +295,7 @@ local function layout(self, force)
 	if matching or about then
 		ids[#ids + 1] = "replay_last"
 		ids[#ids + 1] = "goal_replays"
+		ids[#ids + 1] = "sound"
 		ids[#ids + 1] = "zones" -- (for testing: the two rings round your man)
 	end
 	if matching or about or kicking then
@@ -403,6 +404,7 @@ function init(self)
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })
 	button(self, "replay_last", "REPLAY: LAST 10 S", { menu = true, matching = true, about = true })
 	button(self, "goal_replays", "GOAL REPLAYS: ON", { menu = true, matching = true, about = true })
+	button(self, "sound", "SOUND: ON", { menu = true, matching = true, about = true }) -- (the crowd: main/match_mode.lua THE CROWD IS HEARD)
 	button(self, "rp_start", "|<", { replay = true })
 	button(self, "rp_back", "-1", { replay = true, hold = true })
 	button(self, "rp_play", "II", { replay = true })
@@ -544,6 +546,7 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.demo.text, "DEMO: " .. (message.demo and message.demo:upper() or "OFF"))
 		gui.set_text(self.by_id.replay_last.text, ("REPLAY: LAST %d S"):format(message.replay_last or 0))
 		gui.set_text(self.by_id.goal_replays.text, message.goal_replays and "GOAL REPLAYS: ON" or "GOAL REPLAYS: OFF")
+		gui.set_text(self.by_id.sound.text, message.sound and "SOUND: ON" or "SOUND: OFF")
 		gui.set_text(self.by_id.rp_play.text, message.rp_paused and ">" or "II")
 		gui.set_text(self.by_id.rp_speed.text, tostring(message.rp_speed or ""))
 		gui.set_text(self.by_id.rp_cam.text, "CAM: " .. tostring(message.camera)) -- (short: the widest, REVERSE, has to fit beside NOTE)

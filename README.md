@@ -1094,6 +1094,10 @@ Decided by the owner on 12 Dec 2026 (asked one by one):
 - The sat fans move a very little, at random, to look alive (the owner's
   ask of 12 Dec 2026): tried by them and merged (`playground/STADIUM.md`,
   "Sat, the fans are alive").
+- A near miss (some fans get up for a shot, and sit down again if it misses)
+  and the first sounds, a cheer and an "oooh" (the owner's ask of 12 Dec 2026):
+  built on the branch `worktree-near-miss`, for them to try
+  (`playground/STADIUM.md`, "A near miss, and the crowd heard").
 - Not for now: the freeze as a goal's replay starts, the freeze zooming
   out early in a match, perspective replay cameras, the computer being too
   good.
@@ -1195,6 +1199,7 @@ luajit test/kick_spec.lua                          # the game's rules for runnin
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/stadium_spec.lua                       # the fans stand for a goal: every fan of every ground, where each corner of him goes when he stands, when he gets up and whose he is, read back as the shader reads it
+luajit test/crowd_spec.lua                         # a near miss: who gets up for a shot and sits down again, every goal cheered, an "oooh" only for a save, the woodwork or just past, a replay the same
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
 luajit test/switch_spec.lua                        # he keeps his defender: a scripted person chasing the ball through six matches, how often control moves twice in a second while they have it, now and as it was (a minute or two)
@@ -1224,6 +1229,7 @@ tools/shot.mjs out.png 'match=1&menu=1&tap=302,306' # the same after a finger's 
 | `tools/pitch_sizes.sh` | pictures of the match on pitches of several sizes |
 | `tools/goal_sizes.sh`, `tools/goal_moment.lua` | pictures of the match's goals at several sizes, and the moments they are taken at |
 | `tools/save_map.sh`, `tools/save_map.lua` | a diagram of where the match's keeper saves shots, at the match's goal and at others: `tools/save_map.sh OUT.png [--rating N] [GOAL[:TALL] ...]` |
+| `playground/play/crowd.lua`, `playground/sounds/`, `tools/crowd_sounds.py` | what the crowd makes of the match, its two sounds and whose they are, and how they were cut |
 | `playground/play/match.lua`, `match_pose.lua` | the match in this world's places, and a footballer's pose from what it says of a man |
 | `playground/main/match_mode.lua` | the match on the screen: 22 of him, the goals, the ring, the camera |
 | `playground/render/goal_frame.glb`, `goal_net.glb` | written by `tools/export_goal.lua`; do not edit |
