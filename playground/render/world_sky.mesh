@@ -1,0 +1,5 @@
+material: "/render/world_sky.material"
+vertices: "/render/world_sky.buffer"
+textures: "/render/world_life.png"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

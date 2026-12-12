@@ -1,0 +1,5 @@
+material: "/render/world_life.material"
+vertices: "/render/world_life.buffer"
+textures: "/render/world_life.png"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"

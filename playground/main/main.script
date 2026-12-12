@@ -80,6 +80,7 @@
 --   grass = stripes   how the grass is mown: stripes, bands, diamonds, checks, diagonal, circles, tartan or plain (pictures)
 --   page = ratings with menu = 1: MENU open on the ratings
 --   t also holds the match at that many seconds in; seed says which match it is
+--   wt = 100   the world's clock held at that many seconds (its moving things, world/life.lua: stills)
 local rig = require("doll.rig")
 local anim = require("doll.anim")
 local puppet = require("doll.puppet")
@@ -1133,6 +1134,7 @@ function init(self)
 	kept(self)
 	self.world_on = cfg("world", self.world_on and 1 or 0) == 1 -- (world = 0 for pictures: as before there was one)
 	require("world.world").asked = cfg("place", nil) -- (place = _test for pictures: that place, not the first there is)
+	require("world.world").clock_at = cfg("wt", nil) -- (wt = SECONDS for pictures: the world's moving things held there)
 	if cfg("grass", nil) then
 		mow(self, cfg("grass", nil))
 	end
@@ -1268,20 +1270,35 @@ local function perf_frame(self, began)
 end
 
 -- The smoke run's look at THE WORLD (main/match_mode.lua, world/world.lua), in the 11 v 11
--- match: on, and in play (inside the ground) not drawn at all; WORLD turns it off and on
--- again; zoomed out past the ground it is drawn, with TO THE MATCH; and that brings the zoom
--- back to where it was.
+-- match: on, and in play (inside the ground) not drawn at all, nor its moving things; WORLD
+-- turns it off and on again; zoomed out to the streets its moving things are drawn; zoomed
+-- out past the ground it is drawn, with TO THE MATCH; and that brings the zoom back to where
+-- it was.
 local function smoke_world(self)
 	local f = self.frame
 	if f == 20 then
 		local on, drawn, held = match_mode.world_state()
 		print(("SMOKE WORLD in play: on=%s drawn=%s held=%s zoom=%.2f"):format(tostring(on), tostring(drawn), held, self.game_zoom or 1))
 		assert(on and not drawn, "the world is on, and not drawn inside the ground")
+		local life_on, shown = match_mode.life_state()
+		print(("SMOKE LIFE in play: on=%s drawn=%d"):format(tostring(life_on), shown))
+		assert(not life_on and shown == 0, "the moving things are off in play")
 		command(self, "world")
 		local off = not self.world_on and not match_mode.world_state()
 		command(self, "world")
 		print(("SMOKE WORLD pressed twice: off=%s then on=%s"):format(tostring(off), tostring(self.world_on and match_mode.world_state())))
 		assert(off and self.world_on, "WORLD turns it off and on")
+	elseif f == 21 then
+		-- (out to the streets: L1 showing whole round the ground)
+		self.smoke_zoom = self.game_zoom or 1
+		self.game_zoom = match_mode.ground_zoom(self) * 3
+	elseif f == 23 then
+		local life_on, shown, n, ms = match_mode.life_state()
+		local L = require("world.world").life()
+		print(("SMOKE LIFE at the streets: zoom=%.2f shows=%.2f,%.2f on=%s drawn=%d of %d, %.3f ms"):format(self.game_zoom, L.shows[1], L.shows[2],
+			tostring(life_on), shown, n, ms))
+		assert(life_on and shown > 0 and n <= require("world.life").CAP, "the moving things are drawn out at the streets")
+		self.game_zoom = self.smoke_zoom
 	elseif f == 24 then
 		self.smoke_zoom = self.game_zoom or 1
 		zoom(self, 40) -- (as a hard pinch would: out past the ground, gained there)

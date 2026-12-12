@@ -26,6 +26,7 @@ local stadium = require("play.stadium")
 local grounds = require("play.grounds")
 local world = require("world.world")
 local zoom = require("world.zoom")
+local life_draw = require("world.life_draw")
 
 local M = {}
 
@@ -273,12 +274,16 @@ end
 -- WORLD under MENU (self.world_on, main/main.script) has it on or off; off, everything is as
 -- it was before there was one. On, and its place in: the match camera's zoom goes on out to
 -- the globe and glides to straight down on the way (world/zoom.lua, and the camera in
--- M.update), and what is too small to see is not drawn (WHAT IS LEFT OUT, below).
+-- M.update), and what is too small to see is not drawn (WHAT IS LEFT OUT, below). The
+-- moving things in it (world/life.lua, drawn by world/life_draw.lua) are given their frame
+-- right after the world's, and only once it is drawn and the streets or the town show: in
+-- play they cost nothing. What they cost is in the world's own figure (COST, play/perf.lua).
 local MAN_M = 2.69 -- a man's height in the match's metres (play/stadium.lua): the fans are as big
 
 local function world_on(self, S)
 	if self.world_on == false or not self.stadium_at then
 		world.stop()
+		life_draw.stop()
 		return
 	end
 	local _, half_w = match.pitch(S)
@@ -439,6 +444,7 @@ local function stadium_off(self)
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
 	msg.post("@render:", "backdrop", { outside = false })
 	world.stop()
+	life_draw.stop()
 	if self then
 		self.world_left = nil
 	end
@@ -528,6 +534,13 @@ end
 -- place in, whether it is drawn this frame, the levels held, its Lua seconds last frame
 function M.world_state()
 	return world.active(), world.life().drawn, world.held(), world.ms
+end
+
+--- The moving things (world/life_draw.lua), for the smoke run: drawn or not, how many drawn,
+-- how many there are, and their Lua ms the last frame
+function M.life_state()
+	local on, shown, n = life_draw.state()
+	return on, shown, n, life_draw.ms * 1000
 end
 
 --- ... and the free camera (a replay's too), as the viewer's span: as far as the game's view
@@ -903,9 +916,10 @@ function M.update(self, dt, tools)
 	end
 	-- the world, now the camera is set, and what it says is too small to draw
 	world.frame(view, span, across, stretch, Wd, H)
-	-- (THE MOVING THINGS, world/life.lua, to come: their update goes here, after the
-	-- world's own, given world.life(): the place, its life.json, to_world, the ground in the
-	-- picture, how much L1 to L3 show, a clock and the kits. Not built yet.)
+	-- THE MOVING THINGS (world/life.lua, world/life_draw.lua), after the world's own, given
+	-- world.life(): the place, its life.json, the ground in the picture, how much L1 to L3
+	-- show, a clock and the kits. Nothing is done in play, where the world is not drawn.
+	life_draw.frame(world.life())
 	local wseen = world.seen()
 	local deep = self.view_deep or 1
 	stadium_blocks(self, game and { cx = ax, cy = ay, hw = half_w, A = deep, H = half_h * deep } or nil, wseen)
@@ -1018,8 +1032,10 @@ function M.update(self, dt, tools)
 	-- what that cost, twice a second
 	local c = self.match_cost
 	c.tick, c.pose, c.frames, c.drawn = c.tick + ticked - began, c.pose + posed - ticked, c.frames + 1, c.drawn + drawn
-	c.world = (c.world or 0) + world.ms
-	c.tick_1, c.pose_1, c.drawn_1, c.world_1 = ticked - began, posed - ticked, drawn, world.ms -- (this frame's: play/perf.lua's)
+	-- (the world's own work: its frame and its moving things')
+	local world_s = world.ms + life_draw.ms
+	c.world = (c.world or 0) + world_s
+	c.tick_1, c.pose_1, c.drawn_1, c.world_1 = ticked - began, posed - ticked, drawn, world_s -- (this frame's: play/perf.lua's)
 	if posed - c.from >= 0.5 then
 		c.tick_ms, c.pose_ms, c.fps, c.men = c.tick / c.frames * 1000, c.pose / c.frames * 1000, c.frames / (posed - c.from), c.drawn / c.frames
 		c.world_ms = c.world / c.frames * 1000

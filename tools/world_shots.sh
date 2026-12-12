@@ -14,6 +14,10 @@
 #   hud      the caption, the OpenStreetMap credit, TO THE MATCH, and MENU with WORLD
 #   off      WORLD: OFF in play and at the whole ground (compare with a build from before the
 #            world: tools/shot.mjs --web that build's page, the same addresses)
+#   life     the moving things (world/life.lua), the world's clock held (wt): the streets at
+#            three zooms, three a second apart, wide enough for the station, the town's dots,
+#            and none in play or at the county; on a phone too. Blow them up to look closely:
+#            they are a pixel of their level each (PLACE=carrow_road: _test has none)
 # The addresses' settings are tools/shot.mjs's, for our stills only (main/main.script has
 # them: world = 0 or 1, place = _test, gz = how far out, ...): the owner is never given one.
 set -euo pipefail
@@ -27,7 +31,7 @@ if [[ "${1:-}" == "--no-build" ]]; then
 	shift
 fi
 parts=("$@")
-((${#parts[@]})) || parts=(ladder phone grounds glide handover replay hud off)
+((${#parts[@]})) || parts=(ladder phone grounds glide handover replay hud off life)
 mkdir -p "$OUT"
 cd "$REPO"
 ((build)) && tools/playground.sh web --no-serve >&2
@@ -100,6 +104,18 @@ for part in "${parts[@]}"; do
 			;;
 		off)
 			shot --size 960x540 "$OUT/off_play.png" "still=1&match=1&human=0&t=30&world=0&gz=1" "$OUT/off_ground.png" "still=1&match=1&human=0&t=30&world=0&gz=8.6"
+			;;
+		life)
+			L="$Q&stadium=big&wt=110"
+			shot --size 960x540 "$OUT/life_gz12.png" "$L&gz=12" "$OUT/life_gz24.png" "$L&gz=24" "$OUT/life_gz40.png" "$L&gz=40" \
+				"$OUT/life_town_gz60.png" "$L&gz=60" "$OUT/life_town_gz104.png" "$L&gz=104" \
+				"$OUT/life_none_play.png" "$L&gz=1" "$OUT/life_none_county.png" "$L&gz=1690"
+			# (the streets, two pixels of the picture to one of its level: crop these and blow them up)
+			shot --size 2880x1620 "$OUT/life_fine_wt110.png" "$Q&stadium=big&gz=36&wt=110" "$OUT/life_fine_wt111.png" "$Q&stadium=big&gz=36&wt=111" \
+				"$OUT/life_fine_wt112.png" "$Q&stadium=big&gz=36&wt=112"
+			# (the station at the top left, a train waiting at wt 110, going out at 150)
+			shot --size 3200x1800 "$OUT/life_station_wt110.png" "$Q&stadium=big&gz=52&wt=110" "$OUT/life_station_wt150.png" "$Q&stadium=big&gz=52&wt=150"
+			shot --size 390x844 --dpr 3 "$OUT/life_phone_gz16.png" "$L&gz=16" "$OUT/life_phone_gz30.png" "$L&gz=30"
 			;;
 		*)
 			echo "world_shots.sh: no part called $part" >&2

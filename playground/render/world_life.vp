@@ -1,0 +1,65 @@
+#version 140
+
+// The moving things in the world beyond the stadium (world/life.lua, world/life_draw.lua): each
+// one picture of render/world_life.png, drawn flat on the ground as one triangle twice its size
+// (the fragment program leaves out what is past the picture), so that a mover is three
+// vertices and nothing else. All three carry the same numbers; corner says which corner it is.
+// The picture is put on whole pixels of its LEVEL (L1 0.6 m, L2 2.4 m of the real ground),
+// upright in that level's grid, as world/life.lua's ground_box puts it: column c at
+// x = (half - c) across, row r at y = (r - half) along. along is across / k (world/life_draw.lua's
+// grid), so that a picture stretched on the ground with the map stays square on the screen.
+//   position  x, y: the picture's top left corner (pixels of its level); z: its place on the
+//             sheet, x + 1024 y (its own top left, its clear border included)
+//   look      x: w + 128 h + 16384 tint (its size on the sheet, and the colour of its MARK
+//             pixels); y: how much of it shows (0 to 15) + 16 mode + 64 level. mode 0: as
+//             drawn, 1: a shadow of it, 2: a cloud's shadow (its pixels are cloud.x of level
+//             1's, and it is not on the grid: its edge is dithered on it where it is drawn).
+//             level 0 is a cloud's: it shows as much as levels 1 and 2 together.
+// Every number is a whole one under 2^24 (but a cloud's corner), so a float holds it exactly.
+
+in highp vec4 position;
+in highp float corner;
+in highp vec2 look;
+
+uniform vs_uniforms
+{
+    highp mat4 view_proj;
+    highp vec4 across;      // this world's metres a pixel of L1, L2, L3 across the pitch (x); w: half the picture (pixels)
+    highp vec4 along;       // and along it (y)
+    highp vec4 fade;        // how much L1, L2, L3 show
+    highp vec4 cloud;       // x: level 1's pixels a cloud's pixel; y: the dither's cell (level 1's pixels); z: a cloud shadow's darkness
+    mediump vec4 tints[32]; // the colours of MARK pixels (world/life_sheet.lua TINTS; home and away: the sides' shirts)
+};
+
+out highp vec2 var_uv;      // on the sheet, in its pixels
+out highp vec4 var_box;     // the picture on the sheet: x0, y0, x1, y1
+out mediump vec4 var_tint;  // rgb, and a: how much of the mover shows
+out highp vec2 var_pic;     // (a cloud) where this is, in level 1's pixels
+out mediump float var_mode;
+
+void main()
+{
+    highp float sv = floor(position.z / 1024.0);
+    highp vec2 at = vec2(position.z - 1024.0 * sv, sv);
+    highp float tint = floor(look.x / 16384.0);
+    highp float r = look.x - 16384.0 * tint;
+    highp float h = floor(r / 128.0);
+    highp vec2 size = vec2(r - 128.0 * h, h);
+    highp float level = floor(look.y / 64.0);
+    r = look.y - 64.0 * level;
+    highp float mode = floor(r / 16.0);
+    highp float alpha = (r - 16.0 * mode) / 15.0;
+
+    highp vec2 c = corner < 0.5 ? vec2(0.0) : (corner < 1.5 ? vec2(2.0, 0.0) : vec2(0.0, 2.0));
+    var_uv = at + c * size;
+    var_box = vec4(at, at + size);
+    highp vec2 px = c * size * (mode > 1.5 ? cloud.x : 1.0);
+    highp vec2 pic = position.xy + px;
+    var_pic = pic;
+    int l = level < 0.5 ? 0 : int(level) - 1;
+    highp float show = level < 0.5 ? min(1.0, fade.x + fade.y) : fade[l];
+    var_tint = vec4(tints[int(tint)].rgb, alpha * show);
+    var_mode = mode;
+    highp vec2 world = vec2((across.w - pic.x) * across[l], (pic.y - across.w) * along[l]);
+    gl_Position = view_proj * vec4(world, 0.0, 1.0);
+}

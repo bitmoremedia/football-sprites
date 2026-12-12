@@ -2,10 +2,12 @@
 --
 -- Every frame: the grass (one green, and over it the mown squares of render/ground.* while
 -- main/main.script has them switched on); in a match with a stadium, the world beyond it
--- (render/world.*: see THE WORLD below); the figures' shadows flat on the ground, as
--- shade over the grass (doll/shadow.fp); the
+-- (render/world.*: see THE WORLD below) and the moving things on its ground
+-- (render/world_life.*: boats, trains, traffic, fans); the figures' shadows flat on the
+-- ground, as shade over the grass (doll/shadow.fp); the
 -- figures (and in a match the goals' frames), with depth so that their pieces hide one
--- another; the goals' nets over them; then the buttons (the GUI) in window pixels.
+-- another; the goals' nets over them; the world's sky over all of it (cloud shadows, birds,
+-- the airship and its shadow); then the buttons (the GUI) in window pixels.
 --
 -- The world is in metres with z up. The camera is orthographic: main/main.script posts
 -- "camera" with its view matrix and how many metres of the world fill the window's height
@@ -38,6 +40,11 @@ function init(self)
 	self.world_rect, self.world_look = vmath.vector4(), vmath.vector4(0, -1, 0, 1)
 	self.world_hole, self.world_fine, self.world_base = vmath.vector4(), vmath.vector4(0, 0, 1, 0), vmath.vector4(0, 0, 1, 0)
 	self.world_time = 0
+	-- (the moving things, world/life_draw.lua: on the ground, and in the sky; drawn with the
+	-- world's own projection, only while it says they are on)
+	self.world_life = render.predicate({ "world_life" })
+	self.world_sky = render.predicate({ "world_sky" })
+	self.world_proj = vmath.matrix4()
 	self.gui = render.predicate({ "gui" })
 	self.view = vmath.matrix4()
 	self.span = 1.7
@@ -69,6 +76,9 @@ function on_message(self, message_id, message)
 			v = self.world_look
 			v.x, v.y, v.w = message.alpha, message.past, message.star
 		end
+	elseif message_id == hash("world_life") then
+		-- (world/life_draw.lua: its moving things on or off)
+		self.life_on = message.on == true
 	end
 end
 
@@ -98,8 +108,20 @@ local function world_pass(self, w, h, dt)
 	look.z = self.world_time
 	k.look = look
 	local deep = 1 + 2 * spare + 0.01 * (r.far - r.near)
-	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, r.near - deep, r.far + deep))
+	self.world_proj = vmath.matrix4_orthographic(-w, w, -h, h, r.near - deep, r.far + deep)
+	render.set_projection(self.world_proj)
 	render.draw(self.world, self.world_draw)
+	return true
+end
+
+-- the moving things of a predicate (world/life_draw.lua), premultiplied, on the ground (z = 0)
+-- with the world's own projection
+local function life_pass(self, predicate)
+	render.set_projection(self.world_proj)
+	render.enable_state(graphics.STATE_BLEND)
+	render.set_blend_func(graphics.BLEND_FACTOR_ONE, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+	render.draw(predicate)
+	render.disable_state(graphics.STATE_BLEND)
 end
 
 function update(self, dt)
@@ -124,8 +146,12 @@ function update(self, dt)
 	-- (the grass runs a long way off under a low camera: it is not cut off where the figures would be)
 	render.set_projection(vmath.matrix4_orthographic(-w, w, -h, h, -500, 500))
 	render.draw(self.ground)
+	local life = false
 	if self.world_on then
-		world_pass(self, w, h, dt or 0)
+		life = world_pass(self, w, h, dt or 0) and self.life_on
+		if life then
+			life_pass(self, self.world_life)
+		end
 	end
 	-- (the figures and the stands: as far either way as the far corner of the biggest ground is
 	-- from a ball at the other end, seen low from a free camera drawn right back)
@@ -160,6 +186,10 @@ function update(self, dt)
 	render.draw(self.net)
 	render.disable_state(graphics.STATE_BLEND)
 	render.disable_state(graphics.STATE_DEPTH_TEST)
+	-- the world's sky, over the stadium
+	if life then
+		life_pass(self, self.world_sky)
+	end
 
 	-- the buttons, in window pixels
 	render.set_view(vmath.matrix4())

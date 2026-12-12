@@ -21,8 +21,9 @@
 -- Nothing is made a frame: the tables here are kept and their numbers changed, and the
 -- render script is told only when something has changed.
 --
--- THE MOVING THINGS (world/life.lua, to come): M.life() is what they are given, after the
--- world's own frame (main/match_mode.lua has the place for their update).
+-- THE MOVING THINGS (world/life.lua, world/life_draw.lua): M.life() is what they are given,
+-- after the world's own frame (main/match_mode.lua calls their update). M.clock_at holds the
+-- world's clock still, for stills (tools/shot.mjs wt = SECONDS).
 local loader = require("world.loader")
 local zoom = require("world.zoom")
 
@@ -34,6 +35,7 @@ local MESH = "/world#mesh"
 -- M.asked: one asked for by name (tools/shot.mjs place=_test, for stills).
 M.PLACES = { "carrow_road", "_test" }
 M.asked = nil
+M.clock_at = nil -- (for stills: the world's clock held at so many seconds; nil, it runs)
 
 local W = nil -- the world while it is on in a match (nil: none)
 -- (each place's palette, made once and kept: 1 kB, and the mesh holds it between matches)
@@ -47,7 +49,7 @@ local MSG = { on = false, hx = 0, hy = 0, f1 = 0, f2 = 0, f3 = 1, f4 = 0, b1 = 0
 local SENT = { on = false }
 local OFF = { on = false }
 
---- WHAT THE MOVING THINGS ARE GIVEN (world/life.lua, another's, next): kept up to date
+--- WHAT THE MOVING THINGS ARE GIVEN (world/life.lua, life_draw.lua): kept up to date
 -- every frame the world is on, and read, never changed, by them.
 --   place     place.json, as a Lua table (nil until it has arrived)
 --   life      its life.json, as a Lua table: fetched once L1 has arrived (nil until then,
@@ -58,7 +60,8 @@ local OFF = { on = false }
 --   shows     how much each of L1, L2 and L3 shows now (0 to 1): shows[1] .. shows[3]
 --   pixel     this world's metres a screen pixel, on the ground
 --   drawn     whether the world is drawn this frame at all (false in play, inside the ground)
---   clock     seconds since the world began, going on through replays and pauses
+--   clock     seconds since the world began, going on through replays and pauses (or
+--             clock_at, held, for stills)
 --   kits      the two sides' colours: home and away (main/match_mode.lua KITS: shirt,
 --             shorts, ...), for fans walking to the ground
 local LIFE = { rect = { x0 = 0, y0 = 0, x1 = 0, y1 = 0 }, shows = { 0, 0, 0 }, pixel = 1, drawn = false, clock = 0, scale = 1 }
@@ -380,7 +383,7 @@ function M.frame(view, span, across, stretch, Wpx, Hpx)
 	m[5], m[6], m[7], m[8] = view.m10, view.m11, view.m12, view.m13
 	m[9], m[10], m[11], m[12] = view.m20, view.m21, view.m22, view.m23
 	local fw, fh = zoom.frustum(Wpx, Hpx, span, across, stretch)
-	LIFE.clock = began - w.began
+	LIFE.clock = M.clock_at or (began - w.began)
 	if not zoom.ground_rect(m, fw, fh, R) then
 		SEEN.men, SEEN.ball, SEEN.fans, SEEN.fans_fade, SEEN.stadium = true, true, true, 1, true
 		LIFE.drawn = false
