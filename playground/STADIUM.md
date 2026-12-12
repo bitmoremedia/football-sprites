@@ -5,6 +5,9 @@ owner has already decided, and what is known to be wrong. How each part works is
 comments at the top of the files below, and is not repeated here. All of this is on
 `main` (merged 12 Dec 2026).
 
+What is beyond the stands, zoomed out past them (the streets, the town, out to the planet):
+`playground/WORLD.md`.
+
 ## Where things are
 
 | file | what |

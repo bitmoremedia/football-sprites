@@ -1,12 +1,13 @@
 """
 The stadium's own place in the pictures.
 
-The game draws its own 3D stadium over the middle of L1 and L2, in a rectangular hole at
-most the size of FOOTPRINT (the game's largest ground with a margin: keep these numbers).
-Its ground is close to the real one in size but not the same shape, so in L1 and L2
-everything inside the footprint, and inside the real stadium's outline and stands, is
-cleared to a paved forecourt, and a band round it too where the ground is soft. Where the
-cut meets a road it ends with a kerb, at a building with a wall, at water with a quay.
+The game draws its own 3D stadium over the middle of the levels, at every zoom where it can
+be seen, in a rectangular hole at most the size of FOOTPRINT (the game's largest ground
+with a margin: keep these numbers). Its ground is close to the real one in size but not
+the same shape, so in L1 and L2 everything inside the footprint, and inside the real
+stadium's outline and stands, is cleared to a paved forecourt, and a band round it too
+where the ground is soft. Where the cut meets a road it ends with a kerb, at a building
+with a wall, at water with a quay.
 The little things of a match day (turnstiles, a burger van, a programme stall, the
 coaches, bollards, the club shop) stand on the forecourt outside the footprint, where the
 hole never covers them.

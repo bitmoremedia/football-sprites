@@ -9,6 +9,7 @@ in a flat, two-tone retro style. The owner plays it in a browser on a phone and 
 | --- | --- |
 | anything | `README.md`, the part about it (it is long: search it) |
 | the stadium | `playground/STADIUM.md` |
+| the world beyond the stadium | `playground/WORLD.md` |
 | the match's rules, men, ball | the header of the file in `playground/match/sim/`, and `playground/match/SOURCE` (what is this repo's own) |
 | what is drawn in a match | the header of `playground/main/match_mode.lua` |
 | a `MENU` button | `README.md`, "Adding a button to MENU" |

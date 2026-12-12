@@ -10,12 +10,12 @@
 -- its top, the far end); they become this world's by the pitch's width (place).
 --
 -- What is drawn, and the owner's words for it (12 Dec 2026):
---   - "to the planet": the limit of zoom is the globe (12,742 km) on the screen's short
+--   - "Out to the planet": the limit of zoom is the globe (12,742 km) on the screen's short
 --     side, on the map as the screen shows it, with a little to spare (GLOBE_SPARE). With
 --     no world, the limit is today's.
---   - "can we not just keep the stadium in its normal 3d view and just have the rest be 2d
---     around it?" (after trying it on a device: "the weird switch we do between 3d and 2d for
---     the stadium feels off"). This replaced their first answers, a camera that straightened
+--   - After trying it on a device: "the weird switch we do between 3d and sd for the stadium
+--     feels off.... can we not ust keep the stadium in its normal 3d vie wand just have te
+--     rest be 2d around it?" This replaced their first answers, a camera that straightened
 --     to look straight down and a 3D stadium that gave way to a painted one. So:
 --       - the match camera never tips: at every zoom it keeps its VIEW's own angle and
 --         stretch (ONE CAMERA and MAP). Only its aim glides, from the ball to the middle of
@@ -27,11 +27,12 @@
 --       - the 3D stadium is drawn, whole, with its fans, its goals and its grass, for as long
 --         as it can be seen: until the whole ground is under STADIUM_PX screen pixels across.
 --         Past that only the map's own marker for it shows (L5 to L8).
---   - "about half as chunky as the reference: 1 to 3 screen pixels": two levels are read
+--   - "About half as chunky" as the reference, a texel 1 to 3 screen pixels: two levels are read
 --     for a pixel, the one that covers the screen and the finer one inside it, which shows
 --     whole while its pixels are a screen pixel or more (FULL) and fades out by GONE of one,
 --     so nothing shimmers (view). Where a level has nothing (0), and beyond the last: space.
---   - "men and ball are not drawn once smaller than a pixel" (leave): the match plays on.
+--   - men and the ball once smaller than a pixel: "Yes, leave them out" (leave). The match
+--     plays on.
 --
 -- THE MAP'S STRETCH. The game's view draws a metre of ground along the pitch K of a metre up
 -- the screen, where K = sin(how far down it looks) x its stretch (k, from the VIEW: about

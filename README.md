@@ -29,6 +29,7 @@ Everything lands in `models/player/out/`.
 | `playground/` | the footballer, and the match, live in the engine (below) |
 | `CLAUDE.md` | where an agent starts: the house rules, what to read, how to test |
 | `playground/STADIUM.md` | the stadium round the match: where it is, how to add a ground, what is decided, what is wrong |
+| `playground/WORLD.md` | the world beyond the stadium, out to the planet: how it works, how to build a place, what is decided, what it costs, what is wrong |
 
 ## The model
 
@@ -527,7 +528,9 @@ played by these footballers.
 - The game's view follows the ball as that game's camera does. `ZOOM`
   (or a pinch) goes out until the whole ground is small in the middle of the
   picture, and a replay's free cameras go as far (`ZOOM_OUT_M` in
-  `main/match_mode.lua`; the owner, 12 Dec 2026). `RESET ZOOM`, under `REPLAY` while the
+  `main/match_mode.lua`; the owner, 12 Dec 2026). With `WORLD` on it goes on
+  past the stands, over the town round the ground, out to the planet
+  (`playground/WORLD.md`). `RESET ZOOM`, under `REPLAY` while the
   zoom is anything but the default, glides it back to the default (`zoom_default` in
   `main/main.script`: 1 for now; the owner wants it to be a setting players choose). What
   two fingers ask of the zoom, and why a new pinch never zooms at once: `play/pinch.lua`.
@@ -1052,6 +1055,13 @@ BOWL, SMALL and BIG. Each is a short description in `playground/play/grounds.lua
 `playground/play/stadium.lua` builds it. Before changing anything there read
 `playground/STADIUM.md`.
 
+**The world beyond the stadium** (`WORLD` under `MENU`; branch `world-beyond`, not yet
+merged). Zoomed out past the stands, the match goes on out over the real streets round
+Carrow Road, Norwich, to the whole Earth: eight levels of map painted from OpenStreetMap
+and Natural Earth, fetched as the zoom comes near them, with the 3D stadium standing in
+them and cars, fans, trains, boats and birds moving in the streets. Before changing
+anything there read `playground/WORLD.md`.
+
 What it does not do yet: the kick is two poses, not kicking's leg to the ball
 (that is tied to its one-player rules); and the footballer is drawn 2.69 of
 the match's metres tall, where the match takes an outfield man for 2.4 m (a
@@ -1164,6 +1174,15 @@ Offered, not asked for (so nobody researches them twice):
 - A lofted through ball for a runner too far away for a rolling one.
 - A perspective camera for replays.
 
+The world beyond the stadium (branch `world-beyond`, `playground/WORLD.md`):
+
+- The owner has not yet tried the version that keeps the stadium 3D at every
+  zoom (their own ask, after trying the first), nor reported what it costs on
+  their phone and iPad (`COST` under `MENU`, `notes/perf.log`). Its merge
+  waits on that.
+- The default zoom, which `RESET ZOOM` glides back to, is to become a setting
+  players choose (the owner, 12 Dec 2026): not built, 1 for now.
+
 ### Adding a button to MENU
 
 Four places, and the smoke run. Miss the third and the button works but its
@@ -1190,6 +1209,10 @@ luajit test/keepy_spec.lua                         # four minutes of keepie-uppi
 luajit test/kick_spec.lua                          # the game's rules for running, dribbling and kicking, the boot on the ball at the strike, minutes of running about with nothing that jumps, a rewind drawn the same
 luajit test/view_spec.lua                          # the game's view: the grass a map, him as his camera sees him, a ball at his feet drawn with him
 luajit test/pinch_spec.lua                         # a pinch: fingers settling zoom nothing, a new pinch never jumps, no event zooms by more than half again
+luajit test/world_spec.lua                         # the world beyond the stadium's zoom, play to the globe on phone and iPad windows in both VIEWs: the camera never tips, the map true-shaped, no jumps, at most four levels held, every ground inside the forecourt
+luajit test/life_spec.lua                          # the world's moving things over Carrow Road's life.json: on their roads, rails, river and walks, on whole pixels, the same seed the same picture, no memory used up
+.venv/bin/python tools/world/test_world.py         # a painted place against the contract (tools/world/place.py): turned the right way, levels lining up, colours, paving and marker in the middle (real places only: it fails on _test)
+tools/world_shots.sh OUT                           # stills of the world from play to the globe, to look at (PLACE=carrow_road for the real place)
 luajit test/perf_spec.lua                          # what a frame costs, counted up for notes/perf.log
 luajit test/match/run.lua -q                       # the match's own tests (399 of them, from football-game, and this repo's since: onto_spec, turn_spec, juggle_spec, net_spec): the rules, the ball, the dribble, the keeper, the same seed the same match, and its code pure
 luajit test/aim_spec.lua                           # a pass goes where you point: your man's funnel, who a tap is for, wider with a better passing; real taps and through balls through a match; the computer's men's funnels by their passing
@@ -1234,3 +1257,11 @@ Needs the Defold editor installed (`/Applications/Defold.app`, or set
 `DEFOLD_APP`), `luajit` for the Lua test, and Chrome and Node >= 20.10 for the
 stills. Sculta is only a build tool here: `playground/` holds the generated
 mesh and code written in this repo.
+
+## Credits
+
+- GeoMeshy (MIT), above.
+- The world beyond the stadium's maps: map data (c) OpenStreetMap contributors, under
+  the Open Database Licence (ODbL), shown in the game as "(c) OpenStreetMap
+  contributors" while it is on the screen; and Natural Earth, public domain
+  (`playground/WORLD.md`, "Credits").
