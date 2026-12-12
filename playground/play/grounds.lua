@@ -40,6 +40,12 @@ local M = {}
 -- deeper, and a few more of them (play/stadium.lua has the sums). A shape says its own
 -- (`near`), or it is worked out from the shape by this:
 local NEAR = { rows = 13 / 11, rise = 0.2 / 0.78, run = 1.8 / 1.1 }
+-- A TRY-OUT (branch true-near-end; the owner, 12 Dec 2026: "we kind of lower the height
+-- of the roof part of the stadium on the bottom section, in order to show more of the
+-- crowd. I'd like to see it without that. so as a true 3D view at that angle. just to
+-- see what its like for each stadium"): the near end's stand is built as every other
+-- side's is, its own shape and its own height, and the camera sees what it sees of it.
+M.NEAR_AS_BUILT = true
 
 M.STANDS = {
 	-- one tier, as deep as the spike's four have been
@@ -143,7 +149,7 @@ end
 function M.shape(stand, where)
 	local s = type(stand) == "table" and stand or M.STANDS[stand]
 	assert(s, "no stand called " .. tostring(stand))
-	if where ~= "near" then
+	if where ~= "near" or M.NEAR_AS_BUILT then
 		return s
 	end
 	if s.near then
