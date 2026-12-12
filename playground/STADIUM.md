@@ -55,7 +55,7 @@ home side's goes into `match_mode.ground`.
 
 ## Sat, the fans are alive
 
-On the branch `crowd-alive` until the owner has tried it on a phone and the iPad.
+Tried by the owner and merged 12 Dec 2026 ("this is great please commit and get it merged in to main").
 
 - The owner, 12 Dec 2026: "i want to work on the 'neutral' crowd state now. can we have
   some basic movement at random across the crowd, to make them look alive. need to be
