@@ -302,6 +302,7 @@ local function stadium_on(self, S)
 		shown(self, url, false)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
+	msg.post("@render:", "backdrop", { outside = true }) -- (past the grass's model it is the ground beyond the stands, not green)
 end
 
 -- (the fans' making taken on: for BUDGET, or with `until_` given, until that is true)
@@ -397,6 +398,7 @@ local function stadium_off(self)
 		end
 	end
 	go.set(GROUND, "stadium", vmath.vector4(0, 0, 0, 0))
+	msg.post("@render:", "backdrop", { outside = false })
 end
 
 -- the grass's lines (render/ground.fp): a pitch's, as four of four numbers each

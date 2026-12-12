@@ -15,6 +15,11 @@
 -- (the lighter of the grass's two greens, render/ground.material's grass: behind him where
 -- there is no grass, as in SHOW POSES; web/page.css has it too, round the picture)
 local GRASS = vmath.vector4(0.435, 0.58, 0.29, 1)
+-- (and where a match has a stadium, the ground beyond its stands: render/ground.fp's OUTSIDE.
+-- The grass's model is 240 m square: zoomed right out on a tall phone the picture runs off
+-- its edge, and what was cleared showed there as a strip of plain green past the dark
+-- ground. main/match_mode.lua posts "backdrop" as a stadium is put up and taken down.)
+local OUTSIDE = vmath.vector4(0.24, 0.26, 0.25, 1)
 
 function init(self)
 	self.doll = render.predicate({ "doll" })
@@ -32,6 +37,8 @@ function on_message(self, message_id, message)
 		self.span = message.span
 		self.across = message.across
 		self.stretch = message.stretch or 1
+	elseif message_id == hash("backdrop") then
+		self.outside = message.outside == true
 	end
 end
 
@@ -44,7 +51,7 @@ function update(self)
 	render.set_viewport(0, 0, W, H)
 	render.set_depth_mask(true)
 	render.set_stencil_mask(0xff)
-	render.clear({ [graphics.BUFFER_TYPE_COLOR0_BIT] = GRASS, [graphics.BUFFER_TYPE_DEPTH_BIT] = 1,
+	render.clear({ [graphics.BUFFER_TYPE_COLOR0_BIT] = self.outside and OUTSIDE or GRASS, [graphics.BUFFER_TYPE_DEPTH_BIT] = 1,
 		[graphics.BUFFER_TYPE_STENCIL_BIT] = 0 })
 
 	-- the world
