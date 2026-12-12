@@ -519,8 +519,18 @@ function M.update(self, dt, tools)
 		if to then
 			tx, ty = match.place(S, to, u)
 		end
+		-- (and an orange ring, outside the blue, round the man THRU would go to: looked for a
+		-- few times a second and not every frame, as it is the strike's own search)
+		if self.frame - (self.thru_at or -100) >= 10 then
+			self.thru_at, self.thru_id = self.frame, match.thru_man(S)
+		end
+		local hx, hy = 1e6, 1e6
+		if self.thru_id and owned then
+			hx, hy = match.place(S, self.thru_id, u)
+		end
 		go.set(GROUND, "funnel", vmath.vector4(x, y, reach, math.cos(math.rad(half))))
 		go.set(GROUND, "funnel_to", vmath.vector4(ux, uy, tx, ty))
+		go.set(GROUND, "funnel_thru", vmath.vector4(hx, hy, 0, 0))
 	else
 		go.set(GROUND, "funnel", vmath.vector4(0, 0, 0, 0))
 	end

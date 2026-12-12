@@ -7,6 +7,7 @@
 // to this machine only, opens each address in one headless Chrome, waits until the viewer
 // says it has drawn (main/main.script sets window.playground_ready), and saves the window.
 // CHROME=... picks the browser.
+// SHOT_LOG=1 prints what the page prints.
 //
 // tap=X,Y;X,Y in a query is this tool's own: once the viewer has drawn, a finger taps each of
 // those places in turn (window pixels from the top left) before the picture is taken, as a
@@ -82,6 +83,8 @@ try {
       waiting.delete(m.id);
     } else if (m.method === "Runtime.exceptionThrown") {
       errors.push(m.params.exceptionDetails.text);
+    } else if (m.method === "Runtime.consoleAPICalled" && process.env.SHOT_LOG && m.params.type !== "error") {
+      console.error("page: " + m.params.args.map((a) => a.value).join(" ")); // (SHOT_LOG=1: what the page prints)
     } else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
       errors.push(m.params.args.map((a) => a.value).join(" "));
     }

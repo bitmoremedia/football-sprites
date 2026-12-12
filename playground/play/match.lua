@@ -459,6 +459,18 @@ function M.funnel(S)
 	return S.st.ball.owner == id, dx / d, dy / d, half, range * S.k, to
 end
 
+--- (for testing: FUNNEL) The man your man's THRU would go to now, his id, or nil: nobody, the
+-- ball is not his, or a match with no through ball (CONTROL HIM). The match's own answer
+-- (match/sim/through.lua: THE BALL ALONG HIS LINE), which is not always the tap's man: a
+-- through ball is played into a man's run, so it is who that ball would be along your line for.
+function M.thru_man(S)
+	local id = M.driven(S)
+	if not id or S.about or S.st.ball.owner ~= id then
+		return nil
+	end
+	return S.m:through_look(id)
+end
+
 --- NO KEEPER (opts.no_keeper, M.set_keeper; the match's keeper.active, its own "shooting
 -- practice": at 0 its keeper stands still and the ball passes through him). The kick-about
 -- with its keeper stood down, to see the ball go into the net, or playing again.

@@ -818,6 +818,8 @@ local trig = require("match.sim.trig")
 local world = require("match.sim.world")
 local control = require("match.sim.control")
 local seek = require("match.sim.seek")
+local through = require("match.sim.through")
+local kick = require("match.sim.kick")
 local fixture = require("match.sim.fixture")
 local pitch = require("match.sim.pitch")
 local segments = require("match.sim.segments")
@@ -2673,6 +2675,26 @@ function Match:pass_look(player)
 		return nil
 	end
 	return x, y, player.fx, player.fy, half, range, q and q.id or nil
+end
+
+--- For whoever draws the match: the id of the team-mate a low through ball
+-- by `player` (a player or his id) would be for if he let it go now, the way
+-- he faces (match/sim/through.lua: M.look, the strike's own look), and the
+-- unit way that ball would leave on; or nil: nobody, or a match with no
+-- through ball. Changes nothing of the match.
+function Match:through_look(player)
+	local st = self._state
+	if type(player) ~= "table" then
+		player = st.players[player]
+	end
+	if type(player) ~= "table" or st.cfg.pass == nil or st.cfg.through == nil or st.fixture == nil then
+		return nil
+	end
+	local q, ux, uy = through.look(st, player, kick)
+	if q == nil then
+		return nil
+	end
+	return q.id, ux, uy
 end
 
 ----------------------------------------------------------------------------
