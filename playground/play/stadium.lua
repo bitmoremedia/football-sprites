@@ -59,13 +59,8 @@ M.CORNER = 5            -- a round corner: its front's radius, if the ground doe
 M.CORNER_CUTS = 12      -- how many flat pieces its steps and walls are in round it,
 M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit there
 -- THE SHELL (a ground's shell = "concourse": see shell, below), from a stand's back wall out
-M.DECK = 7.0            -- the concourse's flat top: how wide,
-M.LEDGE = 2.6           -- the lower step round its outside: how wide,
-M.LEDGE_DROP = 0.7      -- and how much lower;
-M.FASCIA = 1.5          -- the face under the ledge's edge: how tall;
-M.RING = 1.7            -- the service ring under that, a dark band: how tall,
-M.RECESS = 1.2          -- and how far back under the ledge it is;
-M.PLINTH = 1.8          -- the base it all stands on: this much further out than the ledge
+M.DECK = 14.0           -- the concourse's flat top: how wide (the owner, 12 Dec 2026: "twice the depth", of 7),
+M.EDGE = 0.8            -- and how much of its outside edge is rounded off
 M.SHELL_PANEL = 9.0     -- how long one panel of it is, seam to seam,
 M.SEAM = 0.14           -- how wide a seam is,
 M.SHELL_CUTS = 12       -- how many flat pieces it is in round a corner,
@@ -91,7 +86,7 @@ M.SLOTS = {
 	"tread", "nose", "riser", "seat", "wall", "clad", -- the terraces, and the cladding on their backs
 	"steel",                                   -- the boards' tops and backs
 	"ad1", "ad2", "ad3",                       -- the boards' adverts besides the sides' colours
-	"deck", "face", "shell", "foot", "slit",   -- the shell: its concourse's tops and its upright faces, its base's top and its face, its service ring
+	"deck", "face", "shell",                   -- the shell: its concourse's top, the ends of its panels, its outside wall
 } -- (render/stadium.fp and stadium.material have room for 44)
 local S = {}
 for i, name in ipairs(M.SLOTS) do
@@ -111,7 +106,7 @@ M.COLOURS = {
 	tread = { 0.30, 0.31, 0.33 }, nose = { 0.30, 0.31, 0.33 }, riser = { 0.26, 0.27, 0.29 }, seat = { 0.30, 0.33, 0.40 }, wall = { 0.62, 0.62, 0.60 }, clad = { 0.36, 0.40, 0.46 },
 	steel = { 0.30, 0.32, 0.34 },
 	ad1 = { 0.98, 0.80, 0.18 }, ad2 = { 0.12, 0.14, 0.16 }, ad3 = { 0.15, 0.62, 0.42 },
-	deck = { 0.74, 0.73, 0.71 }, face = { 0.60, 0.60, 0.59 }, shell = { 0.52, 0.52, 0.52 }, foot = { 0.40, 0.40, 0.42 }, slit = { 0.17, 0.18, 0.20 },
+	deck = { 0.74, 0.73, 0.71 }, face = { 0.60, 0.60, 0.59 }, shell = { 0.52, 0.52, 0.52 },
 }
 
 -- An advert: its board's colour, and the band across its middle
@@ -149,11 +144,13 @@ end
 -- UNDER THE CONCOURSE (a ground with a shell): the back rows of a stand are in its shade,
 -- the fans and the steps they sit on, deepest at the back row and less row by row down
 -- the stand (the owner's picture has the crowd darker towards the back; the owner, 12 Dec
--- 2026: "add a shadow to the crowd to those in the upper tiers"). Of a stand with more
--- tiers than one it is the top tier's rows. A mesh's `dark` says so for what is made into
--- it: a hundred for each step of shade, which is added to the colour slot of every corner
--- (render/stadium.fp takes it off again and darkens by it).
--- back: how many rows are behind this one; rows: how many its tier has.
+-- 2026: "add a shadow to the crowd to those in the upper tiers"). Rows are counted from
+-- the back of the whole stand, through its tiers, so that round a corner where an upper
+-- tier dwindles to nothing the shade goes on down into the tier in front (the owner, 12
+-- Dec 2026: "The shadow needs to follow round the corner too"). A mesh's `dark` says so
+-- for what is made into it: a hundred for each step of shade, which is added to the
+-- colour slot of every corner (render/stadium.fp takes it off again and darkens by it).
+-- back: how many rows are behind this one; rows: how many the stand has.
 local function shade_of(back, rows)
 	local reach = math.min(M.SHADE_ROWS, rows * M.SHADE_PART)
 	return 100 * math.max(0, math.floor(M.SHADE_STEPS * (1 - back / reach) + 0.5))
@@ -444,7 +441,7 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L, shaded)
 		for i = 0, T.rows - 1 do
 			local d0, d1, z = T.d + i * run, T.d + (i + 1) * run, T.z + i * rise
 			local z0 = i == 0 and T.base or z - rise
-			local dark = shaded and ti == #L.tiers and shade_of(T.rows - 1 - i, T.rows) or 0
+			local dark = shaded and shade_of(L.rows - 1 - (T.row0 + i), L.rows) or 0
 			if frame then
 				-- a row's step: its riser and its tread, and its two ends
 				box(frame, f, a0, a1, d0, d1, z0, z, { a0 = S.wall, a1 = S.wall })
@@ -590,15 +587,19 @@ end
 local F = { front = 0, ux = 0, uy = 0, ox = 0, oy = 0, x = 0, y = 0 }
 local HERE = { tiers = {} }
 -- (how deep in the concourse's shade row i of tier t is at a place in a corner, E its
--- shape there: none if a tier behind it has rows there, so that it is not the top tier)
+-- shape there: by how many rows are behind it there, in its own tier and those behind)
 local function shade_at(E, t, i)
-	for u = t + 1, #E.tiers do
-		if E.tiers[u].n >= 0.5 then
-			return 0
+	local rows, back = 0, 0
+	for u, e in ipairs(E.tiers) do
+		local n = e.n >= 0.5 and math.ceil(e.n - 1e-6) or 0
+		rows = rows + n
+		if u == t then
+			back = math.max(0, n - 1 - i)
+		elseif u > t then
+			back = back + n
 		end
 	end
-	local rows = math.max(1, math.ceil(E.tiers[t].n - 1e-6))
-	return shade_of(math.max(0, rows - 1 - i), rows)
+	return shade_of(back, math.max(1, rows))
 end
 
 local function corner(frame, crowd, nb, c, k, pause, shaded)
@@ -702,11 +703,12 @@ end
 
 -- THE SHELL: what the ground looks like from outside, round the backs of its stands (the
 -- owner's picture of 12 Dec 2026, "wrapped concourse"). From a stand's back wall out: the
--- concourse's flat top, level with the top of that wall; a lower ledge round its edge; the
--- face under the ledge; a dark band set back under that (the service ring); and a base
--- that stands further out than all of it, down to the ground. Pale concrete, in panels: a
--- seam across it every so often. Its tops are one colour and its upright faces darker
--- ones of their own, whichever way the light is, so that its steps are always plain.
+-- concourse's wide flat top, level with the top of that wall, and at its outside edge one
+-- wall straight down to the ground, the edge between them rounded off. Pale concrete, in
+-- panels: a seam across it every so often. It is ONE SIMPLE SHAPE: it had a lower ledge
+-- round its edge, a dark service ring under that and a base further out, and the owner (12
+-- Dec 2026): "Lose the different height steps here please. Needs to be a simple shape.
+-- Maybe rounded off if we don't want a sharp edge".
 --
 -- It is ONE RING, right round the ground. Round a round corner it follows the corner
 -- stand's back. Round an open corner it goes round the open square between the two stands'
@@ -728,20 +730,15 @@ end
 local function shell_at(st, o)
 	return st.x + o * st.nx, st.y + o * st.ny
 end
--- (the heights of its lines for a top at h, from the top down: the ledge, the foot of its
--- face, the base's top. A low stand's are closed up, the base never under a metre.)
-local function shell_lines(h, k)
-	local ledge = h - M.LEDGE_DROP * k
-	local base = math.max(math.min(1.0 * k, 0.3 * h), ledge - (M.FASCIA + M.RING) * k)
-	local foot = math.max(base, ledge - M.FASCIA * k)
-	return ledge, foot, base
-end
 -- (pit: an open corner's, with a wall on its inside; ends: its two ends are closed, as a
 -- corner's are, which may stand higher than the stands it joins)
 local function shell(frame, sts, k, pit, ends)
-	local o1, o2 = M.DECK * k, (M.DECK + M.LEDGE) * k
-	local o3, o4 = o2 - M.RECESS * k, o2 + M.PLINTH * k
+	local o1 = M.DECK * k
 	local up = 0.03 * k -- (a seam lies this much proud of what it is on)
+	-- its rounded edge: a quarter of a circle in two flat pieces, from (o0, the top) by
+	-- (om, zm under the top) to (o1, r under the top)
+	local r = M.EDGE * k
+	local o0, om, zm = o1 - r, o1 - r * (1 - math.sin(math.pi / 4)), r * (1 - math.cos(math.pi / 4))
 	-- the panels: which each piece (station i to i + 1) is in, and how high each is
 	local of, high = {}, {}
 	local n = 0
@@ -766,8 +763,10 @@ local function shell(frame, sts, k, pit, ends)
 	for i = 1, #sts - 1 do
 		local A, B = sts[i], sts[i + 1]
 		local nx, ny = A.nx + B.nx, A.ny + B.ny
+		local len = math.sqrt(nx * nx + ny * ny)
+		nx, ny = nx / len, ny / len
 		local h = high[of[i]]
-		local z2, z3, z4 = shell_lines(h, k)
+		local e = math.min(r, h) -- (a shell lower than its edge is round: all edge)
 		-- a piece of it from (oa, za) to (ob, zb) of its cut; w: the way it faces
 		local function piece(slot, oa, ob, za, zb, wx, wy, wz)
 			local x1, y1 = shell_at(A, oa)
@@ -776,14 +775,10 @@ local function shell(frame, sts, k, pit, ends)
 			local x4, y4 = shell_at(A, ob)
 			quad(frame, slot, x1, y1, za, x2, y2, za, x3, y3, zb, x4, y4, zb, wx, wy, wz)
 		end
-		piece(S.deck, 0, o1, h, h, 0, 0, 1)          -- the concourse's top
-		piece(S.face, o1, o1, h, z2, nx, ny, 0)      -- down to the ledge
-		piece(S.deck, o1, o2, z2, z2, 0, 0, 1)       -- the ledge
-		piece(S.face, o2, o2, z2, z3, nx, ny, 0)     -- the face under its edge
-		piece(S.slit, o3, o2, z3, z3, 0, 0, -1)      -- (the underside of the ledge)
-		piece(S.slit, o3, o3, z3, z4, nx, ny, 0)     -- the service ring
-		piece(S.shell, o3, o4, z4, z4, 0, 0, 1)      -- the base's top
-		piece(S.foot, o4, o4, z4, 0, nx, ny, 0)      -- and its face, down to the ground
+		piece(S.deck, 0, o0, h, h, 0, 0, 1)                                       -- the concourse's top
+		piece(S.deck, o0, om, h, h - zm * e / r, nx * 0.38, ny * 0.38, 0.92)      -- its edge, rounded off
+		piece(S.shell, om, o1, h - zm * e / r, h - e, nx * 0.92, ny * 0.92, 0.38)
+		piece(S.shell, o1, o1, h - e, 0, nx, ny, 0)                               -- and its wall, down to the ground
 		if pit then
 			piece(S.wall, 0, 0, 0, h, -nx, -ny, 0)   -- (an open corner: its inside, down to the ground)
 		elseif h - A.h > 1e-6 or h - B.h > 1e-6 then
@@ -793,22 +788,26 @@ local function shell(frame, sts, k, pit, ends)
 	end
 	-- an end of a panel h high, at a station, facing `way` along the ring (1: on, towards
 	-- the next station; -1: back): the whole of its cut. What of it the next panel does
-	-- not hide is the step from one to the other.
+	-- not hide is the upright face from one height to the other.
 	local function cap(st, h, way)
 		local wx, wy = -st.ny * way, st.nx * way
-		local z2, z3, z4 = shell_lines(h, k)
-		local function rect(slot, oa, ob, za, zb)
-			if ob - oa < 1e-6 or zb - za < 1e-6 then
-				return
-			end
-			local x1, y1 = shell_at(st, oa)
-			local x2, y2 = shell_at(st, ob)
-			quad(frame, slot, x1, y1, za, x2, y2, za, x2, y2, zb, x1, y1, zb, wx, wy, 0)
+		local e = math.min(r, h)
+		local function at(o, z)
+			local x, y = shell_at(st, o)
+			return x, y, z
 		end
-		rect(S.face, 0, o1, 0, h)
-		rect(S.face, o1, o3, 0, z2)
-		rect(S.face, o3, o2, z3, z2)
-		rect(S.foot, o3, o4, 0, z4)
+		local function four(oa, za, ob, zb, oc, zc, od, zd)
+			local x1, y1, z1 = at(oa, za)
+			local x2, y2, z2 = at(ob, zb)
+			local x3, y3, z3 = at(oc, zc)
+			local x4, y4, z4 = at(od, zd)
+			quad(frame, S.face, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4, wx, wy, 0)
+		end
+		four(0, 0, o0, 0, o0, h, 0, h)
+		if h - e > 1e-6 then
+			four(o0, 0, o1, 0, o1, h - e, o0, h - e)
+		end
+		four(o0, h - e, o1, h - e, om, h - zm * e / r, o0, h) -- (under its rounded edge)
 	end
 	-- (which way is on along the ring at each station: the stations may go round either way)
 	local function way_on(i)
@@ -835,20 +834,16 @@ local function shell(frame, sts, k, pit, ends)
 		elseif st.seam and i == #sts then
 			h = high[n]
 		end
-		-- a seam, where it is level: a thin dark strip across the tops and down the faces
-		if h and level then
+		-- a seam, where it is level: a thin dark strip across the top and down the wall
+		if h and level and h > r then
 			local tx, ty = -st.ny * w, st.nx * w
-			local z2, z3, z4 = shell_lines(h, k)
 			local function strip(oa, ob, za, zb, wx, wy, wz)
 				local x1, y1 = shell_at(st, oa)
 				local x2, y2 = shell_at(st, ob)
 				quad(frame, S.riser, x1 - tx, y1 - ty, za, x1 + tx, y1 + ty, za, x2 + tx, y2 + ty, zb, x2 - tx, y2 - ty, zb, wx, wy, wz)
 			end
-			strip(0, o1, h + up, h + up, 0, 0, 1)
-			strip(o1, o2, z2 + up, z2 + up, 0, 0, 1)
-			strip(o2 + up, o2 + up, z2, z3, st.nx, st.ny, 0)
-			strip(o3, o4, z4 + up, z4 + up, 0, 0, 1)
-			strip(o4 + up, o4 + up, z4, 0, st.nx, st.ny, 0)
+			strip(0, o0, h + up, h + up, 0, 0, 1)
+			strip(o1 + up, o1 + up, h - r, 0, st.nx, st.ny, 0)
 		end
 	end
 end
@@ -1150,7 +1145,7 @@ function M.build(geom, k, opts)
 				end
 			end
 		end
-		local wide = (M.DECK + M.LEDGE + M.PLINTH) * k
+		local wide = M.DECK * k
 		out_x, out_y = out_x + wide, out_y + wide
 	end
 	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }

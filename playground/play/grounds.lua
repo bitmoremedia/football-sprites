@@ -26,7 +26,7 @@
 --
 --   THE SHELL (a ground's shell): what it looks like from outside, round the backs of its
 --   stands. "concourse": a wide flat concourse behind the back rows, right round the
---   ground and round its corners, round or open, over a dark service ring and a base
+--   ground and round its corners, round or open, with one wall down to the ground
 --   (play/stadium.lua THE SHELL). Left out: each stand's back is a clad wall. Only a ground
 --   with a stand the whole of every side has one.
 --
