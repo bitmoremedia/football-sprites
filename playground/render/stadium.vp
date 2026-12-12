@@ -35,7 +35,7 @@ uniform vs_uniforms
 out highp vec3 var_eye;      // where it is, in camera space (stadium.fp works out its face's turn from it)
 out highp float var_slot;
 
-const float STAND_XY = 1.0;  // (play/stadium.lua STAND_XY, STAND_Z: what the steps of `stand` are of)
+const float STAND_XY = 1.2;  // (play/stadium.lua STAND_XY, STAND_Z: what the steps of `stand` are of)
 const float STAND_Z = 2.0;
 const float BODY = 0.52;     // a match's metres: how far his body rises as he stands (play/stadium.lua, fan: up); more than that is his arms going up
 const float SPREAD = 80.0;   // ticks: from the first of them getting up to the last beginning to (most of them early: the square of his place in the order)

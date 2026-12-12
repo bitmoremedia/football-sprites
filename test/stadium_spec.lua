@@ -87,7 +87,8 @@ for _, entry in ipairs(grounds.ORDER) do
 			n = n + m.n
 		end
 		check(n > 100000 and bad == 0, ("%s: every corner of its %d carries a whole number inside the limits (%d do not)"):format(what, n, bad))
-		check(moved > n * 0.6 and moved < n, ("%s: most corners move when he stands, his shins' do not (%d of %d move)"):format(what, moved, n))
+		-- (his shins stayed where they were until each fan stood in a place of his own in his row: play/stadium.lua WHERE HE STANDS)
+		check(moved > n * 0.9, ("%s: nearly every corner moves when he stands, his feet too (%d of %d move)"):format(what, moved, n))
 		check(far > 0.5 * k and far <= stadium.STAND_XY * k and up > 1.7 * k and up <= stadium.STAND_Z * k,
 			("%s: the furthest a corner goes is %.2f of a match's metre along and %.2f up (his body forward over his feet, his hands above his head)"):format(what, far / k, up / k))
 		check(odd == 0, ("%s: every corner's colour slot is one of the slots under its kind of fan, and a right arm's corner rises with his arms (%d are not)"):format(what, odd))

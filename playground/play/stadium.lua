@@ -72,7 +72,8 @@ M.FRONT = 2.0           -- a stand's front wall, up to its first row
 M.LIFT = 2.6            -- a tier behind another: its first row this much above that one's last, if its shape does not say
 M.TIER_WALL = 0.25      -- how thick a tier's front wall is
 M.PARAPET = 1.1         -- the front wall stands this much above the first row (to his hands)
-M.BACK = 2.4            -- the wall above the back row
+M.BACK = 3.2            -- the wall above the back row: higher than a fan there reaches stood with his arms up (FAN_TOP; it was 2.4, and the owner, 12 Dec 2026:
+                        -- "the fans in the top rows hands go in front of the roof! looks daft. they should be 'under' the roof")
 M.CORNER = 5            -- a round corner: its front's radius, if the ground does not say (corner_radius),
 M.CORNER_CUTS = 12      -- how many flat pieces its steps and walls are in round it,
 M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit there
@@ -188,7 +189,7 @@ end
 -- do"): one bit more, above those six. About half of them have it: those in a pocket of
 -- the stand (`pocket`: patches a few seats across and a few rows deep, about a third of
 -- the seats), and one in five of the rest, at random. The others stand where they are.
-M.STAND_XY = 1.0        -- a match's metres: the furthest a corner moves along the ground,
+M.STAND_XY = 1.2        -- a match's metres: the furthest a corner moves along the ground,
 M.STAND_Z = 2.0         -- and up
 M.FAN_TOP = 3.1         -- how far above his step a fan reaches: his hands, stood with his arms up, as he jumps (a block of fans is in the picture by this)
 local floor = math.floor
@@ -469,9 +470,14 @@ local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
 -- stands his own distance back from there, up to STOOD_BACK (the furthest back is about
 -- where he sat), a little to one side or the other, and stood he is deeper: his body by
 -- STOOD_DEEP each way, his legs and arms with it. Sat, he is as he was.
+-- (That left 28 in a hundred of a touchline stand bare step, in a picture of it, and the
+-- owner, the same day: "the grey lines on the sides are still too much grey". So stood he
+-- is as deep as he is wide, 0.8 m, and his arms lean, each fan's his own way, up to
+-- STOOD_LEAN forward or back at his hands.)
 local STOOD_BACK = 0.4   -- a fan's own metres: how far back from over his feet a fan stands, at the most
 local STOOD_ALONG = 0.12 -- and how far along the row, from one side to the other
-local STOOD_DEEP = 0.11  -- how much deeper his body is each way, stood
+local STOOD_DEEP = 0.2   -- how much deeper his body is each way, stood
+local STOOD_LEAN = 0.22  -- how far forward or back of his shoulders his hands are, at the most
 
 -- Is the seat at x, y (a match's metres, over k) in a pocket of fans who sway (WHO SWAYS)?
 -- Two waves across the ground, each bent by the other, so that the patches are of no one
@@ -521,7 +527,8 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	-- (stood: WHERE HE STANDS. His number for it is drawn after the rest of his)
 	local back, along = rnd() * STOOD_BACK * k, (rnd() - 0.5) * STOOD_ALONG * k
 	local up = 0.52 * k                      -- his body up by his thighs' length
-	local sd, sz = knee + 0.31 * k + back, seat + up -- where his body's middle is, and his seat's height on him
+	local lean = (rnd() - 0.5) * 2 * STOOD_LEAN * k
+	local sd, sz = knee + 0.36 * k + back, seat + up -- where his body's middle is, and his seat's height on him
 	local fwd = cd - sd
 	crowd.q = stood(along * f.ux - fwd * f.ox, along * f.uy - fwd * f.oy, up, k, tail)
 	-- his body, from the seat up to his sloping shoulders (stood: STOOD_DEEP deeper each way)
@@ -538,9 +545,9 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		local LX = lx + along
 		crowd.kind = kind
 		limb(crowd, f, k, tail, legs, lx - 0.17 * k, lx + 0.17 * k, knee, front + 0.05 * k, seat - 0.04 * k, seat + 0.24 * k,
-			LX - 0.17 * k, LX + 0.17 * k, sd - 0.22 * k, sd + 0.22 * k, seat - 0.04 * k, sz)
+			LX - 0.17 * k, LX + 0.17 * k, sd - 0.26 * k, sd + 0.26 * k, seat - 0.04 * k, sz)
 		limb(crowd, f, k, tail, legs, lx - 0.15 * k, lx + 0.15 * k, knee, knee + 0.28 * k, z, seat - 0.04 * k,
-			LX - 0.15 * k, LX + 0.15 * k, sd - 0.2 * k, sd + 0.2 * k, z, seat - 0.04 * k)
+			LX - 0.15 * k, LX + 0.15 * k, sd - 0.23 * k, sd + 0.23 * k, z, seat - 0.04 * k)
 		-- an arm: down his side to the elbow, his forearm along his thigh, his hand on his
 		-- knee (stood: straight up from his shoulder, his forearm above it and a little
 		-- out, his hand above his head)
@@ -548,14 +555,14 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 		local AX = ax + along
 		crowd.kind = kind + (side == 1 and 1000 or 0) -- (his right arm)
 		limb(crowd, f, k, tail, shirt, ax - 0.1 * k, ax + 0.1 * k, cd - 0.12 * k, cd + 0.12 * k, seat + 0.22 * k, seat + 0.62 * k,
-			AX - 0.1 * k, AX + 0.1 * k, sd - 0.16 * k, sd + 0.16 * k, sz + 0.5 * k, sz + 1.0 * k)
+			AX - 0.1 * k, AX + 0.1 * k, sd + 0.25 * lean - 0.19 * k, sd + 0.25 * lean + 0.19 * k, sz + 0.5 * k, sz + 1.0 * k)
 		local fx = a + side * 0.36 * k
 		local ux = AX + side * 0.07 * k
 		limb(crowd, f, k, tail, shirt, fx - 0.11 * k, fx + 0.11 * k, knee + 0.12 * k, cd + 0.12 * k, seat + 0.24 * k, seat + 0.44 * k,
-			ux - 0.11 * k, ux + 0.11 * k, sd - 0.15 * k, sd + 0.15 * k, sz + 1.0 * k, sz + 1.48 * k)
+			ux - 0.11 * k, ux + 0.11 * k, sd + 0.6 * lean - 0.18 * k, sd + 0.6 * lean + 0.18 * k, sz + 1.0 * k, sz + 1.48 * k)
 		local hx = AX + side * 0.12 * k
 		limb(crowd, f, k, tail, skin, fx - 0.1 * k, fx + 0.1 * k, knee - 0.02 * k, knee + 0.12 * k, seat + 0.22 * k, seat + 0.4 * k,
-			hx - 0.1 * k, hx + 0.1 * k, sd - 0.14 * k, sd + 0.14 * k, sz + 1.48 * k, sz + 1.7 * k)
+			hx - 0.1 * k, hx + 0.1 * k, sd + lean - 0.16 * k, sd + lean + 0.16 * k, sz + 1.48 * k, sz + 1.7 * k)
 	end
 	crowd.q, crowd.kind = 0, 0
 end

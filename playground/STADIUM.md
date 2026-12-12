@@ -76,12 +76,20 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   general movement. and punching the air". Nobody turns yet: a corner does not know
   where the middle of its fan is.
 - Each stands in a place of his own in his row: up to 0.4 m back from over his feet, a
-  little to one side, and stood he is deeper (his body 0.76 m, not 0.54). The owner, 12
-  Dec 2026, of the stands along the touchlines: "the side on ones look weird tho. I think
-  we need to stagger where they are standing in their rows slightly as they get up, so
-  there is not the long grey lines between the rows. they also look very thin - could the
-  models be made a bit deeper maybe (from the side)". Sat, a fan is as he was
-  (`play/stadium.lua` WHERE HE STANDS).
+  little to one side; and stood he is as deep as he is wide (0.8 m; sat, 0.47), his arms
+  leaning forward or back, each fan's his own way. The owner, 12 Dec 2026, of the stands
+  along the touchlines: "the side on ones look weird tho. I think we need to stagger
+  where they are standing in their rows slightly as they get up, so there is not the long
+  grey lines between the rows. they also look very thin - could the models be made a bit
+  deeper maybe (from the side)", and of the first go at it: "the grey lines on the sides
+  are still too much grey". In a picture of a touchline stand with everybody up, 19 in a
+  hundred of it is bare step (28 after the first go; a gangway between the tiers is some
+  of it). Sat, a fan is as he was (`play/stadium.lua` WHERE HE STANDS). Not done, if it
+  is still too grey: seats, or a step in the seats' colour.
+- The wall behind the back row is 3.2 m above its step (`M.BACK`; it was 2.4): higher
+  than a fan there reaches with his arms up. The owner, 12 Dec 2026: "the fans in the top
+  rows hands go in front of the roof! looks daft. they should be 'under' the roof". Sat,
+  a band of that wall shows above the back row.
 - The other side's fans stay sat. The owner, 12 Dec 2026: "definitely only the home fans
   react - other fans just stay in their neutral state (which I want to adjust next after
   we have nailed celebration)". Read here as: the fans of the side that scored. When the
