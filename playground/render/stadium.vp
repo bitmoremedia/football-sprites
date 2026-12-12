@@ -9,7 +9,9 @@
 // main/match_mode.lua says in `cheer` how long ago the goal was, in the match's own ticks.
 // Each gets up at his own moment, UP ticks about it, all of them within SPREAD. He stands
 // first and his arms go up afterwards, each fan's after a wait of his own, a few as they
-// stand (a corner's rise above his body's is his arms'). On his feet he sways; one in ten
+// stand (a corner's rise above his body's is his arms'). About half of them sway on their
+// feet, in pockets and here and there (play/stadium.lua WHO SWAYS); the rest stand where
+// they are; one in ten
 // jumps; one in four punches the air with his right fist and leaves the other arm down.
 // When the match goes on they sit down again, each at another moment of his own.
 // (HOW HE CELEBRATES, play/stadium.lua: his kind of 32, and the bit for his right arm, are
@@ -56,7 +58,8 @@ void main()
         float whose = floor(tail / 16.0);
         float order = tail - whose * 16.0;
         float right = mod(kind, 2.0);            // his right arm
-        float k = floor(kind / 2.0);             // which of 32 kinds of fan he is
+        float sways = step(63.5, kind);          // he sways on his feet (play/stadium.lua WHO SWAYS)
+        float k = mod(floor(kind / 2.0), 32.0);  // which of 32 kinds of fan he is
         float his = (cheer.z > 1.5 || abs(cheer.z - whose) < 0.5) ? 1.0 : 0.0;
         float t = cheer.x - 1.0 - order * (SPREAD / 15.0);
         float up = smoothstep(0.0, UP, t);
@@ -74,8 +77,8 @@ void main()
         highp vec3 to = vec3((qx - 32.0) * (STAND_XY / 31.0), (qy - 32.0) * (STAND_XY / 31.0), qz * (STAND_Z / 127.0));
         float body = min(to.z, BODY);          // (as far as his body rises: with it as he stands)
         float share = body / BODY;             // (0 at his feet, 1 from his hips up)
-        // (on his feet he sways, his feet where they are; each at his own rate, so that no two move as one)
-        vec2 sway = vec2(sin(cheer.x * (0.04 + 0.0007 * k) + k * 0.7 + order), sin(cheer.x * (0.033 + 0.0005 * order) + k * 1.3)) * SWAY * share * up;
+        // (on his feet he sways, if he is one who does, his feet where they are; each at his own rate, so that no two move as one)
+        vec2 sway = vec2(sin(cheer.x * (0.04 + 0.0007 * k) + k * 0.7 + order), sin(cheer.x * (0.033 + 0.0005 * order) + k * 1.3)) * SWAY * share * up * sways;
         // (and one in ten jumps)
         float jump = k < 2.5 ? JUMP * abs(sin(cheer.x * (0.055 + 0.003 * order) + order * 2.4)) * up : 0.0;
         p += on * cheer.w * vec3(to.xy * up + sway, body * up + (to.z - body) * arms + jump);

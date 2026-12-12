@@ -183,6 +183,11 @@ end
 -- (when his arms go up after he is on his feet, whether he jumps, whether he punches the
 -- air with one fist and leaves the other arm down, how he sways), and one bit that is set
 -- on his right arm, the one that punches.
+-- WHO SWAYS (the owner, 12 Dec 2026, of all of them swaying: "this is better, but i think
+-- half of the fans should not move side to side at all and just pockets / random fans
+-- do"): one bit more, above those six. About half of them have it: those in a pocket of
+-- the stand (`pocket`: patches a few seats across and a few rows deep, about a third of
+-- the seats), and one in five of the rest, at random. The others stand where they are.
 M.STAND_XY = 0.8        -- a match's metres: the furthest a corner moves along the ground,
 M.STAND_Z = 2.0         -- and up
 M.FAN_TOP = 3.1         -- how far above his step a fan reaches: his hands, stood with his arms up, as he jumps (a block of fans is in the picture by this)
@@ -428,6 +433,14 @@ end
 -- head.
 -- (Sizes in the match's metres.)
 local MUTED = { S.navy, S.olive, S.brown, S.wine, S.denim }
+-- Is the seat at x, y (a match's metres, over k) in a pocket of fans who sway (WHO SWAYS)?
+-- Two waves across the ground, each bent by the other, so that the patches are of no one
+-- shape or size: a few metres across, and about a third of the ground between them.
+local SWAY_LONE = 0.2 -- of those in no pocket, how many sway
+local function pocket(x, y)
+	return math.sin(x * 0.55 + 1.2 * math.sin(y * 0.31)) * math.sin(y * 0.75 + 1.2 * math.sin(x * 0.37) + 1.0) > 0.2
+end
+
 local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	-- (his shirt: mostly his side's colour, so that a stand is plainly theirs)
 	local r = rnd()
@@ -458,6 +471,12 @@ local function fan(crowd, f, a, d0, z, k, rnd, team, run)
 	local tail = (team == "away" and 16 or 0) + math.min(15, math.floor(rnd() * 16))
 	-- (and how he celebrates, of 32 kinds: HOW HE CELEBRATES)
 	local kind = 2000 * math.min(31, math.floor(rnd() * 32))
+	-- (and whether he sways: WHO SWAYS. His number is drawn whether he is in a pocket or not)
+	local lone = rnd() < SWAY_LONE
+	local o = (f.front or 0) + cd
+	if pocket((f.x + a * f.ux + o * f.ox) / k, (f.y + a * f.uy + o * f.oy) / k) or lone then
+		kind = kind + 64000
+	end
 	crowd.kind = kind
 	-- (stood: his body up by his thighs' length and forward to over his feet)
 	local up, fwd = 0.52 * k, cd - (knee + 0.2 * k)

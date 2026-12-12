@@ -46,7 +46,7 @@ for _, entry in ipairs(grounds.ORDER) do
 		local what = name .. ", the " .. view .. " view"
 		local n, bad, high, moved, far, up = 0, 0, 0, 0, 0, 0
 		local order, whose = {}, { [0] = 0, [1] = 0 }
-		local kinds, odd, right, jumpers, punchers = {}, 0, 0, 0, 0
+		local kinds, odd, right, jumpers, punchers, swayers = {}, 0, 0, 0, 0, 0
 		for i = 1, stadium.CHUNKS do
 			local m, c = st.crowd[i], st.chunks[i]
 			local P, Q, C = sinks[i].P, sinks[i].Q, sinks[i].C
@@ -70,10 +70,11 @@ for _, entry in ipairs(grounds.ORDER) do
 				-- (how he celebrates: the thousands of his colour slot, as render/stadium.vp takes them off)
 				local kind = floor(C[j] / 1000)
 				local slot = C[j] - kind * 1000
-				if kind > 63 or slot < 0 or slot >= 44 + 100 * stadium.SHADE_STEPS then
+				if kind > 127 or slot < 0 or slot >= 44 + 100 * stadium.SHADE_STEPS then
 					odd = odd + 1
 				end
-				local r = floor(kind / 2)
+				local r = floor(kind / 2) % 32
+				swayers = swayers + floor(kind / 64)
 				kinds[r] = (kinds[r] or 0) + 1
 				right = right + kind % 2
 				jumpers = jumpers + (r < 3 and 1 or 0)
@@ -97,6 +98,7 @@ for _, entry in ipairs(grounds.ORDER) do
 		check(few * 32 > n * 0.4 and many * 32 < n * 2.2, ("%s: 32 kinds of fan, none rare (%d to %d corners)"):format(what, few, many))
 		check(jumpers > n * 0.04 and jumpers < n * 0.16, ("%s: about one in ten jumps (%.0f in a hundred)"):format(what, 100 * jumpers / n))
 		check(punchers > n * 0.17 and punchers < n * 0.33, ("%s: about one in four punches the air (%.0f in a hundred)"):format(what, 100 * punchers / n))
+		check(swayers > n * 0.38 and swayers < n * 0.6, ("%s: about half of them sway (%.0f in a hundred)"):format(what, 100 * swayers / n))
 		check(right > n * 0.05 and right < n * 0.3, ("%s: a right arm's corners are told from the rest (%.0f in a hundred)"):format(what, 100 * right / n))
 		check(high == 0, ("%s: no fan stood with his arms up, jumping, is above his block's top (%d corners are)"):format(what, high))
 		local least, most = math.huge, 0

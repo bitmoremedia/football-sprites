@@ -59,8 +59,11 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
 
 - From a goal until the kick-off the scoring side's fans get up, each at his own moment
   over about a second. He stands first and his arms go up afterwards, after a wait of his
-  own (one in eight has them going up as he stands). On his feet he sways; about one in
-  ten jumps; about one in four punches the air with one fist and leaves the other arm
+  own (one in eight has them going up as he stands). About half of them sway on their
+  feet, in pockets of the stand and here and there, and the rest stand where they are
+  (the owner, 12 Dec 2026, of all of them swaying: "this is better, but i think half of
+  the fans should not move side to side at all and just pockets / random fans do");
+  about one in ten jumps; about one in four punches the air with one fist and leaves the other arm
   down. When the match goes on they sit down again, each at another moment of his own.
   The owner, 12 Dec 2026, of the first of it (everybody's arms up as they stood,
   everybody jumping): "they should stand first, and then raise their arms - some can
@@ -68,16 +71,21 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   maybe only 10% can do that? if they can slightly turn that could work too? some kind of
   general movement. and punching the air". Nobody turns yet: a corner does not know
   where the middle of its fan is.
-- The other side's fans stay sat: that is this session's choice, not the owner's word
-  (`cheer.z` in `render/stadium.vp` can stand everybody).
+- The other side's fans stay sat. The owner, 12 Dec 2026: "definitely only the home fans
+  react - other fans just stay in their neutral state (which I want to adjust next after
+  we have nailed celebration)". Read here as: the fans of the side that scored. When the
+  away side scores it is the away fans who stand, and the home fans stay sat. If the
+  owner meant that the away fans never stand, `cheer_kept` in `main/match_mode.lua` is
+  where a goal's side is taken. (How they sit, their neutral state, is what the owner
+  wants to change next.)
 - In CONTROL HIM too (the owner, 12 Dec 2026: "they need to to help me test it"): his
   goals are the home side's. They are on their feet 380 ticks (about 3.5 s) at the least,
   however soon the match goes on: the kick-about's wait can be shorter than it takes them
   all to get up and put their arms up.
 - Nothing is built again. Every corner of a fan carries one more number (`stand`): where it
   goes when he is stood, when he gets up, whose fan he is (`play/stadium.lua` THE FANS
-  STAND FOR A GOAL); and which of 32 kinds of fan he is, in the thousands of its colour
-  slot (HOW HE CELEBRATES). The shader moves it. `main/match_mode.lua` tells the fans' meshes how
+  STAND FOR A GOAL); and which of 32 kinds of fan he is, and whether he sways, in the
+  thousands of its colour slot (HOW HE CELEBRATES, WHO SWAYS). The shader moves it. `main/match_mode.lua` tells the fans' meshes how
   many ticks ago the goal was, read off the match's own state, so a replay shows it too.
 - What it costs: 4 bytes more a corner (BIG's fans: about 10 MB more), and the fans take
   about a sixth longer to make (17%, timed without a JIT). Not measured on a device: the
