@@ -116,7 +116,16 @@ end
 -- is finished there and then. Then the rest of each fan (the "unseen" part: what the
 -- match's camera never sees of him), only for a replay's free camera, which draws every
 -- block whole; sent to the screen when the free camera first wants it.
+--
+-- ITS TWO VIEWS (play/stadium.lua THE TWO VIEWS). The match's camera has the ground built
+-- for it: the near end's stand low, its shell set back. A replay's free camera has the
+-- ground as it is. Both are play/stadium.lua's, from the one ground, and they are the
+-- same but at the near end. So for the free camera: the other frame (FREE) is drawn, not
+-- the game's; and of a block at the near end, the game's fans are not drawn and the
+-- ground-as-it-is's are, whole (made into that block's MORE, where another block has the
+-- rest of its fans). They are made after the kick-off with the rest.
 local STADIUM = { frame = "/stadium#frame", shadow = "/stadium#shadow" }
+local FREE = { frame = "/stadium#free", shadow = "/stadium#free_shadow" }
 local CROWD, MORE = {}, {}
 for i = 1, stadium.CHUNKS do
 	CROWD[i] = "/stadium#crowd" .. i
@@ -149,13 +158,13 @@ local function pause()
 	end
 end
 
--- One block of fans, part "seen" or "unseen": counted, then made straight into a buffer of
--- that size
-local function block(g, k, i, part, ground)
+-- One block of fans, part "seen", "unseen" or "whole", of the game's view or the free
+-- camera's: counted, then made straight into a buffer of that size
+local function block(g, k, i, part, ground, view)
 	local blocks = { [i] = true }
-	local n = stadium.build(g, k, { ground = ground, part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
+	local n = stadium.build(g, k, { ground = ground, view = view, part = part, blocks = blocks, sinks = false, pause = pause }).crowd[i].n
 	local buf = buffer.create(math.max(n, 3), STREAMS)
-	stadium.build(g, k, { ground = ground, part = part, blocks = blocks, pause = pause,
+	stadium.build(g, k, { ground = ground, view = view, part = part, blocks = blocks, pause = pause,
 		sinks = { [i] = { P = buffer.get_stream(buf, hash("position")), C = buffer.get_stream(buf, hash("slot")) } } })
 	return buf, n
 end
@@ -228,13 +237,19 @@ local function make_fans(self, g, k, ground)
 		end
 	end
 	c.seen_frames = c.frames
+	-- for the free camera: the rest of each fan; at the near end, the fans of the ground as
+	-- it is, whole; and that ground's frame
 	for i = 1, #st.chunks do
-		local buf, n = block(g, k, i, "unseen", ground)
+		local other = st.two and st.chunks[i].near
+		local buf, n = block(g, k, i, other and "whole" or "unseen", ground, other and "free" or nil)
 		self.stadium_more_bufs[i] = buf
 		c.unseen = c.unseen + n
 		if rush then
 			coroutine.yield()
 		end
+	end
+	if st.two then
+		self.stadium_free = stadium.build(g, k, { ground = ground, view = "free", frame = true, blocks = {}, pause = pause }).frame
 	end
 	print(("STADIUM fans: %d corners in play over %d frames, and %d more for replays by %d frames; at most %.1f ms in a frame"):format(
 		c.seen, c.seen_frames, c.unseen, c.frames, c.most * 1000))
@@ -254,8 +269,9 @@ local function stadium_on(self, S)
 			shown(self, CROWD[i], false)
 			shown(self, MORE[i], false)
 		end
-		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, chunks = st.chunks }
+		self.stadium_key, self.stadium_at = key, { grass = st.grass, stands = st.stands, chunks = st.chunks, two = st.two }
 		self.stadium_ready, self.stadium_more_bufs, self.stadium_more_sent = {}, {}, {}
+		self.stadium_free, self.stadium_free_sent = nil, false
 		self.stadium_cost = { frames = 0, most = 0, seen = 0, unseen = 0 }
 		self.stadium_view = nil
 		local k = S.k
@@ -265,13 +281,19 @@ local function stadium_on(self, S)
 	end
 	local st = self.stadium_at
 	paint(STADIUM.frame)
+	paint(FREE.frame)
 	for i = 1, stadium.CHUNKS do
 		paint(CROWD[i])
 		paint(MORE[i])
 	end
 	go.set(STADIUM.shadow, "thrown", vmath.vector4(puppet.CAST[1], puppet.CAST[2], 0, 0))
+	go.set(FREE.shadow, "thrown", vmath.vector4(puppet.CAST[1], puppet.CAST[2], 0, 0))
+	-- (the game's frame until a free camera is on: stadium_blocks)
 	for _, url in pairs(STADIUM) do
-		msg.post(url, "enable")
+		shown(self, url, true)
+	end
+	for _, url in pairs(FREE) do
+		shown(self, url, false)
 	end
 	go.set(GROUND, "stadium", vmath.vector4(st.grass[1], st.grass[2], st.stands[1], st.stands[2]))
 end
@@ -331,18 +353,34 @@ local function stadium_blocks(self, view)
 		return true
 	end)
 	local whole = not view and self.stadium_job and coroutine.status(self.stadium_job) == "dead"
+	-- (the free camera's ground, where it is another: its frame for the game's, and at the
+	-- near end its fans for the game's)
+	local other = whole == true and st.two and self.stadium_free ~= nil
+	if other and not self.stadium_free_sent then
+		fill(FREE.frame, self.stadium_free)
+		self.stadium_free, self.stadium_free_sent = false, true
+	end
+	for _, url in pairs(STADIUM) do
+		shown(self, url, not other)
+	end
+	for _, url in pairs(FREE) do
+		shown(self, url, other)
+	end
 	for i, c in ipairs(st.chunks) do
 		if whole and not self.stadium_more_sent[i] then
 			resource.set_buffer(go.get(MORE[i], "vertices"), self.stadium_more_bufs[i])
 			self.stadium_more_bufs[i], self.stadium_more_sent[i] = nil, true
 		end
-		shown(self, CROWD[i], ready[i] == true and in_view(view, c))
+		shown(self, CROWD[i], ready[i] == true and in_view(view, c) and not (other and c.near))
 		shown(self, MORE[i], whole == true)
 	end
 end
 
 local function stadium_off(self)
 	for _, url in pairs(STADIUM) do
+		msg.post(url, "disable")
+	end
+	for _, url in pairs(FREE) do
 		msg.post(url, "disable")
 	end
 	if self then

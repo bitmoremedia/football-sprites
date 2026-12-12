@@ -7,6 +7,14 @@ components {
   component: "/render/stadium_shadow.mesh"
 }
 components {
+  id: "free"
+  component: "/render/stadium_free.mesh"
+}
+components {
+  id: "free_shadow"
+  component: "/render/stadium_free_shadow.mesh"
+}
+components {
   id: "crowd1"
   component: "/render/stadium_crowd1.mesh"
 }

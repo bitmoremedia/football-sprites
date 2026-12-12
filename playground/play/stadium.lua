@@ -21,6 +21,22 @@
 -- shadow is thrown on the grass) and `crowd` (the fans, who throw none: theirs would
 -- fall on the stand).
 --
+-- THE TWO VIEWS (opts.view; the owner, 12 Dec 2026: "could we have one model each for the
+-- two modes? a game view (like it is now) and a free camera view, that would show the
+-- real layout ... we would need to keep the two in sync across every stadium we have").
+-- A ground is built one of two ways, both from the one description of it
+-- (play/grounds.lua), so the two cannot come apart:
+--   "game"  for the match's camera, which is behind the near end's stand and above it.
+--           That stand is the low one that shows its fans (play/grounds.lua A STAND SEEN
+--           FROM BEHIND) and its shell stands back from it (THE SHELL, AT THE NEAR END).
+--           True only from that one camera.
+--   "free"  for a replay's free camera, which goes anywhere: the ground as it is. The
+--           near end's stand is the same shape as that stand on any other side, and its
+--           shell is at its back.
+-- Only the near end's stand and the two corners that join it are another way (a block of
+-- theirs has near = true); the rest of the ground is the same in both. A block is the
+-- same stretch of the ground in both, so main/match_mode.lua changes one for the other.
+--
 -- THE FANS IN TWO PARTS. In play the match's camera always looks along -y from above,
 -- so of a fan it only ever sees his top and the side of him turned to +y. Those are the
 -- "seen" part, made as the match starts and drawn all through it. The rest of him (his
@@ -450,6 +466,9 @@ local function stand(frame, crowd, nb, f, a0, a1, k, who, n, pause, L, shaded)
 				box(frame, f, a0, a1, d0, d1, z0, z, { inside = S.riser })
 				box(frame, f, a0, a1, d0, d1, z, z, { top = S.tread })
 				frame.dark = 0
+				if pause then
+					pause()
+				end
 				-- (and the stand under it, down to the ground at its ends)
 				box(frame, f, a0, a1, d0, d1, 0, z0, { a0 = S.wall, a1 = S.wall })
 			end
@@ -610,6 +629,9 @@ local function corner(frame, crowd, nb, c, k, pause, shaded)
 		local N = M.CORNER_CUTS
 		local par = M.PARAPET * k
 		for j = 0, N - 1 do
+			if pause then
+				pause()
+			end
 			-- (the piece between two cuts across it, 1 and 2, and its shape at each)
 			local E1, E2 = shape_at(P, smooth(j / N)), shape_at(P, smooth((j + 1) / N))
 			local t1, t2 = c.th0 + c.dth * j / N, c.th0 + c.dth * (j + 1) / N
@@ -728,7 +750,7 @@ end
 -- and down"). Where it stands higher than the corner stand's back wall, it is walled
 -- above that wall on its inside.
 --
--- AT THE NEAR END IT IS SET BACK (a spike, branch near-shell-set-back; the owner, 12 Dec
+-- AT THE NEAR END IT IS SET BACK, in the game's view (THE TWO VIEWS; the owner, 12 Dec
 -- 2026, of the near stand built as it really is: "that does cut off too much of the
 -- crowd ... adjust the outer stadium so there is no overhang BUT still keep a shadow ...
 -- keep all dimensions the same in terms of thickness and depth of the physical structure
@@ -741,7 +763,8 @@ end
 -- than the stand's back wall: just far enough that the camera sees its top begin where
 -- that wall's top is, and none of the fans is behind it. Between the two is a floor, as
 -- high as the stand's back wall, which that camera never sees. (It is a thing of the one
--- camera: a replay's sees the floor and the shell's inside wall.)
+-- camera, and the owner: "tha looks perfect". The free camera has the ground the other
+-- way, where nothing is set back.)
 --
 -- It is made of STATIONS: places along the inside edge of the concourse's top, each with
 -- which way is out from there (nx, ny), how high the back wall is there (h) and whether a
@@ -920,7 +943,7 @@ local CORNERS = { -- (its name, its side's stand and its end's, and which way it
 	{ "near_left", "left", "near", 1, 1 }, { "near_right", "right", "near", -1, 1 },
 }
 local WHOLE = { 0, 1 }
-function M.sections(ground, X, Y, k)
+function M.sections(ground, X, Y, k, view)
 	local gap = M.GAP * k
 	local sx, sy = X + gap, Y + gap -- (where the stands' fronts are)
 	-- (each side's frame, how far it is to either end of it, and which way along it is
@@ -954,11 +977,13 @@ function M.sections(ground, X, Y, k)
 					return u < share and "away" or fans
 				end
 			end
-			local L = layout(grounds.shape(g.stand, name), k)
+			-- (the near end's: for the free camera, as it is on any other side: THE TWO VIEWS)
+			local L = layout(grounds.shape(g.stand, view == "free" and "far" or name), k)
 			secs[#secs + 1] = { n = n, name = name, f = s.f, a0 = a0, a1 = a1, who = who or fans, L = L, blocks = 1, whole = not g.span }
 			if name == "near" then
 				-- (how high its back row would be, built as on any other side: its shell is that high)
 				secs[#secs].as_built = layout(grounds.shape(g.stand, "far"), k).top
+				secs[#secs].near = true
 			end
 			secs[name] = secs[#secs]
 		end
@@ -980,7 +1005,7 @@ function M.sections(ground, X, Y, k)
 			local P = pair(by.L, at_end.L, k)
 			local corner_ = { n = 4 + n, name = name, kind = "corner", x = cx * (sx - r0), y = cy * (sy - r0), r0 = r0,
 				th0 = cx > 0 and 0 or math.pi, dth = cx * cy * math.pi / 2, P = P,
-				who = ground[c[3]].fans or "home", fans = 0, blocks = 1 }
+				who = ground[c[3]].fans or "home", fans = 0, blocks = 1, near = c[3] == "near" }
 			-- (its shape in the middle of each of STEPS turns of it, for where its fans sit;
 			-- and how far back and how high it reaches at the most)
 			corner_.at, corner_.back, corner_.high = {}, 0, 0
@@ -1003,18 +1028,26 @@ function M.sections(ground, X, Y, k)
 		end
 	end
 	-- the fans' blocks shared among them: one each, then each of the rest to whichever
-	-- has the most fans to a block
-	for _ = #secs + 1, M.CHUNKS do
-		local most
+	-- has the most fans to a block. (The free camera's sections have the blocks the game's
+	-- have, whatever their own fans: a block is the same stretch of the ground in both.)
+	if view == "free" then
+		local game = M.sections(ground, X, Y, k)
 		for _, s in ipairs(secs) do
-			if not most or s.fans / s.blocks > most.fans / most.blocks then
-				most = s
+			s.blocks = game[s.name].blocks
+		end
+	else
+		for _ = #secs + 1, M.CHUNKS do
+			local most
+			for _, s in ipairs(secs) do
+				if not most or s.fans / s.blocks > most.fans / most.blocks then
+					most = s
+				end
 			end
+			if not most then
+				break
+			end
+			most.blocks = most.blocks + 1
 		end
-		if not most then
-			break
-		end
-		most.blocks = most.blocks + 1
 	end
 	local first = 1
 	for _, s in ipairs(secs) do
@@ -1034,18 +1067,21 @@ end
 --           those in the picture need be drawn): crowd[i] is block i's mesh, for each
 --           block asked for
 --   chunks  where each block is: chunks[i] = { x0, x1, y0, y1, top } (as many as the
---           ground has blocks: M.CHUNKS, or none if it has no stand)
+--           ground has blocks: M.CHUNKS, or none if it has no stand); near = true if it
+--           is the near end's, which the free camera has another way (THE TWO VIEWS)
+--   two     whether the ground is another way for the free camera at all
 --   grass   how far out the boards' inside is, to either side (x) and either end (y);
 --           stands, where the stands' fronts are; outer, how far the stands reach
 -- opts (all may be left out):
 --   ground  which ground (play/grounds.lua): its name, or the ground itself (left out:
 --           the default one)
---   part    "seen" (the default: the fans as the match's camera sees them) or "unseen"
---           (the rest of the same fans)
+--   view    "game" (the default) or "free": which of THE TWO VIEWS
+--   part    "seen" (the default: the fans as the match's camera sees them), "unseen"
+--           (the rest of the same fans) or "whole" (both)
 --   frame   true: make the frame too
 --   blocks  which blocks' fans to make: blocks[i] = true (nil: all of them)
---   pause   called after every fan (main/match_mode.lua makes them a little at a time,
---           between frames of play)
+--   pause   called after every fan, and every row of a stand's steps (main/match_mode.lua
+--           makes them a little at a time, between frames of play)
 --   sinks   where each block's corners go: sinks[i] = { P, C } (a mesh's own streams,
 --           written straight into, with no great tables for the garbage collector to go
 --           through while the match is played); or false: only counted
@@ -1053,15 +1089,16 @@ function M.build(geom, k, opts)
 	opts = opts or {}
 	local ground = type(opts.ground) == "table" and opts.ground or grounds.at(opts.ground)
 	local part, sinks = opts.part or "seen", opts.sinks
+	local keep = part ~= "whole" and part or nil
 	local frame = opts.frame and mesh() or nil
 	local crowd = {}
 	for i = 1, M.CHUNKS do
 		if not opts.blocks or opts.blocks[i] then
 			if sinks == false then
-				crowd[i] = mesh(part, false)
+				crowd[i] = mesh(keep, false)
 			else
 				local sink = sinks and sinks[i]
-				crowd[i] = mesh(part, sink and sink.P, sink and sink.C)
+				crowd[i] = mesh(keep, sink and sink.P, sink and sink.C)
 			end
 		end
 	end
@@ -1079,7 +1116,7 @@ function M.build(geom, k, opts)
 	-- end stand's front to the other's (and an end's, from one side stand's front to the
 	-- other's): so at each corner of the ground there is a square that neither is in,
 	-- open, or with a stand round it (corner).
-	local secs, sx, sy = M.sections(ground, X, Y, k)
+	local secs, sx, sy = M.sections(ground, X, Y, k, opts.view)
 	local chunks = {}
 	local out_x, out_y = 0, 0
 	-- (has it a shell: round the backs of all four stands, on a ground that has them all,
@@ -1098,7 +1135,7 @@ function M.build(geom, k, opts)
 			-- (where each of its blocks is: round its curve, from its front to its back)
 			local back = s.back
 			for g = 1, s.blocks do
-				local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = s.high + 2.3 * k }
+				local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = s.high + 2.3 * k, near = s.near }
 				for q = 0, 4 do
 					local th = s.th0 + s.dth * (g - 1 + q / 4) / s.blocks
 					for _, r in ipairs({ s.r0 - M.TIER_WALL * k, s.r0 + back }) do
@@ -1127,7 +1164,7 @@ function M.build(geom, k, opts)
 			any = any or crowd[i] ~= nil
 			-- (where the block is: its corners on the ground, from the stand's front to its back)
 			local b0, b1 = a0 + (a1 - a0) * (g - 1) / s.blocks, a0 + (a1 - a0) * g / s.blocks
-			local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = high }
+			local c = { x0 = math.huge, x1 = -math.huge, y0 = math.huge, y1 = -math.huge, top = high, near = s.near }
 			for _, ad in ipairs({ { b0, 0 }, { b1, 0 }, { b0, L.depth }, { b1, L.depth } }) do
 				local x = ad[1] * f.ux + (f.front + ad[2]) * f.ox
 				local y = ad[1] * f.uy + (f.front + ad[2]) * f.oy
@@ -1162,7 +1199,8 @@ function M.build(geom, k, opts)
 		local wide = M.DECK * k
 		out_x, out_y = out_x + wide, out_y + wide + M.VIEW_UP * (near_high - secs.near.L.top - M.BACK * k)
 	end
-	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }
+	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y },
+		two = secs.near ~= nil }
 end
 
 return M

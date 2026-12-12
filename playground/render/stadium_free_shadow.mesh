@@ -1,0 +1,4 @@
+material: "/render/stadium_shadow.material"
+vertices: "/render/stadium_free.buffer"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"
