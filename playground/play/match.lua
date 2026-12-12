@@ -234,6 +234,33 @@ M.GOAL_KEEPER = { leap_speed_1 = 8.5, leap_speed_10 = 14.4, rise_over = 1.0 }
 -- With a man's body (player.body_radius 0.47) it has to stay under dribble.carry_distance
 -- (0.86), or the ball at his feet is inside him.
 M.BALL = 0.38
+
+-- HOW BIG A MAN IS, and the ball, and his head: A TRY-OUT (MAN, BALL and HEAD under MENU; the
+-- owner, 12 Dec 2026: "I want the main sprite size and the ball to be a bit smaller, with
+-- everything else staying exactly the same", and "i also want to independently try different
+-- head sizes"). Each is a share of what was approved on 10 Dec 2026, and 1, what it opens at,
+-- is that: nothing at all is then written to the match. (M.set_size, and new's man,
+-- ball_times and head.)
+-- MAN: the match's own man. M.BODY are its numbers that are lengths of his body, and each is
+-- that many times what it was: so who a ball meets, who heads it and how far a keeper
+-- reaches go with the man who is seen, the keepers' too. Not his: how fast he runs, strikes,
+-- jumps and dives, the ground a stride covers, and how near a ball must be for him to go to
+-- it or strike it (gather_radius, steer_radius, kick.reach). THE KEEPERS ARE NOT SET AGAIN
+-- for it (GOAL_KEEPER): smaller ones, and a smaller ball, in the same goal let in more.
+-- BALL: the match's ball's radius. The carry spot goes with both: as much nearer him as his
+-- body and the ball are smaller, so the ball is as clear of him as it was.
+-- HEAD: is only drawn (doll/rig.lua HEAD), but for where a ball sits on it in his
+-- keepie-uppies: the match's man has no head, he is one piece from his feet to his top.
+M.BODY = {
+	"player.body_radius", "player.body_height",
+	"keeper.body_radius", "keeper.stand_height", "keeper.carry_height", "keeper.claim_height",
+	"dribble.gather_height", "dribble.juggle_touch", "dribble.juggle_foot_side", "dribble.juggle_knee_z", "dribble.juggle_knee_lead",
+	"dribble.juggle_knee_side", "dribble.juggle_head_lead",
+	"kick.max_contact_height",
+	"head.low", "head.waist", "head.front", "head.over", "head.dive_meet", "head.dive_high", "head.over_high", "head.foot",
+	"fixture.throw_height", "through.cross_meet", "through.cross_low_meet", "sandbox.cross_high",
+}
+local HEAD_M = 0.7 -- m of the match's: his head, from his neck to the top of it (the model's, doll/doll.glb)
 local ACROSS = { "width", "penalty_area_width", "goal_area_width", "penalty_arc_radius", "centre_circle_radius", "corner_arc_radius" }
 local ALONG = { "length", "penalty_area_depth", "goal_area_depth", "penalty_spot" }
 
@@ -299,10 +326,62 @@ M.AS_MATCH = { "pass_speed", "error_base", "error_control" }
 
 
 local step -- (the match on a tick: below)
+
+-- How big the match has its men and its ball now, for the drawing: read off the match's own
+-- settings, so a replay from before a change is drawn at the size it was played at
+local function measure(S)
+	local cfg = S.st.cfg
+	local man, r = cfg.player.body_radius / defaults.player.body_radius, METRE * cfg.ball.radius
+	if r ~= S.r then
+		if S.ball then -- (its bottom is where the match has it)
+			S.ball.z, S.ball.pz = S.ball.z + r - S.r, S.ball.pz + r - S.r
+		end
+		S.r, S.size = r, r / data.ball.radius
+	end
+	if man ~= S.man then
+		local was = S.man
+		S.man = man
+		if was and S.men[1] and S.men[1].body then
+			body.resize(S, was)
+		end
+	end
+end
+
+-- HOW BIG A MAN IS: each of the match's settings that go with those sizes, to write(path,
+-- value). Only what is not so already is written: at 1, 1, 1 from the start, nothing.
+local function sizes(S, man, ball, head, write)
+	local cfg = S.st.cfg
+	local function set(path, v)
+		local section, key = path:match("^(.-)%.(.+)$")
+		local now = cfg[section] and cfg[section][key]
+		if now ~= nil and now ~= v then
+			write(path, v)
+		end
+	end
+	local function was(path)
+		local section, key = path:match("^(.-)%.(.+)$")
+		local own = fixture_defaults[section] and not S.about and fixture_defaults[section][key]
+		return own or (defaults[section] and defaults[section][key])
+	end
+	for _, path in ipairs(M.BODY) do
+		local v = was(path)
+		if v then
+			set(path, v * man)
+		end
+	end
+	set("ball.radius", M.BALL * ball)
+	set("dribble.juggle_head_z", (defaults.dribble.juggle_head_z + HEAD_M * (head - 1)) * man)
+	local nearer = defaults.player.body_radius * (1 - man) + M.BALL * (1 - ball)
+	set("dribble.carry_distance", defaults.dribble.carry_distance - nearer)
+	if S.about then
+		set("sandbox.player_spawn_x", cfg.sandbox.ball_spawn_x - cfg.dribble.carry_distance)
+	end
+end
+
 --- A new match. opts: seed, human (false: the computer plays both sides), home and away
 -- (formations), pitch, long and arc (the pitch's size: M.PITCH, M.LONG, M.ARC), goal and
 -- tall (the goals' size: M.GOAL, M.GOAL_TALL), ratings
--- (as M.ratings()), any and any_cpu (M.ANY_YOU, M.ANY_CPU); about = true for the
+-- (as M.ratings()), man, ball_times and head (HOW BIG A MAN IS: shares, 1), any and any_cpu (M.ANY_YOU, M.ANY_CPU); about = true for the
 -- kick-about instead (seed, ratings, any and the sizes are its too), and with it
 -- crosses = true for the ball crossed in to him, down = true for him to shoot at the near goal
 function M.new(opts)
@@ -361,13 +440,19 @@ function M.new(opts)
 	local S = {
 		m = m, st = st, human = human, about = about,
 		k = METRE, -- this world's length for one of the match's metres
-		r = METRE * st.cfg.ball.radius, -- the match's ball's radius, here
-		size = METRE * st.cfg.ball.radius / data.ball.radius, -- the ball's model is drawn this many times its own size, to be the match's
+		-- (and measure's: r, the match's ball's radius, here; size, how many times its own size the
+		-- ball's model is drawn, to be the match's; man, how many times his own a man is)
 		cut = 3.0, -- m of the match's in one tick that is a jump, not a move (football-game's timing.teleport_m)
 		men = {}, events = {}, goals = 0,
 		frame = {}, inputs = {},
 	}
 	net.new(S)
+	if (opts.man or 1) ~= 1 or (opts.ball_times or 1) ~= 1 or (opts.head or 1) ~= 1 then
+		sizes(S, opts.man or 1, opts.ball_times or 1, opts.head or 1, function(path, v)
+			assert(m:set_tuning(path, v))
+		end)
+	end
+	measure(S)
 	if about and opts.shot then -- (for pictures of a goal: M.demo shoots, and the keeper lets it by)
 		S.shot = opts.shot
 		assert(m:set_tuning("keeper.active", 0))
@@ -397,6 +482,15 @@ local function tune(S, path, value)
 	replay.finish(S)
 	assert(S.m:set_tuning(path, value))
 	replay.wrote(S, path, value)
+end
+
+--- HOW BIG A MAN IS from now on, and the ball, and his head: shares of the approved sizes
+function M.set_size(S, man, ball, head)
+	replay.finish(S)
+	sizes(S, man, ball, head, function(path, v)
+		tune(S, path, v)
+	end)
+	measure(S)
 end
 
 --- ANY WAY from now on: your stick (any) and the computer's men (any_cpu), each true for
@@ -567,6 +661,7 @@ step = function(S)
 	S.events = S.m:step(S.inputs) or S.events
 	st = S.m:state()
 	S.st = st
+	measure(S)
 
 	for _, e in ipairs(S.events) do
 		-- (a foot's kick: a header is not one, and nor is a ball only aimed as the button comes up)

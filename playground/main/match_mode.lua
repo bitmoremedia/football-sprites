@@ -15,6 +15,7 @@
 local match = require("play.match")
 local replay = require("play.replay")
 local puppet = require("doll.puppet")
+local rig = require("doll.rig")
 local gameview = require("play.gameview")
 local kick = require("play.kick")
 local data = require("doll.rig_data")
@@ -556,7 +557,7 @@ function M.start(self, opts)
 		show(c, i <= #S.men)
 	end
 	kits(self, S)
-	puppet.ball_size(self.ball, S.size)
+	self.ball_drawn = nil -- (its size: M.update)
 	-- (the viewer's own footballer is not in it)
 	self.puppet.on = self.puppet.on ~= false
 	show(self.puppet, false)
@@ -575,6 +576,15 @@ function M.ground_to(self, name)
 	M.ground = name
 	if self.match then
 		stadium_on(self, self.match)
+	end
+end
+
+--- The men, the ball and their heads at other sizes (play/match.lua HOW BIG A MAN IS: shares
+-- of the approved ones; MAN, BALL and HEAD under MENU): in the match that is on, if one is
+function M.size_to(self, man, ball, head)
+	rig.head_size(head)
+	if self.match then
+		match.set_size(self.match, man, ball, head)
 	end
 end
 
@@ -630,6 +640,7 @@ function M.replay_note(self)
 		["at"] = ("%.1f s before the replay's end"):format((last - at) / match.ticks / match.SPEED),
 		["replay ticks"] = ("%d to %d"):format(first, last),
 		["score"] = (match.label(S):gsub("%s+", " ")),
+		["sizes"] = ("man %.0f%%, ball %.0f%%, head %.0f%%"):format(S.man * 100, S.st.cfg.ball.radius / match.BALL * 100, rig.HEAD * 100),
 		["ball"] = ("%.1f, %.1f, %.1f m (along, across, up)"):format(b.x, b.y, b.z),
 	}
 	if goal then
@@ -789,6 +800,10 @@ function M.update(self, dt, tools)
 	end
 	local ticked = now()
 	local u, game = self.match_part, self.game
+	if self.ball_drawn ~= S.size then -- (BALL under MENU, or a replay from before it was pressed)
+		self.ball_drawn = S.size
+		puppet.ball_size(self.ball, S.size)
+	end
 	local bx, by, bz, bq = match.ball(S, u) -- (where the match has it, and S.size makes it the match's size)
 	if self.fixed_t then
 		took = match.SPEED / 60 -- (a picture of a moment: as a frame of play has it)
@@ -889,7 +904,7 @@ function M.update(self, dt, tools)
 		show(c, seen)
 		if seen then
 			drawn = drawn + 1
-			puppet.pose(c, match.pose(S, i, u), false)
+			puppet.pose(c, match.pose(S, i, u), false, S.man)
 			puppet.thrown(c, LAID + (1 - LAID) * match.upright(S, i, u))
 			if game and not one then
 				puppet.shape(c, x, y, 0, gameview.depth, gameview.tall, gameview.tilt)
@@ -918,7 +933,7 @@ function M.update(self, dt, tools)
 	local mine = match.driven(S)
 	if mine then
 		local x, y = match.place(S, mine, u)
-		go.set(GROUND, "marker", vmath.vector4(x, y, RING_M * S.k, (RING_M + RING_REACH_M) * S.k))
+		go.set(GROUND, "marker", vmath.vector4(x, y, RING_M * S.k * S.man, (RING_M + RING_REACH_M) * S.k * S.man))
 	else
 		go.set(GROUND, "marker", vmath.vector4(0, 0, 0, 0))
 	end

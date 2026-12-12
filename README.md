@@ -932,6 +932,20 @@ played by these footballers.
   itself with the keeper on his line and men about him, to choose one by
   eye. It builds its pages in a folder of its own, so the page a phone has
   open is not touched.
+- **A TRY-OUT OF SIZES (branch `sizes`, the owner, 12 Dec 2026):** `MAN`, `BALL`
+  and `HEAD` under `MENU` are shares of the approved sizes, each on its own, at
+  once and with no restart, and kept between visits. At 100% all three, which
+  is how it opens, the match is the same to the last bit as without them.
+  `MAN` and `BALL` are the match's own: his body, how high he heads and
+  volleys, the keepers' height, where the ball is carried (`BODY` and "HOW BIG
+  A MAN IS" in `play/match.lua`), and he is drawn that size
+  (`doll/puppet.lua`). Pace, kicks, stride, jumps, and how near a ball he goes
+  to it are not changed, and nor are the pitch, the goals, the stadium or its
+  fans. `HEAD` is only drawn, as the match's man has no head, but for where a
+  ball sits on it in his keepie-uppies. The keepers are not set again for it,
+  so smaller ones let in more. Once sizes are chosen they are to be made the
+  match's own, the keepers set for them, the tests looked at and the buttons
+  taken out. (For our own stills: `size_man`, `size_ball`, `size_head`.)
 - Run headless under plain LuaJIT (the tests, the tools), the match makes
   garbage faster than it is collected: about 110 MB for every 1000 ticks,
   all of it collectable. Anything that ticks a match more than a few

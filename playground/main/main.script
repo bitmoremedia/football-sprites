@@ -458,7 +458,7 @@ local function matching(self, on, about)
 	leave(self)
 	if on then
 		self.seed = self.seed + 1
-		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
+		match_mode.start(self, { about = about == true, crosses = self.crosses, down = self.down, no_keeper = self.no_keeper, net = self.net_pretend, shot = self.shot, ball = self.ball_times, man = self.sizes.man / 100, ball_times = self.sizes.ball / 100, head = self.sizes.head / 100, seed = self.seed, human = self.human, pitch = self.pitch_size, long = self.pitch_long, arc = self.pitch_arc,
 			goal = self.goal_size, tall = self.goal_tall,
 			ratings = self.ratings, any = self.any, any_cpu = self.any_cpu })
 		self.pad = { kick = false, x = 0, y = 0, way = nil, left = false, right = false, up = false, down = false }
@@ -622,9 +622,21 @@ local function ratings_key(ratings)
 	return table.concat(out, ",")
 end
 
+-- THE SIZES (a try-out: play/match.lua HOW BIG A MAN IS): MAN, BALL and HEAD under MENU go
+-- round these, in hundredths of the approved size, and after the last, the first
+local SIZES = {
+	man = { 100, 95, 90, 85, 80, 75, 70 },
+	ball = { 100, 95, 90, 85, 80, 75, 70 },
+	head = { 100, 110, 120, 130, 140, 150, 70, 80, 90 },
+}
+
+local function sizes_to(self)
+	match_mode.size_to(self, self.sizes.man / 100, self.sizes.ball / 100, self.sizes.head / 100)
+end
+
 local function keep(self)
 	if not self.still and self.smoke == 0 then
-		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames })
+		pcall(sys.save, KEPT, { ratings = self.ratings, any = self.any, any_cpu = self.any_cpu, grass = self.grass, ground = match_mode.ground, replay_last = self.replay_last, goal_replays = self.goal_replays, frames = self.frames, sizes = self.sizes })
 	end
 end
 
@@ -665,6 +677,13 @@ local function kept(self)
 	end
 	if type(was.ground) == "string" and grounds.GROUNDS[was.ground] then
 		match_mode.ground = was.ground -- (one taken out of play/grounds.lua since: the default)
+	end
+	for what, sizes in pairs(SIZES) do
+		for _, size in ipairs(sizes) do
+			if type(was.sizes) == "table" and was.sizes[what] == size then
+				self.sizes[what] = size
+			end
+		end
 	end
 	if type(was.replay_last) == "number" then
 		self.replay_last = was.replay_last
@@ -708,7 +727,7 @@ local function hud(self)
 	local key = name .. cam .. tostring(self.auto) .. tostring(self.running) .. tostring(self.snap) .. tostring(self.punt) .. tostring(self.left) .. tostring(self.any)
 		.. tostring(self.kick ~= nil) .. tostring(self.demo_name) .. tostring(self.match ~= nil) .. tostring(about_on(self)) .. tostring(self.crosses) .. tostring(self.down) .. tostring(self.no_keeper) .. tostring(self.human) .. tostring(self.cost) .. tostring(self.one_camera)
 		.. ratings_key(self.ratings) .. tostring(self.paused) .. tostring(self.keepy ~= nil) .. tostring(self.any_cpu) .. tostring(self.grass) .. tostring(match_mode.ground) .. tostring(self.frames)
-		.. tostring(self.zones) .. tostring(self.funnel)
+		.. tostring(self.zones) .. tostring(self.funnel) .. ("%d,%d,%d"):format(self.sizes.man, self.sizes.ball, self.sizes.head)
 		.. self.gamepad.state .. tostring(self.gp_use)
 		.. tostring(self.replay_last) .. tostring(self.goal_replays) .. (match_mode.replaying(self) and ("R" .. tostring(self.replay.paused) .. self.replay.speed) or "")
 	if key ~= self.shown then
@@ -717,7 +736,7 @@ local function hud(self)
 			keepy = self.keepy ~= nil, kick = self.kick ~= nil or about_on(self), about = about_on(self), crosses = self.crosses == true, down = self.down == true, no_keeper = self.no_keeper == true, punt = self.punt, left = self.left, any = self.any, demo = self.demo_name,
 			match = self.match ~= nil and not about_on(self), human = self.human, cost = self.cost, one = self.one_camera == true, pad = self.kick ~= nil or self.match ~= nil,
 			ratings = self.ratings, any_cpu = self.any_cpu, grass = self.grass, ground = grounds.label(match_mode.ground), sharp = sharp_name(self.sharp), frames = self.frames,
-			zones = self.zones == true, funnel = self.funnel == true,
+			zones = self.zones == true, funnel = self.funnel == true, size_man = self.sizes.man, size_ball = self.sizes.ball, size_head = self.sizes.head,
 			replay = match_mode.replaying(self), rp_paused = self.replay ~= nil and self.replay.paused == true,
 			rp_speed = match_mode.SPEED_NAMES[self.replay and self.replay.speed or 3], replay_last = self.replay_last, goal_replays = self.goal_replays == true,
 			paused = self.paused == true, playing = self.match ~= nil or self.kick ~= nil or self.keepy ~= nil,
@@ -820,6 +839,18 @@ local function command(self, id, amount, said)
 		-- (the match at the next of play/grounds.lua's grounds, and after the last, the first:
 		-- this match's stadium changed now, or the next match's)
 		match_mode.ground_to(self, (grounds.next(match_mode.ground)))
+		keep(self)
+	elseif id == "size_man" or id == "size_ball" or id == "size_head" then
+		-- (the men, the ball or their heads at the next of SIZES: in the match that is on, at once)
+		local what = id:sub(6)
+		local i = 0
+		for n, size in ipairs(SIZES[what]) do
+			if size == self.sizes[what] then
+				i = n
+			end
+		end
+		self.sizes[what] = SIZES[what][i % #SIZES[what] + 1]
+		sizes_to(self)
 		keep(self)
 	elseif id == "frames" then
 		-- (60 frames a second at most, or 30: half the drawing, for a phone that gets hot)
@@ -1059,6 +1090,7 @@ function init(self)
 	self.human = cfg("human", 1) == 1
 	-- (the match's men's ratings: play/match.lua's, or as MENU last had them)
 	self.ratings = match.ratings()
+	self.sizes = { man = 100, ball = 100, head = 100 } -- (THE SIZES)
 	self.any_cpu = true
 	self.frames = tonumber(cfg("cap", 60)) or 60 -- (FRAMES in MENU: 60 or 30; kept, below)
 	if html5 then
@@ -1069,6 +1101,9 @@ function init(self)
 	end
 	mow(self, GRASS)
 	kept(self)
+	-- (for pictures: the men, the ball and their heads at those sizes, in hundredths)
+	self.sizes.man, self.sizes.ball, self.sizes.head = cfg("size_man", self.sizes.man), cfg("size_ball", self.sizes.ball), cfg("size_head", self.sizes.head)
+	sizes_to(self)
 	if cfg("grass", nil) then
 		mow(self, cfg("grass", nil))
 	end
@@ -1220,6 +1255,11 @@ function update(self, dt)
 				command(self, "rating", nil, { who = "team_2", name = "handling", by = -1 })
 				command(self, "crosses") -- (and CROSSES)
 				command(self, "zones") -- (and ZONES)
+				local drawn = self.match.man
+				command(self, "size_man") -- (and MAN, BALL and HEAD)
+				command(self, "size_ball")
+				command(self, "size_head")
+				assert(self.match.man ~= drawn, "the sizes")
 			end
 			-- (and a REPLAY: begun, gone back in a tick at a time, slowed, seen from another
 			-- camera, and left; the match is then exactly as it was)
@@ -1270,6 +1310,12 @@ function update(self, dt)
 		if self.smoke > 0 and self.frame == math.floor(self.smoke / 2) then
 			-- (a rating up and one down, as MENU's buttons ask for them)
 			command(self, "rating", nil, { who = "team_2", name = "pace", by = 1 })
+			-- (and MAN, BALL and HEAD)
+			local was, drawn = { self.sizes.man, self.sizes.ball, self.sizes.head }, self.match.man
+			command(self, "size_man")
+			command(self, "size_ball")
+			command(self, "size_head")
+			assert(self.sizes.man ~= was[1] and self.sizes.ball ~= was[2] and self.sizes.head ~= was[3] and self.match.man ~= drawn, "the sizes")
 			command(self, "rating", nil, { who = "you", name = "shooting", by = -1 })
 		end
 		if self.smoke > 0 and self.frame >= self.smoke then

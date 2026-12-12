@@ -169,14 +169,33 @@ end
 --- Put the figure in a pose (doll/rig.lua). ground = false leaves it where the pose's root
 -- says instead of resting its lowest point on the ground. Returns the bones' moves: they
 -- are this puppet's own list, written over the next time it is posed.
-function M.pose(c, p, ground)
+-- man: he is drawn this many times the model's size (a try-out of sizes, MAN under MENU:
+-- play/match.lua HOW BIG A MAN IS), and the pose's places are then in his own size, the
+-- world's over it. His head is rig.HEAD times as big again (HEAD under MENU), joined at
+-- the neck as it was: its move has the share of the neck's place that its size takes away.
+function M.pose(c, p, ground, man)
 	local T = rig.transforms(p, ground, c.moves)
 	c.moves = T
+	man = man or 1
+	local head = rig.HEAD
+	if (c.man or 1) ~= man or (c.head or 1) ~= head then
+		c.man, c.head = man, head
+		for j = 1, #c.urls do
+			go.set(c.urls[j], "size", V4(man, head, 1, 1))
+		end
+	end
 	local qs, ts, urls = c.qs, c.ts, c.urls
 	for i = 1, #T do
 		local b, q, t = T[i], qs[i], ts[i]
 		q.x, q.y, q.z, q.w = rig.quat(b.m)
-		t.x, t.y, t.z = b.x, b.y, b.z
+		local x, y, z = b.x, b.y, b.z
+		if head ~= 1 and i == rig.HEAD_BONE then
+			local n, m, u = data.NECK, b.m, 1 - head
+			x = x + u * (m[1] * n[1] + m[2] * n[2] + m[3] * n[3])
+			y = y + u * (m[4] * n[1] + m[5] * n[2] + m[6] * n[3])
+			z = z + u * (m[7] * n[1] + m[8] * n[2] + m[9] * n[3])
+		end
+		t.x, t.y, t.z = x * man, y * man, z * man
 	end
 	for j = 1, #urls do
 		go.set(urls[j], BONE_Q, qs)

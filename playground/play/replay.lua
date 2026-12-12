@@ -71,7 +71,7 @@ local function copy(v, seen)
 end
 
 -- what play/match.lua keeps of its own to draw the match by
-local VIEW = { "men", "ball", "net", "goals", "crossed" }
+local VIEW = { "men", "ball", "net", "goals", "crossed", "man", "r", "size" }
 
 -- the whole of the match as it stands
 local function whole(S)

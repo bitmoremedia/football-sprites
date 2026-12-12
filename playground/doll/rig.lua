@@ -362,6 +362,23 @@ for i = 1, #PROBES do
 	GROUPS[i] = grouped(PROBES[i])
 end
 
+-- HOW BIG HIS HEAD IS (a try-out of sizes, HEAD under MENU): this many times the model's,
+-- about his neck, the same for every figure. Here his head's points are that size, so that
+-- a man laid on the grass rests on the head he has; doll/puppet.lua has the shaders draw it.
+M.HEAD, M.HEAD_BONE = 1, 2
+local HEAD_PTS = PROBES[M.HEAD_BONE]
+function M.head_size(h)
+	M.HEAD = h
+	local q, pts = data.NECK, HEAD_PTS
+	if h ~= 1 then
+		pts = {}
+		for j, p in ipairs(HEAD_PTS) do
+			pts[j] = { q[1] + (p[1] - q[1]) * h, q[2] + (p[2] - q[2]) * h, q[3] + (p[3] - q[3]) * h }
+		end
+	end
+	PROBES[M.HEAD_BONE], GROUPS[M.HEAD_BONE] = pts, grouped(pts)
+end
+
 --- The height of the lowest point of one bone (i, in M.BONES order) of the figure whose
 -- bones are B (a list as M.bones gives): what M.lowest says of that bone of
 -- M.transforms(p, false), without the rest of him being worked out.

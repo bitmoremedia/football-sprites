@@ -296,7 +296,10 @@ local function layout(self, force)
 		ids[#ids + 1] = "replay_last"
 		ids[#ids + 1] = "goal_replays"
 		ids[#ids + 1] = "zones" -- (for testing: the two rings round your man)
+		ids[#ids + 1] = "size_man" -- (a try-out of sizes: play/match.lua HOW BIG A MAN IS)
+		ids[#ids + 1] = "size_ball"
 	end
+	ids[#ids + 1] = "size_head" -- (always: SHOW POSES has the same head)
 	if matching or about or kicking then
 		ids[#ids + 1] = "grass" -- (there is grass under him then)
 	end
@@ -337,6 +340,10 @@ local function layout(self, force)
 		end
 		return
 	end
+	-- (as many rows as it takes for every column to be on the screen: on a phone on its side
+	-- that is down over the pad, and a button of MENU's has a touch before the pad does)
+	local columns = math.max(1, math.floor((W - l - r - 2 * m + gap) / (mw + gap)))
+	per = math.max(per, math.ceil(#ids / columns))
 	for i, id in ipairs(ids) do
 		local x = W - r - m - mw - math.floor((i - 1) / per) * (mw + gap)
 		local y = top - ((i - 1) % per + 1) * (ih + gap)
@@ -397,6 +404,9 @@ function init(self)
 	button(self, "sharp", "SHARP: FULL", { menu = true })
 	button(self, "frames", "FRAMES: 60", { menu = true })
 	button(self, "zones", "ZONES: OFF", { menu = true, matching = true, about = true })
+	button(self, "size_man", "MAN: 100%", { menu = true, matching = true, about = true })
+	button(self, "size_ball", "BALL: 100%", { menu = true, matching = true, about = true })
+	button(self, "size_head", "HEAD: 100%", { menu = true })
 	button(self, "funnel", "FUNNEL: ON", { menu = true, matching = true })
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
@@ -531,6 +541,9 @@ function on_message(self, message_id, message)
 		gui.set_text(self.by_id.frames.text, "FRAMES: " .. tostring(message.frames or 60))
 		gui.set_text(self.by_id.zones.text, message.zones and "ZONES: ON" or "ZONES: OFF")
 		gui.set_text(self.by_id.funnel.text, message.funnel and "FUNNEL: ON" or "FUNNEL: OFF")
+		gui.set_text(self.by_id.size_man.text, ("MAN: %d%%"):format(message.size_man or 100))
+		gui.set_text(self.by_id.size_ball.text, ("BALL: %d%%"):format(message.size_ball or 100))
+		gui.set_text(self.by_id.size_head.text, ("HEAD: %d%%"):format(message.size_head or 100))
 		gui.set_text(self.by_id.pause.text, message.paused and ">" or "II")
 		if not (message.match or message.about) then
 			self.page = nil -- (the ratings are the match's, and CONTROL HIM's)

@@ -39,6 +39,11 @@
 -- grass he is rested on it; in the air he is where the match has him, and never under the
 -- grass. Where the match turns him in one tick (a slide and a flooring have him flat at
 -- once; a keeper is on his feet at once after a save) he goes over, or gets up, in a few.
+--
+-- ALL OF IT IS IN HIS OWN SIZE (S.man, play/match.lua HOW BIG A MAN IS): the model's metres,
+-- in which he is as tall as ever and the world is 1 / S.man as big. So places and lengths of
+-- the match's are over S.man as they come in, and doll/puppet.lua's pose is told S.man, which
+-- draws what comes out that size. For a man of 1 they are the world's own.
 local rig = require("doll.rig")
 local anim = require("doll.anim")
 local poses = require("doll.poses")
@@ -188,6 +193,7 @@ end
 function M.new(S)
 	for i, c in ipairs(S.men) do
 		local p = S.st.players[i]
+		local cx, cy = c.x / S.man, c.y / S.man
 		local b = {
 			j = anim.copy(p.role == "keeper" and POSE.ready or POSE.stand), pj = nil,
 			runs = 0, pruns = 0, phase = (i * 0.37) % 1, pphase = 0, lean = 0, plean = 0,
@@ -195,8 +201,8 @@ function M.new(S)
 			-- his line: its way (a unit vector) and where the match has the end of him that
 			-- plays the ball (far: his head or hands, else his feet); and off his feet, the
 			-- facing he went over from and how far he has rolled over since
-			ax = 0, ay = 0, az = 1, ex = c.x, ey = c.y, ez = 0, far = false,
-			pax = 0, pay = 0, paz = 1, pex = c.x, pey = c.y, pez = 0,
+			ax = 0, ay = 0, az = 1, ex = cx, ey = cy, ez = 0, far = false,
+			pax = 0, pay = 0, paz = 1, pex = cx, pey = cy, pez = 0,
 			off = 0, poff = 0, fx = sin(c.yaw), fy = -cos(c.yaw), over = 0, pover = 0, side = false, grounded = true, hands = false, going = false,
 			-- his own ball (the view's): was he pushing a tick ago and from where in his
 			-- stride; his foot on the ball as he stops
@@ -211,6 +217,18 @@ function M.new(S)
 		b.pj = anim.copy(b.j)
 		b.pphase = b.phase
 		c.body = b
+	end
+end
+
+--- Every man is another size from now on (S.man; `was` until now): what is kept of his body
+-- in his own size, in the new one
+function M.resize(S, was)
+	local u = was / S.man
+	for _, c in ipairs(S.men) do
+		local b = c.body
+		for _, key in ipairs({ "ex", "ey", "ez", "pex", "pey", "pez", "fz", "pfz" }) do
+			b[key] = b[key] * u
+		end
 	end
 end
 
@@ -327,7 +345,8 @@ end
 
 --- One tick of every man's body, after the match's (play/match.lua calls it)
 function M.tick(S)
-	local T, st, k = M.tune, S.st, S.k
+	local T, st, man = M.tune, S.st, S.man
+	local k = S.k / man
 	local cfg = st.cfg
 	local tick = st.tick
 	local ball = st.ball
@@ -335,6 +354,7 @@ function M.tick(S)
 	for i, p in ipairs(st.players) do
 		local c = S.men[i]
 		local b = c.body
+		local cx, cy, cpx, cpy = c.x / man, c.y / man, c.px / man, c.py / man
 		local target, rate, off = doing(S, p, c, tick)
 		local has = p.id == owner and not off
 
@@ -356,7 +376,7 @@ function M.tick(S)
 			whole = kick.tune.stride
 		end
 		local short = T.jog_stride * whole / kick.tune.stride
-		b.phase = b.phase + c.moved / (short + (whole - short) * g)
+		b.phase = b.phase + c.moved / man / (short + (whole - short) * g)
 		-- Flat out, his legs are the match's stride (it prods the ball by it): at once
 		-- from standing, and caught up with in a few ticks from a jog's shorter one.
 		if p.stride and g > 0.999 and pace > 0.05 then
@@ -415,7 +435,7 @@ function M.tick(S)
 			if b.far then
 				b.ex, b.ey, b.ez = k * hy, -k * hx, k * (hz - r) + T.thick
 			else
-				b.ex, b.ey, b.ez = c.x, c.y, k * fz + T.thick
+				b.ex, b.ey, b.ez = cx, cy, k * fz + T.thick
 			end
 			b.fz = k * fz
 			b.grounded = fz <= 0.02 or hz - r <= 0.02
@@ -449,13 +469,13 @@ function M.tick(S)
 			b.ax, b.ay, b.az = ax / n, ay / n, az / n
 			-- (that end goes with him, to where it is when he stands)
 			local ez = b.far and k * (tall - r) + T.thick or T.thick
-			b.ex, b.ey, b.ez = b.ex + (c.x - c.px) + (c.x - b.ex - (c.x - c.px)) * u, b.ey + (c.y - c.py) + (c.y - b.ey - (c.y - c.py)) * u, b.ez + (ez - b.ez) * u
+			b.ex, b.ey, b.ez = b.ex + (cx - cpx) + (cx - b.ex - (cx - cpx)) * u, b.ey + (cy - cpy) + (cy - b.ey - (cy - cpy)) * u, b.ez + (ez - b.ez) * u
 			b.off = u == 1 and 0 or b.off * (1 - T.up)
 			b.fz, b.grounded = 0, true
 			b.going = false
 			if u == 1 then
 				b.ax, b.ay, b.az, b.side, b.hands, b.over, b.far = 0, 0, 1, false, false, 0, false
-				b.ex, b.ey, b.ez = c.x, c.y, T.thick
+				b.ex, b.ey, b.ez = cx, cy, T.thick
 			end
 		end
 		if c.jumped then
@@ -513,7 +533,8 @@ function M.end_of(p, far, hands)
 	end
 	-- (the middle of his head: up from the neck along his head)
 	local h = B[2]
-	return h.x + h.R[3] * 0.1, h.y + h.R[6] * 0.1, h.z + h.R[9] * 0.1
+	local up = 0.1 * rig.HEAD
+	return h.x + h.R[3] * up, h.y + h.R[6] * up, h.z + h.R[9] * up
 end
 
 --- How upright man i is a part of the way through the latest tick: 1 on his feet, 0 laid
@@ -530,7 +551,8 @@ function M.pose(S, i, u)
 	local T = M.tune
 	local c = S.men[i]
 	local b = c.body
-	local x, y, yaw = c.x - (c.x - c.px) * (1 - u), c.y - (c.y - c.py) * (1 - u), c.yaw -- (at the tick itself, exactly the match's place)
+	local man = S.man
+	local x, y, yaw = (c.x - (c.x - c.px) * (1 - u)) / man, (c.y - (c.y - c.py) * (1 - u)) / man, c.yaw -- (at the tick itself, exactly the match's place)
 	local p = anim.mix(b.pj, b.j, u, b.scratch)
 	local own, r = p.own, p.root
 	local lean, roll, twist = r.pitch, r.roll, r.yaw
@@ -538,7 +560,9 @@ function M.pose(S, i, u)
 
 	-- his head, round to the ball (as far as a head goes, and not at all to one behind him)
 	local ball = S.ball
-	local bx, by = ball.px + (ball.x - ball.px) * u - x, ball.py + (ball.y - ball.py) * u - y
+	local bx, by = (ball.px + (ball.x - ball.px) * u) / man - x, (ball.py + (ball.y - ball.py) * u) / man - y
+	local br = S.r / man -- (the ball's radius)
+	local big = br - S.r / S.size -- (how much more that is than the model's own)
 	local fx, fy = sin(yaw), -cos(yaw)
 	local to = deg(atan2(bx * cos(yaw) + by * sin(yaw), bx * fx + by * fy))
 	local see = (1 - own.head) * ease((140 - abs(to)) / 50) * T.look
@@ -590,7 +614,6 @@ function M.pose(S, i, u)
 		end
 		if on > 0.001 then
 			local K = kick.tune
-			local big = S.r * (1 - 1 / S.size) -- (how much more the match's ball's radius is than the model's own)
 			r.pitch = r.pitch + 3 * on
 			p.head.nod = p.head.nod + 18 * on
 			local A = rig.bones(p, BONES, true)[14] -- (his right ankle, as the pose has it)
@@ -623,7 +646,6 @@ function M.pose(S, i, u)
 				p.head.nod = p.head.nod + 10 * q
 				arm.abd = arm.abd + T.drag_arm * q
 				local An = rig.bones(p, BONES, true)[D.foot == 1 and 14 or 13] -- (that ankle, as the pose has it)
-				local big = S.r * (1 - 1 / S.size)
 				local tx, ty = x + bx - lx * s * T.drag_near, y + by - ly * s * T.drag_near
 				local tz = K.trap_up + big * T.trap_up_k
 				rig.reach(p, part, An.x + (tx - An.x) * q, An.y + (ty - An.y) * q, An.z + (tz - An.z) * q, K.trap_toe * 0.6 * q, 0)
@@ -640,7 +662,7 @@ function M.pose(S, i, u)
 		local wa, wb = A.pw + (A.w - A.pw) * u, B.pw + (B.w - B.pw) * u
 		if at > 0.002 or wa > 0.002 or wb > 0.002 then
 			local lx, ly = cos(yaw), sin(yaw)
-			local bz = ball.pz + (ball.z - ball.pz) * u
+			local bz = (ball.pz + (ball.z - ball.pz) * u) / man
 			local knee, head, dip = 0, 0, 0
 			for s = 1, 2 do
 				local X, w = s == 1 and A or B, s == 1 and wa or wb
@@ -677,7 +699,7 @@ function M.pose(S, i, u)
 						local px, py = x + fx * X.l + lx * X.s, y + fy * X.l + ly * X.s -- (the ball's place at that touch)
 						if X.kind == 2 then
 							local over, up = w * w, 1 - (1 - w) * (1 - w)
-							local tx, ty, tz = px + fx * K[1], py + fy * K[1], X.z + S.r + K[2]
+							local tx, ty, tz = px + fx * K[1], py + fy * K[1], X.z + br + K[2]
 							rig.reach(p, part, An.x + (tx - An.x) * over, An.y + (ty - An.y) * over, An.z + (max(tz, An.z) - An.z) * up, K[3] * w, 0)
 						else
 							local over, up = 1 - (1 - w) * (1 - w), w * w
