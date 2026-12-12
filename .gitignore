@@ -10,3 +10,5 @@ playground/build/
 .internal/
 # replay notes sent from the page (tools/serve_web.py): an inbox, not source
 notes/
+# the world tool's downloads (tools/world/build_world.py): OpenStreetMap and Natural Earth, refetched when missing
+tools/world/cache/

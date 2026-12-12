@@ -1,0 +1,84 @@
+{
+  "name": "carrow_road",
+  "title": "CARROW ROAD",
+  "lat": 52.6220948,
+  "lon": 1.3092487,
+  "bearing": 44.0,
+  "pitch": {
+    "length": 107.0,
+    "width": 65.8
+  },
+  "size": 2048,
+  "levels": [
+    {
+      "file": "L1.png",
+      "mpp": 0.6,
+      "caption": "THE STREETS",
+      "credit": "osm"
+    },
+    {
+      "file": "L2.png",
+      "mpp": 2.4,
+      "caption": "THE TOWN",
+      "credit": "osm"
+    },
+    {
+      "file": "L3.png",
+      "mpp": 9.6,
+      "caption": "THE CITY",
+      "credit": "osm"
+    },
+    {
+      "file": "L4.png",
+      "mpp": 38.4,
+      "caption": "THE COUNTY",
+      "credit": "osm"
+    },
+    {
+      "file": "L5.png",
+      "mpp": 153.6,
+      "caption": "THE REGION",
+      "credit": "ne"
+    },
+    {
+      "file": "L6.png",
+      "mpp": 614.4,
+      "caption": "THE COUNTRY",
+      "credit": "ne"
+    },
+    {
+      "file": "L7.png",
+      "mpp": 2457.6,
+      "caption": "THE CONTINENT",
+      "credit": "ne"
+    },
+    {
+      "file": "L8.png",
+      "mpp": 9830.4,
+      "caption": "EARTH",
+      "credit": "ne"
+    }
+  ],
+  "palette": "palette.png",
+  "footprint": {
+    "u": [
+      -78.0,
+      78.0
+    ],
+    "v": [
+      -108.0,
+      92.0
+    ]
+  },
+  "icon": {
+    "u": [
+      -70.0,
+      70.0
+    ],
+    "v": [
+      -90.0,
+      90.0
+    ]
+  },
+  "life": "life.json"
+}
