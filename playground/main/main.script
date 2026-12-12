@@ -1090,6 +1090,7 @@ function init(self)
 	match_mode.ground = cfg("stadium", match_mode.ground)
 	-- (for pictures of the fans stood for a goal: as they are that many ticks after one, all of them)
 	match_mode.cheer_still = cfg("cheer", 0) > 0 and cfg("cheer", 0) or nil
+	match_mode.idle_off = cfg("idle", 1) == 0 or nil -- (for pictures: idle=0, the fans sat still)
 	if cfg("look_x", nil) or cfg("look_y", nil) then -- (for pictures, tools/shot.mjs: the match's camera on this place)
 		self.look_at = { cfg("look_x", 0), cfg("look_y", 0) }
 	end

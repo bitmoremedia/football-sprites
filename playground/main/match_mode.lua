@@ -439,6 +439,25 @@ local function cheer_kept(self, S)
 	return c, tick
 end
 
+-- SAT, HE IS ALIVE (render/stadium.vp): the match's tick, to every block of fans shown, every
+-- frame. M.idle_off for pictures without it (tools/shot.mjs: idle=0).
+local idle_v = vmath.vector4(0, 1, 0, 0)
+local function stadium_idle(self, S)
+	local s = self.stadium_shown
+	if M.idle_off or not s then
+		return
+	end
+	idle_v.x, idle_v.w = S.st.tick, S.k
+	for i = 1, stadium.CHUNKS do
+		if s[CROWD[i]] then
+			go.set(CROWD[i], "idle", idle_v)
+		end
+		if s[MORE[i]] then
+			go.set(MORE[i], "idle", idle_v)
+		end
+	end
+end
+
 local function stadium_cheer(self, S)
 	local c, tick = cheer_kept(self, S)
 	local x, y, z = 0, 0, 0
@@ -856,6 +875,7 @@ function M.update(self, dt, tools)
 	end
 	stadium_cheer(self, S)
 	stadium_blocks(self, game and { cx = self.cx, cy = self.cy, hw = half_w, A = one and gameview.depth or 1, H = half_h * (one and gameview.depth or 1) } or nil)
+	stadium_idle(self, S)
 
 	-- Every man where the match has him; in the game's view, as its camera sees him
 	-- (play/gameview.lua). A man out of the picture is not posed and not drawn: in the

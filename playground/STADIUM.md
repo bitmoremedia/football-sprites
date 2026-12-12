@@ -53,6 +53,35 @@ home side's goes into `match_mode.ground`.
 - The back rows are in shade, round the corners too.
 - SMALL has no shell yet ("leave small for now").
 
+## Sat, the fans are alive
+
+On the branch `crowd-alive` until the owner has tried it on a phone and the iPad.
+
+- The owner, 12 Dec 2026: "i want to work on the 'neutral' crowd state now. can we have
+  some basic movement at random across the crowd, to make them look alive. need to be
+  very very subtle tho. also, will this have performance impact?"
+- Every sat fan now and then shifts in his seat: his head and shoulders lean about 22 cm
+  (of a match's metres; a fan is 47 wide) one way from his hips and come back, over about
+  1.4 to 2.3 s, every 3.5 to 8 s, each fan at his own moments and his own way. About one
+  in four is at it at any moment; about a third of them also lift their hands a little
+  off their knees. Nothing else moves. The owner, 12 Dec 2026, of 13 cm: "it's too subtle
+  right now"; of 32 cm: "volume of movement is good, but it's a little bit too
+  exaggerated maybe tone the actual movement down by a third". (Those were what they saw:
+  until a goal it was drawn 2.7 times the size it was meant to be, and after one at that
+  size, which they saw as the fans going "stationary forever more ... also in replays".
+  It has its own world's size now, `idle.w`.) `render/stadium.vp` SAT, HE IS ALIVE has
+  the numbers.
+- Sat is how every fan is whenever his side is not celebrating: before a goal, after it,
+  in a replay, and the other side's fans all through it.
+- It is the match's clock (`idle` in the shader, the match's tick): it stops when the
+  match is paused, and a replay has it as it was.
+- What it costs: nothing is built again and nothing more is kept. Each frame the page
+  tells the blocks of fans in the picture the match's tick: 0.03 ms on this Mac for all
+  64 blocks. The device's graphics now work out every sat fan's corners every frame, as
+  they already did for the whole of a goal's celebration, with less to do for each.
+  Not yet measured on the owner's devices (`COST` under `MENU`, notes/perf.log).
+- For pictures: `idle=0`, the fans sat still.
+
 ## The fans stand for a goal
 
 Tried by the owner in CONTROL HIM and changed as they asked, each change below in their

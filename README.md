@@ -1090,9 +1090,11 @@ Decided by the owner on 12 Dec 2026 (asked one by one):
   asked and merged ("love all this please commit and merge to master");
   `playground/STADIUM.md`, "The fans stand for a goal", has what it does,
   what it costs and each thing they said. A goal's replay waits 3 seconds
-  for it. Next, in their words: the fans' "neutral state (which I want to
-  adjust next after we have nailed celebration)"; they have not said what
-  about it.
+  for it.
+- The sat fans move a very little, at random, to look alive (the owner's
+  ask of 12 Dec 2026): on the branch `crowd-alive`, not merged until they
+  have tried it on a phone and the iPad (`playground/STADIUM.md`, "Sat, the
+  fans are alive").
 - Not for now: the freeze as a goal's replay starts, the freeze zooming
   out early in a match, perspective replay cameras, the computer being too
   good.
