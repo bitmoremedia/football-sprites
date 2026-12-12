@@ -33,7 +33,7 @@ M.FANS_PX = 2.0                 -- the fans go a pixel at a time from when a man
 M.STADIUM_PX = 24               -- the 3D stadium, its shadow, the goals and the grass: not drawn once the ground is under this many across
 M.GLOBE_M, M.GLOBE_SPARE = 12742000, 1.1 -- the Earth across (real metres), and how much of the screen's short side it is at the limit (1/1.1)
 M.GAIN = 3.0                    -- past L1 a pinch, the wheel or a ZOOM button goes this many times as far (gain)
-M.BACK_S = 1.5                  -- TO THE MATCH: seconds to glide back
+M.BACK_S = 1.5                  -- RESET ZOOM: seconds to glide back to the default zoom
 M.FETCH, M.DROP, M.MOST = 2, 2.5, 4 -- a level is fetched within FETCH levels of the zoom, dropped beyond DROP; at most MOST held
 M.TEXEL_CAP = 4915              -- (no screen is this many pixels across: see view)
 

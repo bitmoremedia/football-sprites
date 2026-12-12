@@ -20,9 +20,12 @@
 -- many frames a second are drawn at most (60 or 30).
 -- A button that is on is drawn light. Holding a ZOOM button keeps zooming.
 --
+-- RESET ZOOM (under REPLAY, its id "to_match" as it was first only for the world): in a
+-- match, while the zoom is anything but the default, in the ground or out in the world; it
+-- glides the zoom back to the default (main/main.script, zoom_default: to be a setting).
+--
 -- THE WORLD beyond the stadium (main/match_mode.lua, world/world.lua): WORLD under MENU in a
--- match has it on or off. While the picture is zoomed out past the whole ground, TO THE MATCH
--- (under REPLAY) glides the zoom back to where it was, and a caption at the top left, under
+-- match has it on or off. While the picture is zoomed out past the whole ground, a caption at the top left, under
 -- the name, names what is on the screen (the place's level's caption: THE STREETS ... EARTH),
 -- fading from one name to the next, with "(c) OpenStreetMap contributors" under it while
 -- a level made from OpenStreetMap is on the screen (its licence asks for that).
@@ -184,7 +187,7 @@ local function style(self)
 			shown = false -- (a replay has its own buttons, and none of the others)
 		end
 		if b.when and not self.state[b.when] then
-			shown = false -- (TO THE MATCH: only while the picture is out past the ground)
+			shown = false -- (RESET ZOOM: only while a match's zoom is not the default)
 		end
 		b.shown = shown
 		gui.set_enabled(b.box, shown)
@@ -419,7 +422,7 @@ function init(self)
 	-- REPLAYS: REPLAY under II and MENU while a match is played, how long and whether a goal's
 	-- is shown by itself under MENU, and a replay's own two rows along the bottom
 	button(self, "replay", "REPLAY", { matching = true, about = true, shut = true })
-	button(self, "to_match", "TO THE MATCH", { matching = true, about = true, shut = true, when = "to_match" })
+	button(self, "to_match", "RESET ZOOM", { matching = true, about = true, shut = true, when = "to_match" })
 	button(self, "replay_last", "REPLAY: LAST 10 S", { menu = true, matching = true, about = true })
 	button(self, "goal_replays", "GOAL REPLAYS: ON", { menu = true, matching = true, about = true })
 	button(self, "rp_start", "|<", { replay = true })
