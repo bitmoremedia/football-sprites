@@ -1143,7 +1143,10 @@ Known gaps:
   that is, `dribble.steer_touch_step`; from behind him it skipped 1.5 to
   1.9 m in a tick). Not done for the owner's own man: a ball that rolls
   into his feet from behind is brought round from behind him (IT CATCHES
-  HIM UP is the computer's men's only). Check with
+  HIM UP is the computer's men's only). A keeper's catch is brought into
+  his hands from where it met him, and on to his chest, 0.25 m a tick at
+  most (`keeper.take_step`, 12 Dec 2026: it was put there at once, up to
+  1.3 m). Check with
   `tools/note_trace.lua` before calling either fine.
 - The computer's man's foot may bring a ball in from his side by up to
   0.42 m more in a tick than it was rolling, and a ball alongside him too

@@ -408,6 +408,10 @@
 --   k_owe         a judged dive at feet's foul waiting on the floored man's
 --                 own kick (THE JUDGING WAITS FOR HIS KICK, plan 67): that
 --                 man's id. Absent reads as none; M.place clears it
+--   k_in, k_in_n, k_in_mode, k_in_x/y/z   INTO HIS HANDS: ticks left of
+--                 bringing a ball he holds to his hands (mode 2) or his
+--                 chest (mode 1), of k_in_n, from k_in_x/y/z off them.
+--                 Cleared by a catch and by M.place
 --   k_take, k_got, k_foul, k_man   a dive at feet taking the man (plan 65): k_take
 --                 1 while it can floor a man, 2 once judged; k_got 1 once
 --                 he has touched the ball in it; k_foul the id of the first
@@ -705,6 +709,7 @@ function M.place(state, p, x, y)
 	p.k_shot = nil -- (plan 79: the next ball is read afresh)
 	p.k_beat, p.k_beat_y, p.k_beat_z = nil, nil, nil
 	p.k_back = nil
+	p.k_in, p.k_in_mode = nil, nil -- (INTO HIS HANDS: a ball put by him is brought in afresh)
 	clear_read(p)
 	clear_dive(p)
 	stand(p, state.cfg.keeper)
@@ -2782,6 +2787,7 @@ local function catch(state, p, kc, b, speed_in)
 	p.k_beat, p.k_beat_y, p.k_beat_z = nil, nil, nil -- (he got to it: plan 79's BEATEN is over)
 	b.vx, b.vy, b.vz, b.spin = 0, 0, 0, 0
 	b.held_by = p.id
+	p.k_in, p.k_in_mode = nil, nil -- (INTO HIS HANDS: brought there from where it met him, below)
 	if p.k_state == "set" then
 		p.k_state = "hold"
 		p.k_ticks = whole(kc.hold_ticks, 1)
@@ -3839,16 +3845,42 @@ function M.step(state, p)
 	if b.held_by == p.id then
 		-- The one case where the ball follows a player: in the keeper's hands.
 		local r = cfg.ball.radius
+		local mode, tx, ty, tz
 		if p.k_state == "hold" then
 			local kr = body_radius(kc)
-			b.x, b.y = p.x + p.fx * kr, p.y + p.fy * kr
-			b.z = carry_z(state, p, kc)
+			mode = 1
+			tx, ty = p.x + p.fx * kr, p.y + p.fy * kr
+			tz = carry_z(state, p, kc)
 		else
-			b.x, b.y = p.hand_x, p.hand_y
-			b.z = p.hand_z - r
-			if b.z < 0 then
-				b.z = 0
+			mode = 2
+			tx, ty = p.hand_x, p.hand_y
+			tz = p.hand_z - r
+		end
+		-- INTO HIS HANDS (the owner, 12 Dec 2026, of the ball put in his hands in one tick
+		-- wherever it met him: up to 1.3 m at once in a dive): it is brought there from
+		-- where it met him, and from his hands to his chest as he gathers it in, over as
+		-- many ticks as keep each one to keeper.take_step at most (keeper.take_ticks at
+		-- the least), as his hands carry it on
+		local step = kc.take_step or 0
+		if step > 0 and p.k_in_mode ~= mode then
+			local ox, oy, oz = b.x - tx, b.y - ty, b.z - tz
+			local far = sqrt(ox * ox + oy * oy + oz * oz)
+			local n = ceil(far / step - 1e-9)
+			local least = whole(kc.take_ticks or 1, 1)
+			if far > 1e-6 and n < least then
+				n = least
 			end
+			p.k_in_mode, p.k_in, p.k_in_n = mode, n, n
+			p.k_in_x, p.k_in_y, p.k_in_z = ox, oy, oz
+		end
+		if (p.k_in or 0) > 0 then
+			p.k_in = p.k_in - 1
+			local f = p.k_in / p.k_in_n
+			tx, ty, tz = tx + p.k_in_x * f, ty + p.k_in_y * f, tz + p.k_in_z * f
+		end
+		b.x, b.y, b.z = tx, ty, tz
+		if b.z < 0 then
+			b.z = 0
 		end
 		b.vx, b.vy, b.vz, b.spin = 0, 0, 0, 0
 	elseif st == "out" then

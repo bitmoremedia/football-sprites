@@ -526,6 +526,7 @@ return {
 		["keeper.parry_wide_angle"] = { 0, 89, 1 }, -- degrees
 		["keeper.parry_wide_speed"] = { 0, 30, 0.5 }, -- m/s
 		["keeper.parry_wide_from"] = { 0, 60, 0.5 }, -- m/s
+		["keeper.take_step"] = { 0, 3, 0.01 }, -- m
 		["keeper.parry_round_angle"] = { 0, 170, 1 }, -- degrees
 		["keeper.parry_round_room"] = { 0, 3, 0.05 }, -- m
 		["keeper.gravity"] = { 1, 40, 0.1 }, -- m/s^2
