@@ -462,10 +462,7 @@ function init(self)
 	gui.set_pivot(self.credit, gui.PIVOT_W)
 	self.cap = { shown = nil, a = 0, osm = 0 }
 	-- THE WAY HOME: the football over the ground, far out (world/home.lua)
-	local art, across = home.picture(6)
-	gui.new_texture("home_ball", across, across, "rgba", art, false)
 	self.ball = gui.new_box_node(vmath.vector3(0), vmath.vector3(1, 1, 0))
-	gui.set_texture(self.ball, "home_ball")
 	gui.move_below(self.ball, nil) -- (under the buttons)
 	gui.set_enabled(self.ball, false)
 	self.home_tap = home.new()
@@ -603,8 +600,21 @@ local function ball_frame(self)
 		gui.set_enabled(self.ball, a > 0)
 		if a > 0 then
 			self.ball_x, self.ball_y, self.ball_u = at.x, at.y, u
-			gui.set_position(self.ball, vmath.vector3(at.x, at.y, 0))
-			gui.set_size(self.ball, vmath.vector3(home.SIZE * u, home.SIZE * u, 0))
+			-- (its picture is made at the size it is shown, the first time it is, and again only
+			-- if that changes: a pixel of it to one of the screen's)
+			local n = 2 * math.floor(home.SIZE * u / 2 + 0.5)
+			if n ~= self.ball_n then
+				local art = home.picture(n)
+				if self.ball_n then
+					gui.set_texture_data("home_ball", n, n, "rgba", art, false)
+				else
+					gui.new_texture("home_ball", n, n, "rgba", art, false)
+					gui.set_texture(self.ball, "home_ball")
+				end
+				self.ball_n = n
+			end
+			gui.set_position(self.ball, vmath.vector3(math.floor(at.x + 0.5), math.floor(at.y + 0.5), 0))
+			gui.set_size(self.ball, vmath.vector3(n, n, 0))
 			BALL_INK.w = a
 			gui.set_color(self.ball, BALL_INK)
 		end

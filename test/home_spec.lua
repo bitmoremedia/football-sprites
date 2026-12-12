@@ -12,12 +12,26 @@ local function check(ok, what)
 	end
 end
 
--- the picture
-for i, row in ipairs(home.ART) do
-	check(#row == #home.ART, "the ball is square: row " .. i)
+-- the picture: whole at any size, clear at its corners, black in the middle panel, the same
+-- on the left as on the right but for its shade, and smooth (some of its edge part clear)
+for _, n in ipairs({ 34, 68, 102 }) do
+	local p = home.picture(n)
+	check(#p == n * n * 4, "the ball's picture is whole at " .. n)
+	local function at(x, y)
+		return p:byte(((y - 1) * n + x - 1) * 4 + 1, ((y - 1) * n + x) * 4)
+	end
+	check(select(4, at(1, 1)) == 0 and select(4, at(n, n)) == 0, "clear at its corners")
+	check((at(n / 2, n / 2)) < 60 and select(4, at(n / 2, n / 2)) == 255, "a black panel faces us")
+	local soft, odd = 0, 0
+	for y = 1, n do
+		for x = 1, n do
+			local a = select(4, at(x, y))
+			soft = soft + ((a > 0 and a < 255) and 1 or 0)
+			odd = odd + (a ~= select(4, at(n + 1 - x, y)) and 1 or 0)
+		end
+	end
+	check(soft > n and odd == 0, "its edge is smooth and round")
 end
-local bytes, n = home.picture(6)
-check(n == 6 * #home.ART and #bytes == n * n * 4, "its picture is whole")
 
 for _, u in ipairs({ 1, 3 }) do
 	-- it comes in as the stadium goes, with no jump
