@@ -565,5 +565,64 @@ do
 		new.thru_sum / math.max(1, new.thru), was.thru_sum / math.max(1, was.thru), new.thru_wide, new.thru, was.thru_wide, was.thru))
 end
 
+-- IN HIS STRIDE (match/sim/brains/a/go.lua; the owner, 12 Dec 2026, of a replay note: "It felt
+-- weird here that he had to turn to face the ball to control it and then straight back again the
+-- way he was facing and running. I'd prefer it if he just carried on running in same direction
+-- and takes the ball"). The computer playing itself: of the low through balls their man takes,
+-- how many he takes running, and how many facing the ball as it comes.
+local function strides(stride, ticks)
+	local S = match.new({ about = false, human = false, seed = 1, any = true, any_cpu = true })
+	S.st.cfg.brain_a.run_stride = stride
+	local live = nil
+	local got = { n = 0, his = 0, run = 0, faced = 0 }
+	local sp, fx, fy = {}, {}, {}
+	for t = 1, ticks do
+		local st = S.st
+		for id, p in ipairs(st.players) do
+			sp[id], fx[id], fy[id] = math.sqrt(p.vx * p.vx + p.vy * p.vy), p.fx, p.fy
+		end
+		local bvx, bvy = st.ball.vx, st.ball.vy
+		match.tick(S, nil)
+		for _, e in ipairs(S.events) do
+			if e.type == "kick" then
+				live = nil
+				if e.through and e.to and e.to ~= 0 then
+					live = e.to
+					got.n = got.n + 1
+				end
+			elseif e.type == "touch" and live then
+				if e.player == live and e.kind == "gather" then
+					got.his = got.his + 1
+					if sp[live] > 10 then
+						got.run = got.run + 1
+					end
+					if fx[live] * bvx + fy[live] * bvy < 0 then
+						got.faced = got.faced + 1
+					end
+				end
+				live = nil
+			elseif e.type ~= "touch" and live and (e.type == "out" or e.type == "goal") then
+				live = nil
+			end
+		end
+		if t % 2000 == 0 then
+			collectgarbage()
+		end
+	end
+	return got
+end
+do
+	local new = strides(1, 16000)
+	collectgarbage()
+	local was = strides(0, 16000)
+	collectgarbage()
+	check(new.his >= 25 and was.his >= 25, ("through a match: %d through balls taken by their man (as it was: %d)"):format(new.his, was.his))
+	check(new.run * 10 >= new.his * 7, ("he takes it running: %d of %d (as it was: %d of %d)"):format(new.run, new.his, was.run, was.his))
+	check(new.faced * 100 <= new.his * 15, ("and seldom facing the ball as it comes: %d of %d (as it was: %d of %d)"):format(new.faced, new.his, was.faced, was.his))
+	check(new.his * was.n >= (was.his * new.n) * 0.95, ("as many reach their man: %d of %d (as it was: %d of %d)"):format(new.his, new.n, was.his, was.n))
+	print(("   a through ball's man takes it running %d times in %d (as it was: %d in %d), facing the ball %d (%d); %d of %d reach him (%d of %d)"):format(
+		new.run, new.his, was.run, was.his, new.faced, was.faced, new.his, new.n, was.his, was.n))
+end
+
 print(("aim_spec: %d checks, %d failed"):format(checks, failed))
 os.exit(failed == 0 and 0 or 1)

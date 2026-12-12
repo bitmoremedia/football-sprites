@@ -676,6 +676,27 @@ played by these footballers.
     was. So a through ball may also find a man where nobody stands in the
     funnel. Through a match it is another man in about 1 moment in 14
     (`match/sim/through.lua` THE BALL ALONG HIS LINE; a person's man only).
+  - The man a through ball is for takes it in his stride (the owner, 12
+    Dec 2026, of a replay note: "It felt weird here that he had to turn to
+    face the ball to control it and then straight back again the way he
+    was facing and running. I'd prefer it if he just carried on running in
+    same direction and takes the ball"). In that replay the hardest ball
+    there is still reached its point 10 ticks after its man: he pulled up
+    there, overran it as he stopped, was sent back at it and so was
+    facing the ball as it came. Now a man who would be at the point before
+    the ball runs on along its path to where it catches him as he runs
+    (`brain_a.run_stride`; `match/sim/brains/a/go.lua` IN HIS STRIDE),
+    inside the same safe window as any loose ball he goes for. In the
+    replay he has it 12 ticks later and 5 m further up the pitch, running
+    the way he was. A man who does have to wait (the ball that cannot
+    catch him, above) stands where he pulled up, within
+    `brain_a.wait_band` (1.2 m) of the point: he used to shuffle to and
+    fro over it until the ball came. The computer's men, both sides.
+    Through a match (the computer playing itself, `test/aim_spec.lua`):
+    he takes it running 31 times in 39 (17 in 48 as it was), facing the
+    ball 4 times (15), and as many reach him. Not changed: how he takes
+    hold of it, which is still the ball put at his feet from up to a
+    gather zone behind him.
   - Not changed: a throw-in, which is always for somebody.
   - Tested by `test/aim_spec.lua`: through a match, a tap to a man leaves
     12 degrees off the stick on average (34 as it was) and never outside
