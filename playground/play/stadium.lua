@@ -61,6 +61,7 @@ M.RUN_MIN = 1.05        -- and how deep a row of it must be for a fan to sit the
 -- THE SHELL (a ground's shell = "concourse": see shell, below), from a stand's back wall out
 M.DECK = 14.0           -- the concourse's flat top: how wide (the owner, 12 Dec 2026: "twice the depth", of 7),
 M.EDGE = 0.8            -- and how much of its outside edge is rounded off
+M.VIEW_UP = 0.75        -- the match's view: a height is drawn this much of its length up the screen (play/gameview.lua's height_k)
 M.SHELL_PANEL = 9.0     -- how long one panel of it is, seam to seam,
 M.SEAM = 0.14           -- how wide a seam is,
 M.SHELL_CUTS = 12       -- how many flat pieces it is in round a corner,
@@ -727,16 +728,32 @@ end
 -- and down"). Where it stands higher than the corner stand's back wall, it is walled
 -- above that wall on its inside.
 --
+-- AT THE NEAR END IT IS SET BACK (a spike, branch near-shell-set-back; the owner, 12 Dec
+-- 2026, of the near stand built as it really is: "that does cut off too much of the
+-- crowd ... adjust the outer stadium so there is no overhang BUT still keep a shadow ...
+-- keep all dimensions the same in terms of thickness and depth of the physical structure
+-- but be as if that area starts immediately after the crowd ... might look terrible so do
+-- this as a spike"). The near stand is the low one that shows its fans (play/grounds.lua
+-- A STAND SEEN FROM BEHIND), but its shell is as high as that stand would be built on any
+-- other side, so the shell is one height right round. A shell that high at the low
+-- stand's back would stand in front of its fans: the match's camera is behind it. So it
+-- stands back from the stand, towards the camera, by M.VIEW_UP of how much higher it is
+-- than the stand's back wall: just far enough that the camera sees its top begin where
+-- that wall's top is, and none of the fans is behind it. Between the two is a floor, as
+-- high as the stand's back wall, which that camera never sees. (It is a thing of the one
+-- camera: a replay's sees the floor and the shell's inside wall.)
+--
 -- It is made of STATIONS: places along the inside edge of the concourse's top, each with
 -- which way is out from there (nx, ny), how high the back wall is there (h) and whether a
--- seam is there: a panel is from one seam to the next.
+-- seam is there: a panel is from one seam to the next. (set: how far it is set back there.)
 local function shell_at(st, o)
-	return st.x + o * st.nx, st.y + o * st.ny
+	return st.x + o * st.nx, st.y + o * st.ny + (st.set or 0)
 end
 -- (corner: a corner's, all of it as high as the higher of the two stands it joins. Its
 -- two ends are closed: a stand's so that an open corner is cut in, a corner's as it may
--- stand higher than the stands it joins.)
-local function shell(frame, sts, k, corner)
+-- stand higher than the stands it joins. near: it is at the near end, at least that high
+-- all along and set back so.)
+local function shell(frame, sts, k, corner, near)
 	local o1 = M.DECK * k
 	local up = 0.03 * k -- (a seam lies this much proud of what it is on)
 	-- its rounded edge: a quarter of a circle in two flat pieces, from (o0, the top) by
@@ -754,13 +771,18 @@ local function shell(frame, sts, k, corner)
 		of[i] = n
 		high[n] = math.max(high[n], sts[i].h, sts[i + 1].h)
 	end
-	if corner then
-		local most = 0
+	if corner or near then
+		local most = near or 0
 		for p = 1, n do
 			most = math.max(most, high[p])
 		end
 		for p = 1, n do
 			high[p] = most
+		end
+		if near then
+			for _, st in ipairs(sts) do
+				st.set = M.VIEW_UP * math.max(0, most - st.h)
+			end
 		end
 	end
 	for i = 1, #sts - 1 do
@@ -782,7 +804,14 @@ local function shell(frame, sts, k, corner)
 		piece(S.deck, o0, om, h, h - zm * e / r, nx * 0.38, ny * 0.38, 0.92)      -- its edge, rounded off
 		piece(S.shell, om, o1, h - zm * e / r, h - e, nx * 0.92, ny * 0.92, 0.38)
 		piece(S.shell, o1, o1, h - e, 0, nx, ny, 0)                               -- and its wall, down to the ground
-		if h - A.h > 1e-6 or h - B.h > 1e-6 then
+		if (A.set or 0) > 1e-6 or (B.set or 0) > 1e-6 then
+			-- (set back: the floor from the stand's back wall to it, and its inside wall above that)
+			local low = math.min(A.h, B.h)
+			local x1, y1 = shell_at(A, 0)
+			local x2, y2 = shell_at(B, 0)
+			quad(frame, S.tread, A.x, A.y, low, B.x, B.y, low, x2, y2, low, x1, y1, low, 0, 0, 1)
+			quad(frame, S.wall, x1, y1, low, x2, y2, low, x2, y2, h, x1, y1, h, -nx, -ny, 0)
+		elseif h - A.h > 1e-6 or h - B.h > 1e-6 then
 			-- (where the back wall is lower than the panel: the panel's inside, above the wall)
 			quad(frame, S.wall, A.x, A.y, A.h, B.x, B.y, B.h, B.x, B.y, h, A.x, A.y, h, -nx, -ny, 0)
 		end
@@ -927,6 +956,10 @@ function M.sections(ground, X, Y, k)
 			end
 			local L = layout(grounds.shape(g.stand, name), k)
 			secs[#secs + 1] = { n = n, name = name, f = s.f, a0 = a0, a1 = a1, who = who or fans, L = L, blocks = 1, whole = not g.span }
+			if name == "near" then
+				-- (how high its back row would be, built as on any other side: its shell is that high)
+				secs[#secs].as_built = layout(grounds.shape(g.stand, "far"), k).top
+			end
 			secs[name] = secs[#secs]
 		end
 	end
@@ -1114,18 +1147,20 @@ function M.build(geom, k, opts)
 	-- the shell: behind each of the four stands, and round each round corner (an open
 	-- corner has none: it is cut in)
 	if ring then
+		-- (how high it is at the near end: as that stand's back wall would be, built as on any other side)
+		local near_high = math.max(secs.near.as_built, secs.near.L.top) + M.BACK * k
 		if frame then
 			for _, name in ipairs(SIDES) do
-				shell(frame, shell_side(secs[name], k), k)
+				shell(frame, shell_side(secs[name], k), k, false, name == "near" and near_high)
 			end
 			for _, c in ipairs(CORNERS) do
 				if secs[c[1]] then
-					shell(frame, shell_round(secs[c[1]], k), k, true)
+					shell(frame, shell_round(secs[c[1]], k), k, true, c[3] == "near" and near_high)
 				end
 			end
 		end
 		local wide = M.DECK * k
-		out_x, out_y = out_x + wide, out_y + wide
+		out_x, out_y = out_x + wide, out_y + wide + M.VIEW_UP * (near_high - secs.near.L.top - M.BACK * k)
 	end
 	return { frame = frame, crowd = crowd, chunks = chunks, grass = { X, Y }, stands = { sx, sy }, outer = { sx + out_x, sy + out_y } }
 end
