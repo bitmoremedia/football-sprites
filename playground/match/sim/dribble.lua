@@ -755,7 +755,18 @@ end
 
 -- HIS FOOT BRINGS IT ROUND (see the header): he has it, where it lies, with what it had.
 local function drag_begin(state, p, b, vx, vy)
-	local n = whole(state.cfg.dribble.steer_touch_ticks or 0, 1)
+	local dc = state.cfg.dribble
+	local n = whole(dc.steer_touch_ticks or 0, 1)
+	-- (further to bring it, more ticks: its first tick, the longest, is then no more than
+	-- steer_touch_step. A ball off his body from behind him is most of two metres from
+	-- his feet; in steer_touch_ticks its first tick was 0.7 m)
+	local step = dc.steer_touch_step or 0
+	if step > 0 then
+		local tx, ty = carry_spot(state, p, dc.carry_distance)
+		local ex, ey = tx - b.x, ty - b.y
+		local far = sqrt(ex * ex + ey * ey)
+		n = math.max(n, math.ceil(2 * far / step - 1e-9))
+	end
 	p.drag, p.drag_n = n, n
 	p.drag_tick = state.tick
 	p.drag_x, p.drag_y = b.x, b.y
@@ -1804,9 +1815,11 @@ function M.step(state, p, swinging)
 			if not pitch.net_between(geom, geom.goals[pitch.goal_index(ex)], p.x, p.y, zc, ex, ey, zc) then
 				local vx0, vy0 = b.vx, b.vy
 				local e = gather(state, p, b, ox, oy)
-				if caught or (run_on and (cpu or not by_body)) then
-					-- HIS FOOT BRINGS IT ROUND (the computer's man's from his body too: one
-					-- taken out of the air drops to his feet, it is not put there)
+				if caught or run_on then
+					-- HIS FOOT BRINGS IT ROUND (from his body too, a person's man's as the
+					-- computer's: one taken out of the air drops to his feet, it is not put
+					-- there. The person's was put there at once until the owner, 12 Dec 2026,
+					-- asked for it: from his side or behind it skipped 1.5 to 1.9 m in a tick)
 					drag_begin(state, p, b, vx0, vy0)
 				end
 				if by_body then

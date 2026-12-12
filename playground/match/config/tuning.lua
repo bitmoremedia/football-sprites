@@ -226,6 +226,8 @@ return {
 		["dribble.juggle_gravity"] = { 1, 40, 0.1 }, -- m/s^2
 		["dribble.steer_radius"] = { 0, 8, 0.01 }, -- m
 		["dribble.steer_touch_ticks"] = { 1, 60, 1 },
+		["dribble.steer_touch_step"] = { 0, 3, 0.01 },
+		["ball.net_drag_up"] = { 0, 60, 0.1 },
 		["dribble.juggle_touch"] = { 0, 2, 0.01 }, -- m
 		["dribble.juggle_volley"] = { 0.2, 2, 0.01 }, -- m
 		["dribble.juggle_rise"] = { 0.1, 4, 0.01 }, -- m
@@ -519,6 +521,14 @@ return {
 		["keeper.spring_ticks"] = { 0, 20, 1 },
 		["keeper.spring_min_ticks"] = { 0, 20, 1 },
 		["keeper.parry_max_speed"] = { 0, 50, 0.5 }, -- m/s
+		["keeper.parry_wide_1"] = { 0, 1, 0.05 },
+		["keeper.parry_wide_10"] = { 0, 1, 0.05 },
+		["keeper.parry_wide_angle"] = { 0, 89, 1 }, -- degrees
+		["keeper.parry_wide_speed"] = { 0, 30, 0.5 }, -- m/s
+		["keeper.parry_wide_from"] = { 0, 60, 0.5 }, -- m/s
+		["keeper.take_step"] = { 0, 3, 0.01 }, -- m
+		["keeper.parry_round_angle"] = { 0, 170, 1 }, -- degrees
+		["keeper.parry_round_room"] = { 0, 3, 0.05 }, -- m
 		["keeper.gravity"] = { 1, 40, 0.1 }, -- m/s^2
 		["keeper.swing_speed"] = { 0, 30, 0.5 }, -- m/s
 		["keeper.slide_decel"] = { 0, 120, 1 }, -- m/s^2
