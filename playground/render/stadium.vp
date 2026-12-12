@@ -7,7 +7,10 @@
 // THE FANS STAND FOR A GOAL (play/stadium.lua): a fan's corner also says, in `stand`, where
 // it goes when he is on his feet with his arms up, when he gets up and whose fan he is; and
 // main/match_mode.lua says in `cheer` how long ago the goal was, in the match's own ticks.
-// Each gets up at his own moment, UP ticks about it, all of them within SPREAD. He stands
+// Each gets up at his own moment, UP ticks about it, all of them within SPREAD: a third of
+// them within a tenth of a second of the goal and half within a fifth, the rest after (the
+// owner, 12 Dec 2026: "the fans need to start celebrating sooner if possible ... it should
+// feel pretty instant"), and he is quickest off his seat. He stands
 // first and his arms go up afterwards, each fan's after a wait of his own, a few as they
 // stand (a corner's rise above his body's is his arms'). About half of them sway on their
 // feet, in pockets and here and there (play/stadium.lua WHO SWAYS); the rest stand where
@@ -35,9 +38,10 @@ out highp float var_slot;
 const float STAND_XY = 0.8;  // (play/stadium.lua STAND_XY, STAND_Z: what the steps of `stand` are of)
 const float STAND_Z = 2.0;
 const float BODY = 0.52;     // a match's metres: how far his body rises as he stands (play/stadium.lua, fan: up); more than that is his arms going up
-const float SPREAD = 120.0;  // ticks: from the first of them getting up to the last beginning to
-const float UP = 36.0;       // ticks a fan is getting up, or sitting down
-const float ARMS = 24.0;     // ticks his arms are going up
+const float SPREAD = 80.0;   // ticks: from the first of them getting up to the last beginning to (most of them early: the square of his place in the order)
+const float UP = 20.0;       // ticks a fan is getting up
+const float DOWN = 36.0;     // and sitting down
+const float ARMS = 18.0;     // ticks his arms are going up
 const float SPREAD_DOWN = 200.0;
 const float JUMP = 0.16;     // a match's metres: how high a jumper jumps
 const float SWAY = 0.13;     // and how far his body sways over his feet
@@ -61,18 +65,19 @@ void main()
         float sways = step(63.5, kind);          // he sways on his feet (play/stadium.lua WHO SWAYS)
         float k = mod(floor(kind / 2.0), 32.0);  // which of 32 kinds of fan he is
         float his = (cheer.z > 1.5 || abs(cheer.z - whose) < 0.5) ? 1.0 : 0.0;
-        float t = cheer.x - 1.0 - order * (SPREAD / 15.0);
-        float up = smoothstep(0.0, UP, t);
+        float t = cheer.x - order * order * (SPREAD / 225.0);   // (the goal's own tick is 1: the first of them are moving in it)
+        float up = clamp(t / UP, 0.0, 1.0);
+        up = up * (2.0 - up);                    // (off his seat at once, slowing as he straightens)
         // his arms: one in eight has them going up as he stands, the rest after it, each after a wait of his own
         float wait = mod(k * 5.0 + order * 3.0, 8.0);
-        float arms = smoothstep(0.0, ARMS, t - (wait < 0.5 ? 0.0 : UP * 0.7 + wait * 11.0));
+        float arms = smoothstep(0.0, ARMS, t - (wait < 0.5 ? 0.0 : UP * 0.5 + wait * 8.0));
         if (mod(k, 4.0) > 2.5) {
             // he punches the air: his right fist up and down from his shoulder, his other arm by his side
             arms *= right * (0.45 + 0.55 * abs(sin(cheer.x * 0.06 + k * 1.7)));
         } else {
             arms *= 0.9 + 0.1 * sin(cheer.x * 0.05 + k * 1.9 + right * 2.0);
         }
-        float down = cheer.y > 0.0 ? smoothstep(0.0, UP, cheer.y - 1.0 - mod(order * 7.0 + 3.0, 16.0) * (SPREAD_DOWN / 15.0)) : 0.0;
+        float down = cheer.y > 0.0 ? smoothstep(0.0, DOWN, cheer.y - 1.0 - mod(order * 7.0 + 3.0, 16.0) * (SPREAD_DOWN / 15.0)) : 0.0;
         float on = (1.0 - down) * his * step(0.5, qx);   // (qx 0: a corner of the stands, which carries nothing)
         highp vec3 to = vec3((qx - 32.0) * (STAND_XY / 31.0), (qy - 32.0) * (STAND_XY / 31.0), qz * (STAND_Z / 127.0));
         float body = min(to.z, BODY);          // (as far as his body rises: with it as he stands)

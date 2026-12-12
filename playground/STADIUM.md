@@ -57,8 +57,12 @@ home side's goes into `match_mode.ground`.
 
 On the branch `fans-celebrate` until the owner has tried it on a phone and the iPad.
 
-- From a goal until the kick-off the scoring side's fans get up, each at his own moment
-  over about a second. He stands first and his arms go up afterwards, after a wait of his
+- From a goal until the kick-off the scoring side's fans get up, each at his own moment:
+  a third of them within a tenth of a second of the ball crossing the line, half within a
+  fifth, the last under a second after (the owner, 12 Dec 2026: "the fans need to start
+  celebrating sooner if possible, often in football some fans stand as the ball goes in
+  as they can see it about to happen. we don't need that but it should feel pretty
+  instant"). He stands first and his arms go up afterwards, after a wait of his
   own (one in eight has them going up as he stands). About half of them sway on their
   feet, in pockets of the stand and here and there, and the rest stand where they are
   (the owner, 12 Dec 2026, of all of them swaying: "this is better, but i think half of
@@ -79,7 +83,7 @@ On the branch `fans-celebrate` until the owner has tried it on a phone and the i
   where a goal's side is taken. (How they sit, their neutral state, is what the owner
   wants to change next.)
 - In CONTROL HIM too (the owner, 12 Dec 2026: "they need to to help me test it"): his
-  goals are the home side's. They are on their feet 380 ticks (about 3.5 s) at the least,
+  goals are the home side's. They are on their feet 320 ticks (about 3 s) at the least,
   however soon the match goes on: the kick-about's wait can be shorter than it takes them
   all to get up and put their arms up.
 - Nothing is built again. Every corner of a fan carries one more number (`stand`): where it

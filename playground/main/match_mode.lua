@@ -393,8 +393,8 @@ end
 -- after the goal (the one thing here that is not the match's: nothing in it says how long
 -- ago a kick-off was).
 -- The meshes are told only while there is something to tell (64 of them, a goal's while).
-local CHEER_DOWN = 260 -- ticks from the first to sit down until all have (render/stadium.vp SPREAD_DOWN and UP, and a few)
-local CHEER_LEAST = 380 -- ticks from a goal before the first sits down again, at the least (all of them are on their feet by 160 and the last arms up by 290: render/stadium.vp SPREAD, UP and ARMS)
+local CHEER_DOWN = 260 -- ticks from the first to sit down until all have (render/stadium.vp SPREAD_DOWN and DOWN, and a few)
+local CHEER_LEAST = 320 -- ticks from a goal before the first sits down again, at the least (all of them are on their feet by 100 and the last arms up by 165: render/stadium.vp SPREAD, UP and ARMS)
 local cheer_v = vmath.vector4(0, 0, 0, 1)
 -- (the goal and the kick-off after it, kept as the match is shown tick by tick)
 -- CONTROL HIM has them too (the owner, 12 Dec 2026: "do they cheer in the CONTROL HIM mode?
