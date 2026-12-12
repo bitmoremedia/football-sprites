@@ -6,7 +6,7 @@
 -- (render/world_life.*: boats, trains, traffic, fans); the figures' shadows flat on the
 -- ground, as shade over the grass (doll/shadow.fp); the
 -- figures (and in a match the goals' frames), with depth so that their pieces hide one
--- another; the goals' nets over them; the world's sky over all of it (cloud shadows, birds,
+-- another; the goals' nets over them; the world's sky over all of it (birds,
 -- the airship and its shadow); then the buttons (the GUI) in window pixels.
 --
 -- The world is in metres with z up. The camera is orthographic: main/main.script posts

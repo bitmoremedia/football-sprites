@@ -11,8 +11,8 @@ once the owner has tried it on their phone and iPad.
 Zoom out of a match past the stands and the game goes on zooming: over the streets round
 Carrow Road, Norwich, the town, the county, the country and Europe, out to the whole Earth.
 The stadium stays in its own 3D view, fans and all, until it is about 3 pixels across, and
-the map lies flat round it. Cars, buses, fans walking to the ground, trains, boats, cloud
-shadows, birds and an airship move in the streets.
+the map lies flat round it. Cars, buses, fans walking to the ground, trains, boats,
+birds and an airship move in the streets.
 
 - `WORLD: ON` / `WORLD: OFF` under `MENU`, in the 11 v 11 match and CONTROL HIM. On as the
   game first opens, then as it was last left. Off, everything is as it was before there
@@ -167,6 +167,10 @@ add later anyway, that players might set based on their playing enviorn later in
 game)". So a new pinch starts afresh and settling fingers zoom nothing
 (`play/pinch.lua`), and there is RESET ZOOM. The default zoom as a player's setting is
 wanted later and not built: it is `zoom_default` in `main/main.script`, 1 for now.
+
+On the clouds, whose shadows drifted over the ground and the pitch: "some pixelated cloud
+cover sometimes go over the pitch. not needed. please get rid of that". So there are none
+(`M.SKY.clouds` in `world/life.lua`, 0).
 
 ## Taken without asking (easy to change)
 

@@ -27,8 +27,10 @@
 --     into it, run in from the edge, slow to a stop at the platform's end, wait, and go back
 --     out; each carriage on the rails at both its ends, so a train bends round a curve.
 --   - BOATS: a few slow cruisers on the river, keeping right, each with its wake.
---   - THE SKY: cloud shadows drifting over the ground (the game dithers their edges), a
---     flock of birds now and then, and an airship circling the ground with its shadow.
+--   - THE SKY: a flock of birds now and then, and an airship circling the ground with its
+--     shadow. No clouds (M.SKY.clouds 0): there were twelve, dithered shadows drifting over
+--     the ground, until the owner saw them, 12 Dec 2026: "I noticed some pixelated cloud
+--     cover sometimes go over the pitch. not needed. please get rid of that".
 -- What each looks like is tools/world/sprites.py's (world/life_sheet.lua): every picture is
 -- upright in the pixel grid of the level it belongs to, a vehicle drawn at 16 headings, and
 -- here each mover is put on whole pixels of that level (COL, ROW: its picture's top left).
@@ -59,7 +61,8 @@ M.AWAY_ROUTES = 0.2   -- the share of the walks that the away fans take (those n
 M.TRAIN = { speed = 12, brake = 0.5, wait = 40, gone = 25, reach = 1100, stop = 10, car = 19.8, gap = 0.6 }
 M.BOAT = { speed = { 2.0, 2.6 }, keep = 0.2, min_width = 12 }
 M.SKY = {
-	clouds = 12, box = 2400, wind_u = 3.9, wind_v = 2.9, edge = 200, -- metres a side of the box they drift round in, its fading edge
+	clouds = 0, -- (none: the owner, THE SKY above)
+	box = 2400, wind_u = 3.9, wind_v = 2.9, edge = 200, -- metres a side of the box they drift round in, its fading edge
 	airship = { radius = 170, speed = 6.5, shadow_u = 22, shadow_v = -22 },
 	flocks = { { n = 7, period = 150, speed = 11, tint = "gull" }, { n = 5, period = 97, speed = 13, tint = "starling" } },
 	bird_reach = 700, -- a flock flies this far either side of the ground

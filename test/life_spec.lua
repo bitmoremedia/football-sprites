@@ -77,7 +77,11 @@ for i = 1, L.n do
 	count[L.K[i]] = (count[L.K[i]] or 0) + 1
 end
 for name, k in pairs(K) do
-	check((count[k] or 0) > 0, "there are some of kind " .. name)
+	if name == "cloud" then
+		check((count[k] or 0) == 0, "no clouds (the owner, 12 Dec 2026: not needed over the pitch)")
+	else
+		check((count[k] or 0) > 0, "there are some of kind " .. name)
+	end
 end
 check(#L.trains == 2, "two trains: " .. #L.trains)
 check((count[K.bus] or 0) >= 3, "some buses")
@@ -172,7 +176,7 @@ end
 check(wide >= 0.98 * two_way, ("on roads both ways, half a lane to the left of the middle: %d of %d"):format(wide, two_way))
 check(pixel_bad == 0, ("every picture on whole pixels where its mover is: %d not"):format(pixel_bad))
 for name, k in pairs(K) do
-	check(seen_kind[k], "some " .. name .. " seen moving")
+	check(seen_kind[k] or name == "cloud", "some " .. name .. " seen moving")
 end
 for j, tr in ipairs(L.trains) do
 	check(stopped[j] and math.abs(stopped[j] - life.TRAIN.stop) < 1e-9, ("train %d stops %g m from the end of its line"):format(j, life.TRAIN.stop))

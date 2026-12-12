@@ -5,8 +5,8 @@
 -- the clock, the kits).
 --
 -- Two meshes on /world: #life, the things on the ground (boats, trains, traffic, fans),
--- drawn by the render script just after the map and so under the 3D stadium; and #sky (cloud
--- shadows, the airship's shadow, birds, the airship), drawn over everything but the buttons.
+-- drawn by the render script just after the map and so under the 3D stadium; and #sky (the
+-- airship's shadow, birds, the airship), drawn over everything but the buttons.
 -- A mover is one triangle of three vertices at its own place in its mesh's buffer, always the
 -- same place; each frame only those whose numbers have changed are written into the
 -- buffer's streams (a car moves a pixel every few frames), and the buffer is given to its
